@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recursive File Searcher</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 var(--font-body,system-ui,-apple-system,Segoe UI,sans-serif);overflow-x:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px clamp(12px,2.5vw,24px);background:hsl(var(--card));border-bottom:1px solid hsl(var(--border));flex-wrap:wrap;z-index:4}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));display:grid;place-items:center;font-weight:800;font-size:.95rem;flex:none}
+.brand-title{font-weight:750;font-size:.96rem;letter-spacing:-.02em}
+.brand-sub{font-size:.74rem;color:hsl(var(--muted-foreground))}
+.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.top-actions>*{flex:none}
+.workspace{display:grid;grid-template-columns:320px minmax(0,1fr);flex:1;overflow:hidden}
+.sidebar{padding:14px;background:hsl(var(--card));border-right:1px solid hsl(var(--border));overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.section{display:flex;flex-direction:column;gap:10px}
+.section-title{margin:0;font-size:.7rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+.pick-row{display:flex;gap:6px;flex-wrap:wrap}
+.pick-row>*{flex:1}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.stat{padding:8px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--background)/0.65);display:flex;flex-direction:column;gap:2px}
+.stat:last-child{grid-column:1 / -1}
+.stat span{font-size:.72rem;color:hsl(var(--muted-foreground))}
+.stat strong{font-size:1rem;font-weight:750;font-variant-numeric:tabular-nums}
+.stage{flex:1;overflow:auto;padding:20px;background-color:hsl(var(--background));background-image:radial-gradient(hsl(var(--border)/0.75) 1px,transparent 1px);background-size:16px 16px;display:flex;flex-direction:column;gap:14px}
+.panel{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px hsl(var(--foreground)/0.04)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.panel-title{margin:0;font-size:.88rem;font-weight:700}
+.muted{font-size:.78rem;color:hsl(var(--muted-foreground));margin:0}
+.hits-list{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding-right:2px}
+.hit{padding:10px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--background)/0.6);display:flex;flex-direction:column;gap:4px}
+.hit-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.8rem}
+.hit-path{font-weight:650;word-break:break-all}
+.hit-meta{font-size:.74rem;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+.snippet{margin:0;padding:7px 9px;border-radius:var(--radius);background:hsl(var(--muted)/0.45);font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:110px;overflow-y:auto}
+.log-wrap{max-height:280px;overflow:auto;border:1px solid hsl(var(--border));border-radius:var(--radius)}
+.tbl{width:100%;border-collapse:collapse;font-size:.8rem}
+.tbl th,.tbl td{padding:7px 10px;text-align:left;border-bottom:1px solid hsl(var(--border));vertical-align:top}
+.tbl th{background:hsl(var(--muted)/0.5);font-weight:700;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;position:sticky;top:0;z-index:1}
+.tbl tr:last-child td{border-bottom:0}
+.path-cell{word-break:break-all;font-weight:600}
+.hidden{display:none}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.anim{animation:fadeIn .2s ease both}
+@media(max-width:860px){
+  .app{height:auto}
+  .workspace{grid-template-columns:1fr;overflow:visible}
+  .sidebar{border-right:0;border-bottom:1px solid hsl(var(--border));overflow:visible}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🔎</div>
+      <div>
+        <div class="brand-title">Recursive File Searcher</div>
+        <div class="brand-sub">Search files &amp; folders safely with automatic binary skipping</div>
+      </div>
+    </div>
+    <div class="top-actions" id="top-slot"></div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+    <main class="stage">
+      <div id="alert-slot"></div>
+      <div id="progress-slot"></div>
+
+      <section class="panel anim" id="summary-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">📊 Scan &amp; Match Summary</h2>
+          <span class="muted" id="scan-status">Pick files or a folder and enter search terms.</span>
+        </div>
+        <div class="stats-grid" id="stats-slot"></div>
+      </section>
+
+      <section class="panel anim" id="results-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">🎯 Matching Files</h2>
+          <span class="muted" id="hits-count">0 matched files · 0 total matches</span>
+        </div>
+        <div class="hits-list" id="hits-slot"></div>
+      </section>
+
+      <section class="panel anim" id="log-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">📁 File Activity Log</h2>
+          <div id="filter-slot"></div>
+        </div>
+        <div class="log-wrap">
+          <table class="tbl">
+            <thead><tr><th>Path</th><th>Status</th><th>Detail</th></tr></thead>
+            <tbody id="log-slot"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(()=>{"use strict";
+const $ = s => document.querySelector(s);
+
+const BINARY_EXTS = new Set([
+  "png","jpg","jpeg","gif","webp","bmp","ico","tiff","avif","heic",
+  "mp4","mov","avi","mkv","webm","m4v","flv","wmv",
+  "mp3","wav","ogg","flac","aac","m4a","wma",
+  "zip","rar","7z","tar","gz","bz2","xz","iso","dmg",
+  "exe","dll","so","dylib","bin","class","jar","pyc","o","a",
+  "pdf","doc","docx","xls","xlsx","ppt","pptx","sqlite","db"
+]);
+
+const MAX_BYTES = 12 * 1024 * 1024;
+const DEFAULTS = {
+  mode: "single",
+  singleTerm: "",
+  multiTerms: [],
+  regexPattern: "",
+  caseSensitive: false,
+  logFilter: "all"
+};
+
+let state = {...DEFAULTS};
+let pickedFiles = [];
+let reports = [];
+let running = false;
+let cancelFlag = false;
+
+function buildPickerInputs(hidden){
+  document.querySelectorAll(".sys-picker").forEach(el => el.remove());
+  const fInput = document.createElement("input");
+  fInput.type = "file";
+  fInput.multiple = true;
+  fInput.className = "sys-picker hidden";
+  fInput.addEventListener("change", e => handlePicked(Array.from(e.target.files || [])));
+
+  const dInput = document.createElement("input");
+  dInput.type = "file";
+  dInput.multiple = true;
+  dInput.webkitdirectory = true;
+  dInput.directory = true;
+  dInput.className = "sys-picker hidden";
+  dInput.addEventListener("change", e => handlePicked(Array.from(e.target.files || [])));
+
+  if(hidden) document.body.append(fInput, dInput);
+  return {fInput, dInput};
+}
+
+let pickers = buildPickerInputs(true);
+
+function handlePicked(files){
+  pickedFiles = files.map(f => ({file: f, path: f.webkitRelativePath || f.name}));
+  reports = [];
+  renderAlert("");
+  renderStats();
+  renderResults();
+  renderLog();
+  if(pickedFiles.length){
+    UILib.toast({title: "Files Loaded", message: `${pickedFiles.length} file(s) ready to search.`, type: "info"});
+  }
+}
+
+function renderAlert(msg, type="warning"){
+  const slot = $("#alert-slot");
+  slot.replaceChildren();
+  if(!msg) return;
+  UILib.createAlert(slot, {title: type === "danger" ? "Search Error" : "Notice", message: msg, type});
+}
+
+function renderProgress(done, total, currentPath=""){
+  const slot = $("#progress-slot");
+  slot.replaceChildren();
+  if(!running && total === 0) return;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  UILib.createProgress(slot, {
+    label: running ? `Scanning (${done}/${total}) · ${currentPath || "..."}` : `Completed (${done}/${total})`,
+    value: pct
+  });
+}
+
+function buildMatchers(){
+  const flags = state.caseSensitive ? "g" : "gi";
+  if(state.mode === "single"){
+    const q = state.singleTerm.trim();
+    if(!q) return {error: "Enter a search term first."};
+    const esc = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return {matchers: [{label: q, re: new RegExp(esc, flags)}]};
+  }
+  if(state.mode === "multi"){
+    const list = state.multiTerms.map(t => t.trim()).filter(Boolean);
+    if(!list.length) return {error: "Add at least one term in Multi Search."};
+    return {
+      matchers: list.map(t => {
+        const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return {label: t, re: new RegExp(esc, flags)};
+      })
+    };
+  }
+  const raw = state.regexPattern.trim();
+  if(!raw) return {error: "Enter a regular expression pattern."};
+  try{
+    const baseFlags = state.caseSensitive ? "" : "i";
+    new RegExp(raw, baseFlags);
+    return {matchers: [{label: `/${raw}/${baseFlags}`, re: new RegExp(raw, flags + (flags.includes("m") ? "" : "m"))}]};
+  }catch(err){
+    return {error: `Invalid regex: ${err.message}`};
+  }
+}
+
+function isBinaryByName(path){
+  const idx = path.lastIndexOf(".");
+  if(idx === -1) return false;
+  return BINARY_EXTS.has(path.slice(idx + 1).toLowerCase());
+}
+
+function looksBinaryBuffer(buf){
+  const bytes = new Uint8Array(buf);
+  const len = Math.min(bytes.length, 4096);
+  let bad = 0;
+  for(let i = 0; i < len; i++){
+    const b = bytes[i];
+    if(b === 0) return true;
+    if((b < 7 || (b > 13 && b < 32)) && b !== 27) bad++;
+  }
+  return len > 0 && (bad / len) > 0.12;
+}
+
+function findSnippets(text, matchers){
+  const lines = text.split(/\r?\n/);
+  const found = [];
+  let totalMatches = 0;
+  for(let i = 0; i < lines.length; i++){
+    const line = lines[i];
+    let lineHits = 0;
+    let matchedTerm = "";
+    for(const m of matchers){
+      m.re.lastIndex = 0;
+      const matches = line.match(m.re);
+      if(matches && matches.length){
+        lineHits += matches.length;
+        if(!matchedTerm) matchedTerm = m.label;
+      }
+    }
+    if(lineHits > 0){
+      totalMatches += lineHits;
+      if(found.length < 15){
+        found.push({
+          line: i + 1,
+          term: matchedTerm,
+          hits: lineHits,
+          text: line.length > 180 ? line.slice(0, 180) + "…" : line
+        });
+      }
+    }
+  }
+  return {snippets: found, matchCount: totalMatches};
+}
+
+async function runSearch(){
+  if(running) return;
+  if(!pickedFiles.length){
+    renderAlert("Please pick files or a folder first.", "warning");
+    return;
+  }
+  const built = buildMatchers();
+  if(built.error){
+    renderAlert(built.error, "danger");
+    return;
+  }
+
+  renderAlert("");
+  running = true;
+  cancelFlag = false;
+  reports = [];
+  buildControls();
+
+  const sorted = [...pickedFiles].sort((a, b) => a.path.localeCompare(b.path));
+  const total = sorted.length;
+  renderProgress(0, total, "");
+
+  for(let i = 0; i < total; i++){
+    if(cancelFlag){
+      reports.push({path: sorted[i].path, status: "skipped", reason: "Cancelled by user", snippets: [], matchCount: 0});
+      continue;
+    }
+
+    const {file, path} = sorted[i];
+    renderProgress(i, total, path);
+
+    if(isBinaryByName(path)){
+      reports.push({path, status: "skipped", reason: "Non-searchable file extension", snippets: [], matchCount: 0});
+      renderStats();
+      continue;
+    }
+
+    if(file.size > MAX_BYTES){
+      reports.push({path, status: "skipped", reason: `Exceeds ${(MAX_BYTES / 1048576)}MB safety limit`, snippets: [], matchCount: 0});
+      renderStats();
+      continue;
+    }
+
+    try{
+      const buf = await file.arrayBuffer();
+      if(looksBinaryBuffer(buf)){
+        reports.push({path, status: "skipped", reason: "Binary content detected", snippets: [], matchCount: 0});
+      }else{
+        const text = new TextDecoder("utf-8", {fatal: false}).decode(buf);
+        const {snippets, matchCount} = findSnippets(text, built.matchers);
+        reports.push({
+          path,
+          status: matchCount > 0 ? "matched" : "searched",
+          reason: matchCount > 0 ? `${matchCount} match(es)` : "No match",
+          snippets,
+          matchCount
+        });
+      }
+    }catch{
+      reports.push({path, status: "skipped", reason: "Unreadable file", snippets: [], matchCount: 0});
+    }
+
+    if(i % 8 === 0 || i === total - 1){
+      renderStats();
+      renderResults();
+      renderLog();
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+
+  running = false;
+  renderProgress(total, total, "");
+  renderStats();
+  renderResults();
+  renderLog();
+  buildControls();
+
+  const matchedFiles = reports.filter(r => r.status === "matched").length;
+  const totalHits = reports.reduce((acc, r) => acc + (r.matchCount || 0), 0);
+  UILib.toast({
+    title: cancelFlag ? "Search Stopped" : "Search Complete",
+    message: `${matchedFiles} file(s) · ${totalHits} total match(es).`,
+    type: cancelFlag ? "info" : "success"
+  });
+}
+
+function renderStats(){
+  const totalPicked = pickedFiles.length;
+  const searched = reports.filter(r => r.status === "searched" || r.status === "matched").length;
+  const skipped = reports.filter(r => r.status === "skipped").length;
+  const matchedFiles = reports.filter(r => r.status === "matched").length;
+  const totalMatches = reports.reduce((acc, r) => acc + (r.matchCount || 0), 0);
+
+  const slot = $("#stats-slot");
+  slot.replaceChildren();
+  [
+    ["Picked Files", totalPicked],
+    ["Searched", searched],
+    ["Skipped", skipped],
+    ["Matched Files", matchedFiles],
+    ["Total Matches", totalMatches]
+  ].forEach(([label, val]) => {
+    const card = document.createElement("div");
+    card.className = "stat";
+    const s = document.createElement("span"); s.textContent = label;
+    const b = document.createElement("strong"); b.textContent = String(val);
+    card.append(s, b);
+    slot.append(card);
+  });
+
+  $("#scan-status").textContent = running
+    ? "Scanning files recursively..."
+    : (reports.length ? `${searched} searched · ${skipped} skipped · ${matchedFiles} matched files (${totalMatches} total matches)` : `${totalPicked} file(s) selected`);
+}
+
+function renderResults(){
+  const matched = reports.filter(r => r.status === "matched");
+  const totalMatches = matched.reduce((acc, r) => acc + (r.matchCount || 0), 0);
+  $("#hits-count").textContent = `${matched.length} matched file(s) · ${totalMatches} total match(es)`;
+  const box = $("#hits-slot");
+  box.replaceChildren();
+
+  if(!matched.length){
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = reports.length ? "No matching lines found in searched files." : "Matches will appear here after searching.";
+    box.append(p);
+    return;
+  }
+
+  matched.forEach(item => {
+    const row = document.createElement("article");
+    row.className = "hit";
+    const top = document.createElement("div");
+    top.className = "hit-top";
+    const pathEl = document.createElement("span");
+    pathEl.className = "hit-path";
+    pathEl.textContent = `📄 ${item.path}`;
+    const badgeSlot = document.createElement("span");
+    UILib.createBadge(badgeSlot, {text: `${item.matchCount} match(es)`, variant: "success"});
+    top.append(pathEl, badgeSlot);
+    row.append(top);
+
+    item.snippets.slice(0, 5).forEach(sn => {
+      const meta = document.createElement("div");
+      meta.className = "hit-meta";
+      meta.textContent = `Line ${sn.line} · ${sn.hits} hit(s) · ${sn.term}`;
+      const pre = document.createElement("pre");
+      pre.className = "snippet";
+      pre.textContent = sn.text;
+      row.append(meta, pre);
+    });
+    box.append(row);
+  });
+}
+
+function renderLog(){
+  const filtered = reports.filter(r => state.logFilter === "all" || r.status === state.logFilter);
+  const tbody = $("#log-slot");
+  tbody.replaceChildren();
+
+  if(!filtered.length){
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 3;
+    td.className = "muted";
+    td.textContent = "No file entries for this filter.";
+    tr.append(td);
+    tbody.append(tr);
+    return;
+  }
+
+  filtered.slice(0, 300).forEach(r => {
+    const tr = document.createElement("tr");
+    const tdPath = document.createElement("td");
+    tdPath.className = "path-cell";
+    tdPath.textContent = r.path;
+
+    const tdSt = document.createElement("td");
+    const v = r.status === "matched" ? "success" : (r.status === "skipped" ? "danger" : "primary");
+    UILib.createBadge(tdSt, {text: r.status.toUpperCase(), variant: v});
+
+    const tdDet = document.createElement("td");
+    tdDet.textContent = r.reason;
+
+    tr.append(tdPath, tdSt, tdDet);
+    tbody.append(tr);
+  });
+}
+
+function exportReport(format){
+  if(!reports.length){
+    UILib.toast({title: "Nothing to Export", message: "Run a search first.", type: "info"});
+    return;
+  }
+  const matchedFiles = reports.filter(r => r.status === "matched").length;
+  const totalMatches = reports.reduce((acc, r) => acc + (r.matchCount || 0), 0);
+  UILib.promptDownload({
+    title: `Export ${format.toUpperCase()} Report`,
+    defaultName: `search-report.${format}`,
+    onConfirm: fileName => {
+      const name = fileName.trim() || `search-report.${format}`;
+      const content = format === "json"
+        ? JSON.stringify({
+            mode: state.mode,
+            summary: {
+              picked: pickedFiles.length,
+              searched: reports.filter(r => r.status !== "skipped").length,
+              skipped: reports.filter(r => r.status === "skipped").length,
+              matchedFiles,
+              totalMatches
+            },
+            files: reports
+          }, null, 2)
+        : ["path,status,matches,detail", ...reports.map(r => `"${r.path.replace(/"/g,'""')}","${r.status}",${r.matchCount || 0},"${r.reason.replace(/"/g,'""')}"`)].join("\n");
+
+      const blob = new Blob([content], {type: format === "json" ? "application/json" : "text/csv"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      UILib.toast({title: "Exported", message: `${name} downloaded.`, type: "success"});
+    }
+  });
+}
+
+const mkSec = title => {
+  const sec = document.createElement("section");
+  sec.className = "section";
+  const h = document.createElement("h2");
+  h.className = "section-title";
+  h.textContent = title;
+  sec.append(h);
+  return sec;
+};
+
+function buildControls(){
+  const top = $("#top-slot");
+  const side = $("#sidebar-slot");
+  const fSlot = $("#filter-slot");
+  top.replaceChildren();
+  side.replaceChildren();
+  fSlot.replaceChildren();
+
+  const expWrap = document.createElement("div");
+  const rstWrap = document.createElement("div");
+  top.append(expWrap, rstWrap);
+
+  UILib.createSelect(expWrap, {
+    options: [
+      {label: "Export JSON", value: "json"},
+      {label: "Export CSV", value: "csv"}
+    ],
+    value: "",
+    searchable: false,
+    showClear: false,
+    onChange: val => {
+      if(!val) return;
+      exportReport(val);
+      buildControls();
+    }
+  });
+
+  UILib.createButton(rstWrap, {
+    label: "↺ Reset",
+    variant: "outline",
+    onClick: () => {
+      cancelFlag = true;
+      running = false;
+      state = {...DEFAULTS};
+      pickedFiles = [];
+      reports = [];
+      pickers = buildPickerInputs(true);
+      renderAlert("");
+      renderProgress(0, 0, "");
+      buildControls();
+      renderStats();
+      renderResults();
+      renderLog();
+      UILib.toast({title: "Reset", message: "Cleared files and search settings.", type: "info"});
+    }
+  });
+
+  const sPick = mkSec("1. Pick Source");
+  const row = document.createElement("div");
+  row.className = "pick-row";
+  UILib.createButton(row, {
+    label: "📄 File(s)",
+    variant: "outline",
+    onClick: () => { pickers.fInput.value = ""; pickers.fInput.click(); }
+  });
+  UILib.createButton(row, {
+    label: "📂 Folder",
+    variant: "outline",
+    onClick: () => { pickers.dInput.value = ""; pickers.dInput.click(); }
+  });
+  sPick.append(row);
+
+  const dzSlot = document.createElement("div");
+  sPick.append(dzSlot);
+  UILib.createFileDropzone(dzSlot, {
+    label: "Or Drop Files",
+    accept: "*/*",
+    placeholder: "Drop file(s) here",
+    onChange: file => {
+      if(file) handlePicked([file]);
+    }
+  });
+
+  const sQuery = mkSec("2. Search Mode & Query");
+  const modeSlot = document.createElement("div");
+  sQuery.append(modeSlot);
+  UILib.createSelect(modeSlot, {
+    label: "Search mode",
+    value: state.mode,
+    searchable: false,
+    showClear: false,
+    options: [
+      {label: "Single Term", value: "single"},
+      {label: "Multi Term", value: "multi"},
+      {label: "Regex Pattern", value: "regex"}
+    ],
+    onChange: val => {
+      state.mode = val || "single";
+      buildControls();
+    }
+  });
+
+  const dynSlot = document.createElement("div");
+  sQuery.append(dynSlot);
+
+  if(state.mode === "single"){
+    UILib.createInput(dynSlot, {
+      label: "Search term",
+      placeholder: "e.g. TODO or fetchData",
+      value: state.singleTerm,
+      onChange: v => { state.singleTerm = v; }
+    });
+  }else if(state.mode === "multi"){
+    UILib.createTagInput(dynSlot, {
+      label: "Search terms (press Enter)",
+      tags: state.multiTerms,
+      placeholder: "Add keyword...",
+      onChange: tags => { state.multiTerms = tags || []; }
+    });
+  }else{
+    UILib.createInput(dynSlot, {
+      label: "Regex pattern",
+      placeholder: "e.g. function\\s+\\w+\\(",
+      value: state.regexPattern,
+      onChange: v => { state.regexPattern = v; }
+    });
+  }
+
+  const caseSlot = document.createElement("div");
+  sQuery.append(caseSlot);
+  UILib.createCheckbox(caseSlot, {
+    label: "Case sensitive",
+    checked: state.caseSensitive,
+    onChange: chk => { state.caseSensitive = !!chk; }
+  });
+
+  const sRun = mkSec("3. Execute");
+  if(!running){
+    UILib.createButton(sRun, {
+      label: "▶ Run Recursive Search",
+      variant: "primary",
+      onClick: runSearch
+    });
+  }else{
+    UILib.createButton(sRun, {
+      label: "⏹ Stop Scan",
+      variant: "secondary",
+      onClick: () => { cancelFlag = true; }
+    });
+  }
+
+  side.append(sPick, sQuery, sRun);
+
+  UILib.createSelect(fSlot, {
+    value: state.logFilter,
+    searchable: false,
+    showClear: false,
+    options: [
+      {label: "All Files", value: "all"},
+      {label: "Matched", value: "matched"},
+      {label: "Searched", value: "searched"},
+      {label: "Skipped", value: "skipped"}
+    ],
+    onChange: v => {
+      state.logFilter = v || "all";
+      renderLog();
+    }
+  });
+}
+
+buildControls();
+renderStats();
+renderResults();
+renderLog();
+})();
+</script>
+</body>
+</html>
+

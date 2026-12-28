@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Text2Image Studio</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:74rem;margin:0 auto;padding:.875rem;display:flex;flex-direction:column;gap:.75rem}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.625rem}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch}
+.row-same>*{flex:1 1 11.25rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;align-items:center;width:100%}
+.btn-row>*{flex:0 1 auto;min-width:0}
+.full-drop{width:100%}
+.full-drop>*{width:100%}
+.acc-wrap{max-height:29rem;overflow-y:auto}
+.sec-pane{display:flex;flex-direction:column;gap:.55rem}
+.cond-note{font-size:.76rem;color:hsl(var(--muted-foreground));padding:.45rem .6rem;border-radius:var(--radius);background:hsl(var(--muted)/.45);border:1px dashed hsl(var(--border))}
+.split{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-start}
+.split>.pane{flex:1 1 23rem;min-width:0;display:flex;flex-direction:column;gap:.55rem}
+.stage{border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;justify-content:center;align-items:center;overflow:auto;background-image:linear-gradient(45deg,hsl(var(--muted)/.6) 25%,transparent 25%),linear-gradient(-45deg,hsl(var(--muted)/.6) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,hsl(var(--muted)/.6) 75%),linear-gradient(-45deg,transparent 75%,hsl(var(--muted)/.6) 75%);background-size:1.25rem 1.25rem;background-position:0 0,0 .625rem,.625rem -.625rem,-.625rem 0}
+.stage svg{max-width:100%;height:auto;display:block;border-radius:.25rem}
+.pill{font-size:.75rem;padding:.125rem .45rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.out-box{max-height:11rem;overflow:auto;padding:.55rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:.76rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div>
+        <h1 class="title">🖼️ Text2Image Studio</h1>
+        <div class="sub">📂 Open JSON • 📤 Export PNG, JPG, JPEG, WEBP, SVG, or JSON</div>
+      </div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="top-presets"></div>
+    <div id="top-actions"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd">
+        <span class="sub">🎛️ Design & Import</span>
+        <span id="dim-pill" class="pill">1200 × 630</span>
+      </div>
+      <div id="drop-slot" class="full-drop"></div>
+      <div id="ctrl-acc" class="acc-wrap"></div>
+    </div>
+
+    <div class="card pane">
+      <div class="hd">
+        <span class="sub">👁️ Live Preview</span>
+        <span id="size-pill" class="pill">Ready</span>
+      </div>
+      <div class="stage" id="preview-stage"></div>
+      <div id="export-selects"></div>
+      <div id="export-sliders"></div>
+      <div id="export-btns"></div>
+      <pre id="code-out" class="out-box"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+
+const PRESETS={
+  og:{
+    name:'Social OG Banner (1200×630)',
+    eyebrow:'RELEASE v2.4',
+    headline:'Ship Faster With Zero-Dependency Tools',
+    subtitle:'Clean vector rendering, multi-format image exports, and instant JSON templates.',
+    footer:'@hashir',
+    width:1200,height:630,padding:68,radius:28,
+    bgType:'linear',bgColor1:'#0f172a',bgColor2:'#1e1b4b',gradAngle:135,
+    fgColor:'#f8fafc',subColor:'#cbd5e1',accentColor:'#38bdf8',borderColor:'#334155',
+    borderWidth:2,fontFamily:'system-ui, -apple-system, sans-serif',
+    fontSize:56,subSize:25,fontWeight:'800',lineHeight:1.18,letterSpacing:-1,
+    align:'left',valign:'middle',
+    showShadow:true,showGrid:true,showBadge:true,transparentBg:false
+  },
+  quote:{
+    name:'Minimal Quote Card (1080×1080)',
+    eyebrow:'DAILY NOTE',
+    headline:'Simplicity is about subtracting the obvious and adding the meaningful.',
+    subtitle:'— John Maeda',
+    footer:'DESIGN',
+    width:1080,height:1080,padding:96,radius:36,
+    bgType:'solid',bgColor1:'#fafaf9',bgColor2:'#e7e5e4',gradAngle:120,
+    fgColor:'#18181b',subColor:'#52525b',accentColor:'#ea580c',borderColor:'#d6d3d1',
+    borderWidth:3,fontFamily:'Georgia, serif',
+    fontSize:54,subSize:26,fontWeight:'700',lineHeight:1.3,letterSpacing:0,
+    align:'center',valign:'middle',
+    showShadow:false,showGrid:false,showBadge:true,transparentBg:false
+  },
+  spotlight:{
+    name:'Radial Spotlight Card (1200×675)',
+    eyebrow:'FEATURED',
+    headline:'Radial Glow Typography',
+    subtitle:'Center-focused gradient lighting with high-contrast text.',
+    footer:'STUDIO',
+    width:1200,height:675,padding:72,radius:30,
+    bgType:'radial',bgColor1:'#312e81',bgColor2:'#090d16',gradAngle:135,
+    fgColor:'#ffffff',subColor:'#c7d2fe',accentColor:'#818cf8',borderColor:'#4338ca',
+    borderWidth:2,fontFamily:'system-ui, -apple-system, sans-serif',
+    fontSize:64,subSize:26,fontWeight:'800',lineHeight:1.18,letterSpacing:-1,
+    align:'center',valign:'middle',
+    showShadow:true,showGrid:false,showBadge:true,transparentBg:false
+  },
+  badge:{
+    name:'Transparent Sticker / Logo (900×320)',
+    eyebrow:'OPEN SOURCE',
+    headline:'UILib Studio',
+    subtitle:'Lightweight Vanilla Components',
+    footer:'',
+    width:900,height:320,padding:36,radius:24,
+    bgType:'gradient',bgColor1:'#064e3b',bgColor2:'#022c22',gradAngle:90,
+    fgColor:'#ecfdf5',subColor:'#6ee7b7',accentColor:'#34d399',borderColor:'#10b981',
+    borderWidth:3,fontFamily:'ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize:52,subSize:22,fontWeight:'800',lineHeight:1.15,letterSpacing:0,
+    align:'center',valign:'middle',
+    showShadow:true,showGrid:false,showBadge:true,transparentBg:true
+  }
+};
+
+const S={
+  preset:'og',
+  ...structuredClone(PRESETS.og),
+  exportFmt:'png',
+  exportScale:2,
+  exportQuality:92,
+  fileName:'text2image-design',
+  openIds:new Set(['sec_text','sec_colors'])
+};
+
+const escXml=str=>String(str??'')
+  .replace(/&/g,'&amp;')
+  .replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;')
+  .replace(/'/g,'&#39;');
+
+function wrapLines(text,maxWidth,fontSize){
+  const rawParagraphs=String(text||'').split(/\r?\n/);
+  const approxCharW=Math.max(4,fontSize*0.54);
+  const maxChars=Math.max(6,Math.floor(maxWidth/approxCharW));
+  const out=[];
+  for(const para of rawParagraphs){
+    const trimmed=para.trim();
+    if(!trimmed){out.push('');continue;}
+    const words=trimmed.split(/\s+/);
+    let line='';
+    for(const word of words){
+      if(!line)line=word;
+      else if((line.length+1+word.length)<=maxChars)line+=' '+word;
+      else{out.push(line);line=word;}
+    }
+    if(line)out.push(line);
+  }
+  return out;
+}
+
+function buildSvgMarkup(){
+  const W=Math.max(120,Number(S.width)||1200);
+  const H=Math.max(120,Number(S.height)||630);
+  const pad=Math.max(0,Math.min(Math.floor(Math.min(W,H)*0.35),Number(S.padding)||0));
+  const rad=Math.max(0,Number(S.radius)||0);
+  const bw=Math.max(0,Number(S.borderWidth)||0);
+  const fSize=Math.max(12,Number(S.fontSize)||48);
+  const sSize=Math.max(10,Number(S.subSize)||22);
+  const lh=Math.max(0.9,Number(S.lineHeight)||1.2);
+  const ls=Number(S.letterSpacing)||0;
+  const angle=Number(S.gradAngle)||135;
+
+  const radAngle=(angle*Math.PI)/180;
+  const x1=Math.round(50-Math.sin(radAngle)*50);
+  const y1=Math.round(50+Math.cos(radAngle)*50);
+  const x2=Math.round(50+Math.sin(radAngle)*50);
+  const y2=Math.round(50-Math.cos(radAngle)*50);
+
+  const innerW=Math.max(80,W-pad*2);
+  const headLines=wrapLines(S.headline,innerW,fSize);
+  const subLines=S.subtitle.trim()?wrapLines(S.subtitle,innerW,sSize):[];
+
+  const badgeH=S.showBadge&&S.eyebrow.trim()?Math.round(sSize*1.65):0;
+  const badgeGap=badgeH?Math.round(sSize*0.85):0;
+  const headLineStep=Math.round(fSize*lh);
+  const headH=headLines.length*headLineStep;
+  const subGap=subLines.length?Math.round(sSize*0.9):0;
+  const subLineStep=Math.round(sSize*1.32);
+  const subH=subLines.length*subLineStep;
+  const footerH=S.footer.trim()?Math.round(sSize*1.2):0;
+  const footerGap=footerH?Math.round(sSize*1.1):0;
+
+  const totalBlockH=badgeH+badgeGap+headH+subGap+subH+footerGap+footerH;
+
+  let startY=pad;
+  if(S.valign==='middle')startY=Math.max(pad,Math.round((H-totalBlockH)/2));
+  else if(S.valign==='bottom')startY=Math.max(pad,H-pad-totalBlockH);
+
+  let anchor='start';
+  let textX=pad;
+  if(S.align==='center'){anchor='middle';textX=Math.round(W/2);}
+  else if(S.align==='right'){anchor='end';textX=W-pad;}
+
+  const defs=[];
+  if(S.bgType==='radial'){
+    defs.push(`<radialGradient id="bgRadial" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="${escXml(S.bgColor1)}"/><stop offset="100%" stop-color="${escXml(S.bgColor2)}"/></radialGradient>`);
+  }else{
+    defs.push(`<linearGradient id="bgLinear" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%"><stop offset="0%" stop-color="${escXml(S.bgColor1)}"/><stop offset="100%" stop-color="${escXml(S.bgColor2)}"/></linearGradient>`);
+  }
+
+  if(S.showShadow){
+    defs.push(`<filter id="txtShadow" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.38"/></filter>`);
+  }
+  if(S.showGrid&&!S.transparentBg){
+    defs.push(`<pattern id="dotGrid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="${escXml(S.fgColor)}" fill-opacity="0.08"/></pattern>`);
+  }
+
+  const layers=[];
+  const inset=bw/2;
+  if(!S.transparentBg){
+    let fillAttr=escXml(S.bgColor1);
+    if(S.bgType==='linear'||S.bgType==='gradient')fillAttr='url(#bgLinear)';
+    else if(S.bgType==='radial')fillAttr='url(#bgRadial)';
+
+    layers.push(`<rect x="${inset}" y="${inset}" width="${W-bw}" height="${H-bw}" rx="${rad}" fill="${fillAttr}"/>`);
+    if(S.showGrid){
+      layers.push(`<rect x="${inset}" y="${inset}" width="${W-bw}" height="${H-bw}" rx="${rad}" fill="url(#dotGrid)"/>`);
+    }
+  }
+  if(bw>0){
+    layers.push(`<rect x="${inset}" y="${inset}" width="${W-bw}" height="${H-bw}" rx="${rad}" fill="none" stroke="${escXml(S.borderColor)}" stroke-width="${bw}"/>`);
+  }
+
+  let curY=startY;
+
+  if(badgeH){
+    const badgeFont=Math.max(11,Math.round(sSize*0.66));
+    const badgeText=S.eyebrow.trim();
+    const badgeW=Math.min(innerW,Math.max(90,Math.round(badgeText.length*badgeFont*0.68+badgeFont*2.2)));
+    let bx=pad;
+    if(S.align==='center')bx=Math.round((W-badgeW)/2);
+    else if(S.align==='right')bx=W-pad-badgeW;
+
+    layers.push(`<rect x="${bx}" y="${curY}" width="${badgeW}" height="${badgeH}" rx="${Math.round(badgeH/2)}" fill="${escXml(S.accentColor)}" fill-opacity="0.18" stroke="${escXml(S.accentColor)}" stroke-opacity="0.55" stroke-width="1.5"/>`);
+    layers.push(`<text x="${bx+Math.round(badgeW/2)}" y="${curY+Math.round(badgeH*0.67)}" text-anchor="middle" fill="${escXml(S.accentColor)}" font-family="${escXml(S.fontFamily)}" font-size="${badgeFont}" font-weight="700" letter-spacing="1.2">${escXml(badgeText)}</text>`);
+    curY+=badgeH+badgeGap;
+  }
+
+  if(headLines.length){
+    const shadowAttr=S.showShadow?' filter="url(#txtShadow)"':'';
+    const tspans=headLines.map((ln,i)=>{
+      const dy=i===0?Math.round(fSize*0.88):headLineStep;
+      return`<tspan x="${textX}" dy="${dy}">${escXml(ln||' ')}</tspan>`;
+    }).join('');
+    layers.push(`<text x="${textX}" y="${curY}" text-anchor="${anchor}" fill="${escXml(S.fgColor)}" font-family="${escXml(S.fontFamily)}" font-size="${fSize}" font-weight="${escXml(S.fontWeight)}" letter-spacing="${ls}"${shadowAttr}>${tspans}</text>`);
+    curY+=headH+subGap;
+  }
+
+  if(subLines.length){
+    const tspans=subLines.map((ln,i)=>{
+      const dy=i===0?Math.round(sSize*0.88):subLineStep;
+      return`<tspan x="${textX}" dy="${dy}">${escXml(ln||' ')}</tspan>`;
+    }).join('');
+    layers.push(`<text x="${textX}" y="${curY}" text-anchor="${anchor}" fill="${escXml(S.subColor)}" font-family="${escXml(S.fontFamily)}" font-size="${sSize}" font-weight="400">${tspans}</text>`);
+    curY+=subH+footerGap;
+  }
+
+  if(footerH){
+    const footFont=Math.max(12,Math.round(sSize*0.76));
+    layers.push(`<text x="${textX}" y="${curY+Math.round(footFont*0.9)}" text-anchor="${anchor}" fill="${escXml(S.accentColor)}" font-family="${escXml(S.fontFamily)}" font-size="${footFont}" font-weight="600" opacity="0.9">${escXml(S.footer.trim())}</text>`);
+  }
+
+  return`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${defs.length?`<defs>${defs.join('')}</defs>`:''}${layers.join('')}</svg>`;
+}
+
+function getSerializableProject(){
+  const{openIds,...clean}=S;
+  return{
+    app:'Text2Image Studio',
+    version:1,
+    exportedAt:new Date().toISOString(),
+    design:clean
+  };
+}
+
+function renderPreview(){
+  const svg=buildSvgMarkup();
+  $('preview-stage').innerHTML=svg;
+  $('dim-pill').textContent=`${S.width} × ${S.height}px`;
+  $('size-pill').textContent=`@${S.exportScale}x (${S.width*S.exportScale}×${S.height*S.exportScale})`;
+
+  const fmt=S.exportFmt;
+  if(fmt==='svg'){
+    $('code-out').textContent=svg;
+  }else if(fmt==='json'){
+    $('code-out').textContent=JSON.stringify(getSerializableProject(),null,2);
+  }else if(fmt==='dataurl'){
+    $('code-out').textContent='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  }else if(fmt==='html'){
+    const encoded='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    $('code-out').textContent=`<img src="${encoded}" width="${S.width}" height="${S.height}" alt="${escXml(S.headline)}" />`;
+  }else{
+    $('code-out').textContent=`Ready to export ${fmt.toUpperCase()} at ${S.width*S.exportScale}×${S.height*S.exportScale}px (quality ${S.exportQuality}%). Click Download or Copy.`;
+  }
+}
+
+function svgToRasterBlob(mime,scale,quality){
+  return new Promise((resolve,reject)=>{
+    const svg=buildSvgMarkup();
+    const W=Math.max(120,Number(S.width)||1200)*scale;
+    const H=Math.max(120,Number(S.height)||630)*scale;
+    const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const canvas=document.createElement('canvas');
+        canvas.width=W;
+        canvas.height=H;
+        const ctx=canvas.getContext('2d');
+        if(mime==='image/jpeg'){
+          ctx.fillStyle=S.bgColor1||'#ffffff';
+          ctx.fillRect(0,0,W,H);
+        }
+        ctx.drawImage(img,0,0,W,H);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(outBlob=>{
+          if(outBlob)resolve(outBlob);
+          else reject(new Error('Canvas export returned empty blob.'));
+        },mime,quality/100);
+      }catch(err){
+        URL.revokeObjectURL(url);
+        reject(err);
+      }
+    };
+    img.onerror=()=>{
+      URL.revokeObjectURL(url);
+      reject(new Error('Failed to render SVG onto canvas.'));
+    };
+    img.src=url;
+  });
+}
+
+function triggerBlobDownload(blob,filename){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=filename;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),800);
+}
+
+async function handleExportDownload(){
+  const fmt=S.exportFmt;
+  const base=(S.fileName||'text2image-design').trim().replace(/\.[a-z0-9]+$/i,'')||'text2image-design';
+
+  if(fmt==='svg'){
+    UILib.promptDownload({
+      title:'✨ Export SVG Vector',
+      defaultName:`${base}.svg`,
+      onConfirm:name=>{
+        triggerBlobDownload(new Blob([buildSvgMarkup()],{type:'image/svg+xml;charset=utf-8'}),name);
+        UILib.toast({title:'✅ Exported',message:name,type:'success',duration:1800});
+      }
+    });
+    return;
+  }
+
+  if(fmt==='json'){
+    UILib.promptDownload({
+      title:'💾 Save Project JSON',
+      defaultName:`${base}.json`,
+      onConfirm:name=>{
+        triggerBlobDownload(new Blob([JSON.stringify(getSerializableProject(),null,2)],{type:'application/json;charset=utf-8'}),name);
+        UILib.toast({title:'💾 Saved',message:name,type:'success',duration:1800});
+      }
+    });
+    return;
+  }
+
+  if(fmt==='html'||fmt==='dataurl'){
+    const ext=fmt==='html'?'html':'txt';
+    UILib.promptDownload({
+      title:'📄 Save Snippet',
+      defaultName:`${base}.${ext}`,
+      onConfirm:name=>{
+        triggerBlobDownload(new Blob([$('code-out').textContent],{type:'text/plain;charset=utf-8'}),name);
+        UILib.toast({title:'💾 Saved',message:name,type:'success',duration:1800});
+      }
+    });
+    return;
+  }
+
+  const mimeMap={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp'};
+  const mime=mimeMap[fmt]||'image/png';
+  UILib.promptDownload({
+    title:`🖼️ Export ${fmt.toUpperCase()} Image`,
+    defaultName:`${base}.${fmt}`,
+    onConfirm:async name=>{
+      try{
+        const blob=await svgToRasterBlob(mime,S.exportScale,S.exportQuality);
+        triggerBlobDownload(blob,name);
+        UILib.toast({title:'✅ Exported',message:`${name} (${Math.round(blob.size/1024)} KB)`,type:'success',duration:2000});
+      }catch(err){
+        UILib.toast({title:'⚠️ Export Failed',message:err.message||'Could not render image',type:'error',duration:2400});
+      }
+    }
+  });
+}
+
+async function handleCopyOutput(){
+  const fmt=S.exportFmt;
+  if(fmt==='png'||fmt==='jpg'||fmt==='jpeg'||fmt==='webp'){
+    try{
+      const blob=await svgToRasterBlob('image/png',S.exportScale,100);
+      if(navigator.clipboard&&window.ClipboardItem){
+        await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+        UILib.toast({title:'📋 Copied Image',message:'PNG image copied to clipboard.',type:'success',duration:1800});
+        return;
+      }
+    }catch(_){}
+    const svg=buildSvgMarkup();
+    await navigator.clipboard?.writeText('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg));
+    UILib.toast({title:'📋 Copied Data URL',message:'Clipboard image unsupported; copied Data URL.',type:'info',duration:2000});
+    return;
+  }
+  await navigator.clipboard?.writeText($('code-out').textContent);
+  UILib.toast({title:'📋 Copied',message:`${fmt.toUpperCase()} output copied.`,type:'success',duration:1600});
+}
+
+function renderTextControls(pane){
+  pane.innerHTML='';
+
+  const swRow=document.createElement('div');swRow.className='row-same';pane.append(swRow);
+  const swBadge=document.createElement('div');swRow.append(swBadge);
+  UILib.createSwitch(swBadge,{
+    label:'🏷️ Show Eyebrow Badge Pill',
+    checked:S.showBadge,
+    onChange:v=>{
+      S.showBadge=v;
+      renderTextControls(pane);
+      renderColorsControls($('colors-pane'));
+      renderPreview();
+    }
+  });
+
+  const r1=document.createElement('div');r1.className='row-same';pane.append(r1);
+  if(S.showBadge){
+    const tEy=document.createElement('div');r1.append(tEy);
+    UILib.createInput(tEy,{label:'🏷️ Eyebrow / Badge Text',value:S.eyebrow,showClear:true,onChange:v=>{S.eyebrow=v;renderPreview();}});
+  }
+  const tFt=document.createElement('div');r1.append(tFt);
+  UILib.createInput(tFt,{label:'🔖 Footer / Handle',value:S.footer,showClear:true,onChange:v=>{S.footer=v;renderPreview();}});
+
+  const r2=document.createElement('div');r2.className='row-same';pane.append(r2);
+  const tHd=document.createElement('div');r2.append(tHd);
+  UILib.createInput(tHd,{label:'✍️ Main Headline',value:S.headline,showClear:true,onChange:v=>{S.headline=v;renderPreview();}});
+
+  const r3=document.createElement('div');r3.className='row-same';pane.append(r3);
+  const tSb=document.createElement('div');r3.append(tSb);
+  UILib.createInput(tSb,{label:'📝 Subtitle / Description',value:S.subtitle,showClear:true,onChange:v=>{S.subtitle=v;renderPreview();}});
+}
+
+function renderColorsControls(pane){
+  if(!pane)return;
+  pane.innerHTML='';
+
+  const topSw=document.createElement('div');topSw.className='row-same';pane.append(topSw);
+  const swTr=document.createElement('div');topSw.append(swTr);
+  UILib.createSwitch(swTr,{
+    label:'🫧 Transparent Background (No Fill)',
+    checked:S.transparentBg,
+    onChange:v=>{
+      S.transparentBg=v;
+      renderColorsControls(pane);
+      renderPreview();
+    }
+  });
+
+  if(S.transparentBg){
+    const note=document.createElement('div');
+    note.className='cond-note';
+    note.textContent='🫧 Transparent background active — fill color options are hidden.';
+    pane.append(note);
+  }else{
+    const cR1=document.createElement('div');cR1.className='row-same';pane.append(cR1);
+    const cBt=document.createElement('div');cR1.append(cBt);
+    UILib.createSelect(cBt,{
+      label:'🎨 Background Fill Type',
+      searchable:false,
+      showClear:false,
+      value:S.bgType,
+      options:[
+        {label:'Solid Color',value:'solid'},
+        {label:'Linear Gradient',value:'linear'},
+        {label:'Radial Gradient',value:'radial'}
+      ],
+      onChange:v=>{
+        if(!v)return;
+        S.bgType=v;
+        renderColorsControls(pane);
+        renderPreview();
+      }
+    });
+
+    if(S.bgType==='linear'||S.bgType==='gradient'){
+      const cAn=document.createElement('div');cR1.append(cAn);
+      UILib.createSlider(cAn,{label:'📐 Gradient Angle (°)',min:0,max:360,step:5,value:S.gradAngle,onChange:v=>{S.gradAngle=v;renderPreview();}});
+    }
+
+    const cR2=document.createElement('div');cR2.className='row-same';pane.append(cR2);
+    const cB1=document.createElement('div');cR2.append(cB1);
+    UILib.createColorPicker(cB1,{
+      label:S.bgType==='solid'?'🎨 Background Color':(S.bgType==='radial'?'✨ Center Glow Color':'🌈 Gradient Start Color'),
+      value:S.bgColor1,
+      onChange:v=>{S.bgColor1=v;renderPreview();}
+    });
+
+    if(S.bgType==='linear'||S.bgType==='gradient'||S.bgType==='radial'){
+      const cB2=document.createElement('div');cR2.append(cB2);
+      UILib.createColorPicker(cB2,{
+        label:S.bgType==='radial'?'🌑 Outer Edge Color':'🌈 Gradient End Color',
+        value:S.bgColor2,
+        onChange:v=>{S.bgColor2=v;renderPreview();}
+      });
+    }
+
+    const cGridRow=document.createElement('div');cGridRow.className='row-same';pane.append(cGridRow);
+    const swGr=document.createElement('div');cGridRow.append(swGr);
+    UILib.createSwitch(swGr,{
+      label:'⠿ Subtle Dot Pattern Overlay',
+      checked:S.showGrid,
+      onChange:v=>{S.showGrid=v;renderPreview();}
+    });
+  }
+
+  const cR3=document.createElement('div');cR3.className='row-same';pane.append(cR3);
+  const cFg=document.createElement('div'),cSb=document.createElement('div');cR3.append(cFg,cSb);
+  UILib.createColorPicker(cFg,{label:'🖋️ Headline Color',value:S.fgColor,onChange:v=>{S.fgColor=v;renderPreview();}});
+  UILib.createColorPicker(cSb,{label:'🖍️ Subtitle Color',value:S.subColor,onChange:v=>{S.subColor=v;renderPreview();}});
+
+  if(S.showBadge||S.footer.trim()||S.borderWidth>0){
+    const cR4=document.createElement('div');cR4.className='row-same';pane.append(cR4);
+    if(S.showBadge||S.footer.trim()){
+      const cAc=document.createElement('div');cR4.append(cAc);
+      UILib.createColorPicker(cAc,{label:'✨ Accent & Badge Color',value:S.accentColor,onChange:v=>{S.accentColor=v;renderPreview();}});
+    }
+    if(S.borderWidth>0){
+      const cBd=document.createElement('div');cR4.append(cBd);
+      UILib.createColorPicker(cBd,{label:'🖼️ Border Stroke Color',value:S.borderColor,onChange:v=>{S.borderColor=v;renderPreview();}});
+    }
+  }
+}
+
+function renderExportControls(){
+  const exSl=$('export-selects');exSl.innerHTML='';
+  const exRow=document.createElement('div');exRow.className='row-same';exSl.append(exRow);
+  const exFmtSlot=document.createElement('div');exRow.append(exFmtSlot);
+
+  UILib.createSelect(exFmtSlot,{
+    label:'📤 Export Format',searchable:false,showClear:false,value:S.exportFmt,
+    options:[
+      {label:'PNG Image (.png)',value:'png'},
+      {label:'JPG Image (.jpg)',value:'jpg'},
+      {label:'JPEG Image (.jpeg)',value:'jpeg'},
+      {label:'WEBP Image (.webp)',value:'webp'},
+      {label:'SVG Vector (.svg)',value:'svg'},
+      {label:'Project JSON (.json)',value:'json'},
+      {label:'HTML <img> Tag',value:'html'},
+      {label:'SVG Data URL',value:'dataurl'}
+    ],
+    onChange:v=>{
+      if(!v)return;
+      S.exportFmt=v;
+      renderExportControls();
+      renderPreview();
+    }
+  });
+
+  const isRaster=['png','jpg','jpeg','webp'].includes(S.exportFmt);
+  const isLossy=['jpg','jpeg','webp'].includes(S.exportFmt);
+
+  if(isRaster){
+    const exScSlot=document.createElement('div');exRow.append(exScSlot);
+    UILib.createSelect(exScSlot,{
+      label:'🔍 Raster Scale (DPI)',searchable:false,showClear:false,value:String(S.exportScale),
+      options:[
+        {label:'1x (Standard)',value:'1'},
+        {label:'2x (Retina)',value:'2'},
+        {label:'3x (Ultra HD)',value:'3'}
+      ],
+      onChange:v=>{if(v){S.exportScale=Number(v)||1;renderPreview();}}
+    });
+  }
+
+  const exLd=$('export-sliders');exLd.innerHTML='';
+  if(isLossy){
+    const qlRow=document.createElement('div');qlRow.className='row-same';exLd.append(qlRow);
+    const qlSlot=document.createElement('div');qlRow.append(qlSlot);
+    UILib.createSlider(qlSlot,{
+      label:`🎚️ ${S.exportFmt.toUpperCase()} Compression Quality (%)`,min:40,max:100,step:2,value:S.exportQuality,
+      onChange:v=>{S.exportQuality=v;renderPreview();}
+    });
+  }
+}
+
+function buildAccordion(){
+  const accBox=$('ctrl-acc');
+  accBox.innerHTML='';
+
+  const sections=[];
+
+  const pText=document.createElement('div');pText.className='sec-pane';
+  renderTextControls(pText);
+  sections.push({id:'sec_text',title:'✍️ 1. Text & Content',content:pText});
+
+  const pTypo=document.createElement('div');pTypo.className='sec-pane';
+  const yR1=document.createElement('div');yR1.className='row-same';pTypo.append(yR1);
+  const yFf=document.createElement('div'),yFw=document.createElement('div');yR1.append(yFf,yFw);
+  UILib.createSelect(yFf,{
+    label:'🔤 Font Family',searchable:false,showClear:false,value:S.fontFamily,
+    options:[
+      {label:'System Sans',value:'system-ui, -apple-system, sans-serif'},
+      {label:'Editorial Serif',value:'Georgia, serif'},
+      {label:'Developer Mono',value:'ui-monospace, SFMono-Regular, Menlo, monospace'},
+      {label:'Geometric Sans',value:'Verdana, Geneva, sans-serif'}
+    ],
+    onChange:v=>{if(v){S.fontFamily=v;renderPreview();}}
+  });
+  UILib.createSelect(yFw,{
+    label:'💪 Headline Weight',searchable:false,showClear:false,value:S.fontWeight,
+    options:[
+      {label:'Regular (400)',value:'400'},
+      {label:'SemiBold (600)',value:'600'},
+      {label:'Bold (700)',value:'700'},
+      {label:'ExtraBold (800)',value:'800'}
+    ],
+    onChange:v=>{if(v){S.fontWeight=v;renderPreview();}}
+  });
+
+  const yR2=document.createElement('div');yR2.className='row-same';pTypo.append(yR2);
+  const yAl=document.createElement('div'),yVa=document.createElement('div');yR2.append(yAl,yVa);
+  UILib.createSelect(yAl,{
+    label:'↔️ Horizontal Align',searchable:false,showClear:false,value:S.align,
+    options:[{label:'Left',value:'left'},{label:'Center',value:'center'},{label:'Right',value:'right'}],
+    onChange:v=>{if(v){S.align=v;renderPreview();}}
+  });
+  UILib.createSelect(yVa,{
+    label:'↕️ Vertical Align',searchable:false,showClear:false,value:S.valign,
+    options:[{label:'Top',value:'top'},{label:'Middle',value:'middle'},{label:'Bottom',value:'bottom'}],
+    onChange:v=>{if(v){S.valign=v;renderPreview();}}
+  });
+
+  const yR3=document.createElement('div');yR3.className='row-same';pTypo.append(yR3);
+  const yFs=document.createElement('div'),ySs=document.createElement('div');yR3.append(yFs,ySs);
+  UILib.createSlider(yFs,{label:'🔠 Headline Size (px)',min:20,max:130,step:2,value:S.fontSize,onChange:v=>{S.fontSize=v;renderPreview();}});
+  UILib.createSlider(ySs,{label:'🔡 Subtitle Size (px)',min:12,max:64,step:1,value:S.subSize,onChange:v=>{S.subSize=v;renderPreview();}});
+
+  const yR4=document.createElement('div');yR4.className='row-same';pTypo.append(yR4);
+  const yLh=document.createElement('div'),yLs=document.createElement('div');yR4.append(yLh,yLs);
+  UILib.createSlider(yLh,{label:'📏 Line Height',min:1,max:1.8,step:0.05,value:S.lineHeight,onChange:v=>{S.lineHeight=v;renderPreview();}});
+  UILib.createSlider(yLs,{label:'↔️ Letter Spacing (px)',min:-3,max:8,step:0.5,value:S.letterSpacing,onChange:v=>{S.letterSpacing=v;renderPreview();}});
+
+  sections.push({id:'sec_typo',title:'🔤 2. Typography & Alignment',content:pTypo});
+
+  const pCol=document.createElement('div');pCol.className='sec-pane';pCol.id='colors-pane';
+  renderColorsControls(pCol);
+  sections.push({id:'sec_colors',title:'🎨 3. Colors & Background',content:pCol});
+
+  const pDim=document.createElement('div');pDim.className='sec-pane';
+  const dR1=document.createElement('div');dR1.className='row-same';pDim.append(dR1);
+  const dW=document.createElement('div'),dH=document.createElement('div');dR1.append(dW,dH);
+  UILib.createSlider(dW,{label:'↔️ Width (px)',min:240,max:2400,step:20,value:S.width,onChange:v=>{S.width=v;renderPreview();}});
+  UILib.createSlider(dH,{label:'↕️ Height (px)',min:160,max:2400,step:20,value:S.height,onChange:v=>{S.height=v;renderPreview();}});
+
+  const dR2=document.createElement('div');dR2.className='row-same';pDim.append(dR2);
+  const dPd=document.createElement('div'),dRd=document.createElement('div'),dBw=document.createElement('div');dR2.append(dPd,dRd,dBw);
+  UILib.createSlider(dPd,{label:'⬜ Padding (px)',min:0,max:200,step:4,value:S.padding,onChange:v=>{S.padding=v;renderPreview();}});
+  UILib.createSlider(dRd,{label:'⭕ Corner Radius (px)',min:0,max:120,step:2,value:S.radius,onChange:v=>{S.radius=v;renderPreview();}});
+  UILib.createSlider(dBw,{label:'🖼️ Border Width (px)',min:0,max:16,step:1,value:S.borderWidth,onChange:v=>{
+    const hadBorder=S.borderWidth>0;
+    S.borderWidth=v;
+    if(hadBorder!==(v>0))renderColorsControls($('colors-pane'));
+    renderPreview();
+  }});
+
+  const dR3=document.createElement('div');dR3.className='row-same';pDim.append(dR3);
+  const sSw2=document.createElement('div');dR3.append(sSw2);
+  UILib.createSwitch(sSw2,{label:'🌑 Drop Shadow on Title',checked:S.showShadow,onChange:v=>{S.showShadow=v;renderPreview();}});
+
+  sections.push({id:'sec_dim',title:'📐 4. Dimensions & Effects',content:pDim});
+
+  const openIndices=sections
+    .map((sec,i)=>S.openIds.has(sec.id)?i:-1)
+    .filter(i=>i!==-1);
+
+  UILib.createAccordion(accBox,sections.map(s=>({title:s.title,content:s.content})),{
+    openIndices,
+    multiple:true,
+    showRemove:false,
+    onChange:st=>{
+      S.openIds.clear();
+      (st.openIndices||[]).forEach(i=>{
+        if(sections[i])S.openIds.add(sections[i].id);
+      });
+    }
+  });
+}
+
+function buildTopAndExport(){
+  $('badge-slot').innerHTML='';
+  UILib.createBadge($('badge-slot'),{text:'✨ SVG • 🖼️ Raster • 📄 JSON',variant:'success'});
+
+  const pBox=$('top-presets');pBox.innerHTML='';
+  const pRow=document.createElement('div');pRow.className='row-same';pBox.append(pRow);
+  const pSl=document.createElement('div'),fIn=document.createElement('div');pRow.append(pSl,fIn);
+  UILib.createSelect(pSl,{
+    label:'🎨 Template Preset',searchable:false,showClear:false,value:S.preset,
+    options:Object.entries(PRESETS).map(([k,v])=>({label:v.name,value:k})),
+    onChange:v=>{
+      if(!v||!PRESETS[v])return;
+      S.preset=v;
+      Object.assign(S,structuredClone(PRESETS[v]));
+      buildAccordion();
+      renderPreview();
+    }
+  });
+  UILib.createInput(fIn,{
+    label:'🏷️ Export Filename',placeholder:'text2image-design',value:S.fileName,showClear:true,
+    onChange:v=>{S.fileName=v;}
+  });
+
+  const aBox=$('top-actions');aBox.innerHTML='';
+  const aRow=document.createElement('div');aRow.className='btn-row';aBox.append(aRow);
+  const bRnd=document.createElement('div'),bSwp=document.createElement('div'),bRst=document.createElement('div');
+  aRow.append(bRnd,bSwp,bRst);
+
+  UILib.createButton(bRnd,{label:'🎲 Shuffle Colors',variant:'secondary',onClick:()=>{
+    const palettes=[
+      ['#0f172a','#1d4ed8','#f8fafc','#bae6fd','#38bdf8'],
+      ['#18181b','#3f3f46','#fafafa','#d4d4d8','#a855f7'],
+      ['#052e16','#14532d','#f0fdf4','#bbf7d0','#4ade80'],
+      ['#450a0a','#7f1d1d','#fef2f2','#fecaca','#fb7185'],
+      ['#fffbeb','#fef3c7','#451a03','#78350f','#d97706']
+    ];
+    const pick=palettes[Math.floor(Math.random()*palettes.length)];
+    [S.bgColor1,S.bgColor2,S.fgColor,S.subColor,S.accentColor]=pick;
+    S.borderColor=pick[4];
+    renderColorsControls($('colors-pane'));
+    renderPreview();
+  }});
+
+  UILib.createButton(bSwp,{label:'⇄ Invert Foreground/Bg',variant:'outline',onClick:()=>{
+    const oldBg=S.bgColor1;
+    S.bgColor1=S.fgColor;
+    S.fgColor=oldBg;
+    renderColorsControls($('colors-pane'));
+    renderPreview();
+  }});
+
+  UILib.createButton(bRst,{label:'↺ Reset Preset',variant:'outline',onClick:()=>{
+    Object.assign(S,structuredClone(PRESETS[S.preset]||PRESETS.og));
+    buildAccordion();
+    renderPreview();
+    UILib.toast({title:'↺ Reset',message:'Preset defaults restored.',type:'info',duration:1500});
+  }});
+
+  renderExportControls();
+
+  const exBt=$('export-btns');exBt.innerHTML='';
+  const ebRow=document.createElement('div');ebRow.className='btn-row';exBt.append(ebRow);
+  const dlBtn=document.createElement('div'),cpBtn=document.createElement('div'),jsBtn=document.createElement('div');
+  ebRow.append(dlBtn,cpBtn,jsBtn);
+
+  UILib.createButton(dlBtn,{label:'⬇ Download Export',variant:'primary',onClick:handleExportDownload});
+  UILib.createButton(cpBtn,{label:'📋 Copy Output',variant:'secondary',onClick:handleCopyOutput});
+  UILib.createButton(jsBtn,{label:'💾 Save JSON Project',variant:'outline',onClick:()=>{
+    const prev=S.exportFmt;
+    S.exportFmt='json';
+    handleExportDownload();
+    S.exportFmt=prev;
+    renderExportControls();
+    renderPreview();
+  }});
+
+  const drp=$('drop-slot');drp.innerHTML='';
+  UILib.createFileDropzone(drp,{
+    accept:'.json,.txt',
+    placeholder:'📂 Open saved JSON project or drop plain text file',
+    onChange:f=>{
+      if(!f)return;
+      const r=new FileReader();
+      r.onload=()=>{
+        const raw=String(r.result||'').trim();
+        if(!raw)return;
+        try{
+          const parsed=JSON.parse(raw);
+          const data=parsed.design&&typeof parsed.design==='object'?parsed.design:parsed;
+          const allowedKeys=Object.keys(PRESETS.og);
+          allowedKeys.forEach(k=>{
+            if(data[k]!==undefined)S[k]=data[k];
+          });
+          if(S.bgType==='gradient')S.bgType='linear';
+          if(typeof data.fileName==='string')S.fileName=data.fileName;
+          buildTopAndExport();
+          buildAccordion();
+          renderPreview();
+          UILib.toast({title:'📂 Opened JSON',message:`Loaded "${f.name}"`,type:'success',duration:1800});
+        }catch(_){
+          const lines=raw.split(/\r?\n/).filter(Boolean);
+          S.headline=lines[0]||raw.slice(0,120);
+          S.subtitle=lines.slice(1).join(' ');
+          buildAccordion();
+          renderPreview();
+          UILib.toast({title:'📄 Loaded Text',message:`Imported text from "${f.name}"`,type:'info',duration:1800});
+        }
+      };
+      r.readAsText(f);
+    }
+  });
+}
+
+buildTopAndExport();
+buildAccordion();
+renderPreview();
+})();
+</script>
+</body>
+</html>
+

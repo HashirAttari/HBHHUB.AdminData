@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open Graph Image Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <script src="./dist/auto-ls.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 0.75rem;
+      overflow-x: hidden;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.75rem; }
+    .header, .card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 0.9rem;
+    }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+    .header h1 { font-size: 1.15rem; font-weight: 700; }
+    .header p { font-size: 0.8rem; color: hsl(var(--muted-foreground)); margin-top: 0.1rem; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0.75rem; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+    .card { display: flex; flex-direction: column; gap: 0.65rem; min-width: 0; }
+    .card-title {
+      font-size: 0.9rem; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding-bottom: 0.45rem; border-bottom: 1px solid hsl(var(--border));
+    }
+    .stack { display: flex; flex-direction: column; gap: 0.6rem; }
+    .stack > div { min-width: 0; }
+    .row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+    @media (max-width: 480px) { .row-2 { grid-template-columns: minmax(0, 1fr); } }
+    .field-group { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+    .field-label { font-size: 0.78rem; font-weight: 600; }
+    .native-textarea {
+      width: 100%; min-height: 76px; resize: vertical;
+      background: hsl(var(--background)); color: hsl(var(--foreground));
+      border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+      padding: 0.5rem 0.65rem; font-family: inherit; font-size: 0.82rem; line-height: 1.4; outline: none;
+    }
+    .native-textarea:focus { border-color: hsl(var(--ring)); }
+    .canvas-stage {
+      background: hsl(var(--muted) / 0.4); border: 1px dashed hsl(var(--border));
+      border-radius: var(--radius); padding: 0.65rem; display: flex; justify-content: center; overflow: hidden;
+    }
+    canvas { width: 100%; height: auto; display: block; border-radius: calc(var(--radius) * 0.75); }
+    .meta-box {
+      background: hsl(var(--background)); border: 1px solid hsl(var(--border));
+      border-radius: var(--radius); padding: 0.55rem 0.65rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+    }
+    .meta-code { font-family: ui-monospace, monospace; font-size: 0.74rem; word-break: break-all; flex: 1; min-width: 0; }
+    .acc-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex: 1 1 auto; width: auto; min-width: 0; }
+    .acc-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+    .acc-del { flex: 0 0 auto; flex-shrink: 0; margin-left: auto; }
+    .acc-del button { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+    .acc-body { display: flex; flex-direction: column; gap: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div>
+        <h1>🖼️ Open Graph Image Generator</h1>
+        <p>Design 1200×630 social preview cards locally.</p>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-title"><span>🎨 Content & Styling</span><span id="layoutBadge"></span></div>
+        <div id="controlsSlot"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title"><span>👁️ Live Preview (1200 × 630)</span><span id="dimBadge"></span></div>
+        <div class="canvas-stage"><canvas id="ogCanvas" width="1200" height="630"></canvas></div>
+        <div class="meta-box">
+          <code class="meta-code" id="metaTagCode"></code>
+          <div id="copyMetaSlot"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-title"><span>⭐ Saved Templates</span><span id="saveTplSlot"></span></div>
+      <div id="templatesSlot"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const DEFAULTS = [
+        {
+          name: 'Midnight Tech', layout: 'left-accent', bgStyle: 'gradient',
+          bg1: '#0f172a', bg2: '#1e1b4b', accent: '#38bdf8', text: '#f8fafc',
+          badge: 'ENGINEERING BLOG', title: 'Designing Zero-Dependency Web Tools That Load Instantly',
+          subtitle: 'Practical architecture patterns for fast, resilient browser utilities.',
+          domain: 'devnotes.io', author: 'Alex Rivera', pattern: 'grid'
+        },
+        {
+          name: 'Minimal Light', layout: 'centered', bgStyle: 'solid',
+          bg1: '#ffffff', bg2: '#f1f5f9', accent: '#6366f1', text: '#0f172a',
+          badge: 'PRODUCT LAUNCH', title: 'Ship Cleaner Open Graph Cards in Seconds',
+          subtitle: 'Customize typography, accents, and high-DPI exports right in your browser.',
+          domain: 'ogstudio.app', author: 'Design Team', pattern: 'dots'
+        },
+        {
+          name: 'Sunset Creator', layout: 'split-card', bgStyle: 'gradient',
+          bg1: '#4c0519', bg2: '#7c2d12', accent: '#fb923c', text: '#fff7ed',
+          badge: 'CASE STUDY', title: 'How We Doubled Social Click-Through Rates',
+          subtitle: 'Data-backed lessons from testing 40+ social preview variations.',
+          domain: 'growthlab.co', author: 'Maya Lin', pattern: 'none'
+        }
+      ];
+      const TEMPLATES_KEY = 'og_generator_templates_v1';
+      let skipTemplateRebuild = false;
+      const templatesLS = createStorage(TEMPLATES_KEY, DEFAULTS, (next) => {
+        state.templates = Array.isArray(next) ? next.map(t => ({ ...t })) : DEFAULTS.map(t => ({ ...t }));
+        if (!skipTemplateRebuild) buildTemplates();
+      });
+      const state = { ...DEFAULTS[0], titleSize: 58, logoImg: null, headerNodes: [], templates: templatesLS.value.map(t => ({ ...t })) };
+      const canvas = document.getElementById('ogCanvas');
+      const ctx = canvas.getContext('2d');
+      const $ = (id) => document.getElementById(id);
+      const copyText = (txt, msg) => { navigator.clipboard?.writeText(txt).catch(() => {}); UILib.toast({ title: 'Copied', message: msg || txt, type: 'success' }); };
+
+      function wrapLines(text, maxWidth, font) {
+        ctx.font = font;
+        const words = String(text || '').split(/\s+/).filter(Boolean);
+        if (!words.length) return [];
+        const lines = [words[0]];
+        for (let i = 1; i < words.length; i++) {
+          const test = `${lines[lines.length - 1]} ${words[i]}`;
+          if (ctx.measureText(test).width <= maxWidth) lines[lines.length - 1] = test;
+          else lines.push(words[i]);
+        }
+        return lines;
+      }
+
+      function roundRect(x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rad);
+        ctx.arcTo(x + w, y + h, x, y + h, rad);
+        ctx.arcTo(x, y + h, x, y, rad);
+        ctx.arcTo(x, y, x + w, y, rad);
+        ctx.closePath();
+      }
+
+      function renderCanvas() {
+        const W = 1200, H = 630;
+        ctx.clearRect(0, 0, W, H);
+        if (state.bgStyle === 'gradient') {
+          const g = ctx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, state.bg1 || '#0f172a');
+          g.addColorStop(1, state.bg2 || '#1e1b4b');
+          ctx.fillStyle = g;
+        } else {
+          ctx.fillStyle = state.bg1 || '#0f172a';
+        }
+        ctx.fillRect(0, 0, W, H);
+
+        if (state.pattern && state.pattern !== 'none') {
+          ctx.save();
+          ctx.fillStyle = ctx.strokeStyle = state.text || '#f8fafc';
+          ctx.globalAlpha = 0.14;
+          if (state.pattern === 'grid') {
+            ctx.lineWidth = 1.5;
+            for (let x = 0; x <= W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+            for (let y = 0; y <= H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+          } else if (state.pattern === 'dots') {
+            for (let x = 28; x < W; x += 36) for (let y = 28; y < H; y += 36) { ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill(); }
+          }
+          ctx.restore();
+        }
+
+        const padX = 84, padY = 76;
+        if (state.layout === 'split-card') {
+          ctx.save(); ctx.fillStyle = state.text; ctx.globalAlpha = 0.06;
+          roundRect(56, 52, W - 112, H - 104, 28); ctx.fill();
+          ctx.globalAlpha = 0.18; ctx.strokeStyle = state.accent; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+        } else if (state.layout === 'left-accent') {
+          ctx.fillStyle = state.accent; ctx.fillRect(0, 0, 18, H);
+        }
+
+        const centered = state.layout === 'centered';
+        ctx.textAlign = centered ? 'center' : 'left';
+        const ax = centered ? W / 2 : padX;
+        const maxW = centered ? 960 : (state.logoImg ? 840 : 1020);
+        let y = padY + 12;
+
+        const badge = String(state.badge || '').trim().toUpperCase();
+        if (badge) {
+          ctx.font = '700 20px system-ui, sans-serif';
+          const bw = ctx.measureText(badge).width + 36, bx = centered ? (W - bw) / 2 : ax;
+          ctx.save(); ctx.fillStyle = state.accent; ctx.globalAlpha = 0.2; roundRect(bx, y, bw, 42, 999); ctx.fill(); ctx.restore();
+          ctx.fillStyle = state.accent;
+          ctx.fillText(badge, centered ? W / 2 : bx + 18, y + 28);
+          y += 78;
+        } else { y += 20; }
+
+        const tSize = Number(state.titleSize) || 58, tFont = `800 ${tSize}px system-ui, sans-serif`, lh = Math.round(tSize * 1.18);
+        ctx.font = tFont; ctx.fillStyle = state.text;
+        const tLines = wrapLines(state.title, maxW, tFont).slice(0, 3);
+        tLines.forEach((l, i) => ctx.fillText(l, ax, y + tSize * 0.85 + i * lh));
+        y += tLines.length * lh + 24;
+
+        const sFont = '400 27px system-ui, sans-serif';
+        ctx.save(); ctx.font = sFont; ctx.fillStyle = state.text; ctx.globalAlpha = 0.78;
+        wrapLines(state.subtitle, maxW, sFont).slice(0, 2).forEach((l, i) => ctx.fillText(l, ax, y + 24 + i * 38));
+        ctx.restore();
+
+        if (state.logoImg && !centered) {
+          ctx.save(); roundRect(W - padX - 112, padY + 8, 112, 112, 22); ctx.clip();
+          ctx.drawImage(state.logoImg, W - padX - 112, padY + 8, 112, 112); ctx.restore();
+        }
+
+        const fy = H - 64;
+        ctx.save(); ctx.strokeStyle = state.text; ctx.globalAlpha = 0.14; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(padX, fy - 34); ctx.lineTo(W - padX, fy - 34); ctx.stroke(); ctx.restore();
+
+        ctx.font = '600 23px system-ui, sans-serif';
+        if (centered) {
+          ctx.textAlign = 'center'; ctx.fillStyle = state.accent;
+          ctx.fillText([state.author, state.domain].filter(Boolean).join('  •  '), W / 2, fy + 6);
+        } else {
+          ctx.textAlign = 'left'; ctx.fillStyle = state.text; ctx.fillText(state.author || '', padX, fy + 6);
+          ctx.textAlign = 'right'; ctx.fillStyle = state.accent; ctx.fillText(state.domain || '', W - padX, fy + 6);
+        }
+
+        $('layoutBadge').innerHTML = ''; $('dimBadge').innerHTML = '';
+        UILib.createBadge($('layoutBadge'), { text: centered ? 'Centered' : state.layout === 'split-card' ? 'Framed' : 'Left Accent', variant: 'primary' });
+        UILib.createBadge($('dimBadge'), { text: '1.91:1 PNG', variant: 'success' });
+        const dom = (state.domain || 'example.com').replace(/^https?:\/\//, '');
+        $('metaTagCode').textContent = `<meta property="og:image" content="https://${dom}/og-image.png" />`;
+      }
+
+      function extractVal(v) {
+        if (v && typeof v === 'object') return v.value ?? v.id ?? '';
+        return v;
+      }
+
+      function makeRow(parent, cls = 'row-2') {
+        const d = document.createElement('div');
+        if (cls) d.className = cls;
+        parent.appendChild(d);
+        return d;
+      }
+
+      function buildBgSlot(container) {
+        container.innerHTML = '';
+        const row = state.bgStyle === 'gradient' ? makeRow(container) : container;
+        const c1 = makeRow(row, '');
+        UILib.createColorPicker(c1, { label: state.bgStyle === 'gradient' ? 'Gradient Start' : 'Background Color', value: state.bg1, format: 'HEX', onChange: v => { state.bg1 = extractVal(v); renderCanvas(); } });
+        if (state.bgStyle === 'gradient') {
+          const c2 = makeRow(row, '');
+          UILib.createColorPicker(c2, { label: 'Gradient End', value: state.bg2, format: 'HEX', onChange: v => { state.bg2 = extractVal(v); renderCanvas(); } });
+        }
+      }
+
+      function buildControls() {
+        const slot = $('controlsSlot');
+        slot.innerHTML = ''; slot.className = 'stack';
+
+        const r1 = makeRow(slot), lW = makeRow(r1, ''), bW = makeRow(r1, '');
+        const bgSlot = makeRow(slot, 'stack');
+        const r2 = makeRow(slot), aW = makeRow(r2, ''), tW = makeRow(r2, '');
+        const badgeW = makeRow(slot, ''), titleW = makeRow(slot, ''), descW = makeRow(slot, 'field-group');
+        const r3 = makeRow(slot), auW = makeRow(r3, ''), doW = makeRow(r3, '');
+        const szW = makeRow(slot, ''), ptW = makeRow(slot, ''), lgW = makeRow(slot, '');
+
+        UILib.createSelect(lW, { label: 'Card Layout', options: [{ label: 'Left Accent Bar', value: 'left-accent' }, { label: 'Centered Hero', value: 'centered' }, { label: 'Framed Glass Card', value: 'split-card' }], value: state.layout, searchable: false, showClear: false, onChange: v => { const val = extractVal(v); if (val) { state.layout = val; renderCanvas(); } } });
+        UILib.createSelect(bW, { label: 'Background Fill', options: [{ label: 'Linear Gradient', value: 'gradient' }, { label: 'Solid Color', value: 'solid' }], value: state.bgStyle, searchable: false, showClear: false, onChange: v => { const val = extractVal(v); if (val) { state.bgStyle = val; buildBgSlot(bgSlot); renderCanvas(); } } });
+        buildBgSlot(bgSlot);
+
+        UILib.createColorPicker(aW, { label: 'Accent Color', value: state.accent, format: 'HEX', onChange: v => { state.accent = extractVal(v); renderCanvas(); } });
+        UILib.createColorPicker(tW, { label: 'Text Color', value: state.text, format: 'HEX', onChange: v => { state.text = extractVal(v); renderCanvas(); } });
+
+        UILib.createInput(badgeW, { label: 'Eyebrow Badge', type: 'text', value: state.badge, onChange: v => { state.badge = extractVal(v); renderCanvas(); } });
+        UILib.createInput(titleW, { label: 'Headline Title', type: 'text', value: state.title, onChange: v => { state.title = extractVal(v); renderCanvas(); } });
+
+        descW.innerHTML = `<label class="field-label" for="descTa">Description</label><textarea id="descTa" class="native-textarea"></textarea>`;
+        const ta = descW.querySelector('textarea');
+        ta.value = state.subtitle;
+        ta.addEventListener('input', e => { state.subtitle = e.target.value; renderCanvas(); });
+
+        UILib.createInput(auW, { label: 'Author / Tagline', type: 'text', value: state.author, onChange: v => { state.author = extractVal(v); renderCanvas(); } });
+        UILib.createInput(doW, { label: 'Brand Domain', type: 'text', value: state.domain, onChange: v => { state.domain = extractVal(v); renderCanvas(); } });
+        UILib.createSlider(szW, { label: 'Headline Font Size', min: 38, max: 76, step: 2, value: state.titleSize, suffix: ' px', onChange: v => { state.titleSize = Number(extractVal(v)) || 58; renderCanvas(); } });
+        UILib.createSelect(ptW, { label: 'Background Pattern', options: [{ label: 'Subtle Grid', value: 'grid' }, { label: 'Dot Matrix', value: 'dots' }, { label: 'Clean (None)', value: 'none' }], value: state.pattern, searchable: false, showClear: false, onChange: v => { const val = extractVal(v); if (val) { state.pattern = val; renderCanvas(); } } });
+        UILib.createFileDropzone(lgW, {
+          label: 'Optional Brand Logo', accept: 'image/*', placeholder: 'Drop logo image or click to upload',
+          onChange: file => {
+            const f = Array.isArray(file) ? file[0] : (file?.files?.[0] || file);
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = ev => { const img = new Image(); img.onload = () => { state.logoImg = img; renderCanvas(); }; img.src = ev.target.result; };
+            r.readAsDataURL(f);
+          }
+        });
+      }
+
+      function fixAccordionFlex(slot) {
+        slot.querySelectorAll('.acc-row').forEach(row => {
+          let el = row.parentElement;
+          while (el && el !== slot) {
+            if (getComputedStyle(el).display.includes('flex')) {
+              el.style.cssText += ';justify-content:space-between;align-items:center;gap:0.5rem;width:100%;';
+              Array.from(el.children).forEach(ch => {
+                if (ch === row || ch.contains(row)) { ch.style.flex = '1 1 auto'; ch.style.minWidth = '0'; ch.style.overflow = 'hidden'; }
+                else { ch.style.flex = '0 0 auto'; ch.style.flexShrink = '0'; ch.style.minWidth = 'fit-content'; }
+              });
+              break;
+            }
+            el = el.parentElement;
+          }
+        });
+      }
+
+      function buildTemplates() {
+        $('saveTplSlot').innerHTML = '';
+        UILib.createButton($('saveTplSlot'), {
+          label: '➕ Save Current Style', variant: 'outline',
+          onClick: () => {
+            const { templates, headerNodes, logoImg, ...snap } = state;
+            templatesLS.set(prev => [{ ...snap, name: `Custom (${state.domain || 'OG Card'})` }, ...prev]);
+            UILib.toast({ title: 'Template Saved', message: 'Added to saved templates.', type: 'success' });
+          }
+        });
+
+        const slot = $('templatesSlot');
+        slot.innerHTML = ''; state.headerNodes = [];
+
+        const items = state.templates.map((tpl, idx) => {
+          const row = document.createElement('div'); row.className = 'acc-row';
+          const lbl = document.createElement('span'); lbl.className = 'acc-label'; lbl.textContent = `${tpl.name} — ${tpl.layout}`;
+          state.headerNodes[idx] = lbl;
+
+          const rm = document.createElement('div'); rm.className = 'acc-del';
+          rm.addEventListener('click', e => e.stopPropagation());
+          UILib.createButton(rm, {
+            label: '🗑️',
+            onClick: () => {
+              if (state.templates.length <= 1) return UILib.toast({ title: 'Keep One', message: 'At least one template required.', type: 'info' });
+              templatesLS.set(prev => prev.filter((_, i) => i !== idx));
+            }
+          });
+          row.append(lbl, rm);
+
+          const body = document.createElement('div'); body.className = 'acc-body';
+          UILib.createInput(body, { 
+            label: 'Template Name', type: 'text', value: tpl.name, 
+            onChange: v => {
+              tpl.name = extractVal(v) || 'Untitled';
+              lbl.textContent = `${tpl.name} — ${tpl.layout}`;
+              skipTemplateRebuild = true;
+              try { Store.set(TEMPLATES_KEY,state.templates.map((entry, i) => (i === idx ? { ...entry, name: tpl.name } : entry))); } 
+              finally { skipTemplateRebuild = false; }
+            }
+          });
+          const applyW = makeRow(body, '');
+          UILib.createButton(applyW, {
+            label: '✅ Apply Template', variant: 'primary',
+            onClick: () => { Object.assign(state, tpl); buildControls(); renderCanvas(); UILib.toast({ title: 'Applied', message: `Loaded "${tpl.name}".`, type: 'success' }); }
+          });
+
+          return { title: row, content: body };
+        });
+
+        UILib.createAccordion(slot, items);
+        fixAccordionFlex(slot);
+      }
+
+      function buildHeader() {
+        const actions = $('headerActions'); actions.innerHTML = '';
+        const expW = makeRow(actions, ''), rstW = makeRow(actions, '');
+
+        const renderExp = () => {
+          expW.innerHTML = '';
+          UILib.createSelect(expW, {
+            label: '', options: [{ label: '⬇️ Download Image...', value: '' }, { label: 'PNG (1200×630)', value: 'png' }, { label: 'JPEG (1200×630)', value: 'jpeg' }, { label: 'WebP (1200×630)', value: 'webp' }],
+            value: '', searchable: false, showClear: false,
+            onChange: v => {
+              const fmt = extractVal(v);
+              if (!fmt) return;
+              const ext = fmt === 'jpeg' ? 'jpg' : fmt;
+              UILib.promptDownload({
+                title: `Download (${ext.toUpperCase()})`, defaultName: `og-image.${ext}`,
+                onConfirm: fn => {
+                  const a = document.createElement('a');
+                  a.href = canvas.toDataURL(`image/${fmt}`, 0.94);
+                  a.download = fn || `og-image.${ext}`;
+                  a.click();
+                }
+              });
+              renderExp();
+            }
+          });
+        };
+        renderExp();
+
+        UILib.createButton(rstW, {
+          label: '🔄 Reset', variant: 'outline',
+          onClick: () => UILib.modal({
+            title: 'Reset OG Generator?', message: 'Restore defaults?', confirmText: 'Reset', cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, { ...DEFAULTS[0], titleSize: 58, logoImg: null, templates: DEFAULTS.map(t => ({ ...t })) });
+              templatesLS.remove(); buildControls(); buildTemplates(); renderCanvas();
+            }
+          })
+        });
+
+        $('copyMetaSlot').innerHTML = '';
+        UILib.createButton($('copyMetaSlot'), { label: '📋', variant: 'outline', onClick: () => copyText($('metaTagCode').textContent, 'Meta tag copied.') });
+      }
+
+      buildHeader(); buildControls(); buildTemplates(); renderCanvas();
+    })();
+  </script>
+</body>
+</html>
+

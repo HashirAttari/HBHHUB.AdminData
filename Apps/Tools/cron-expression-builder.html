@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cron Expression Builder & Schedule Inspector</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      padding: 1rem;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .card {
+      background: hsl(var(--card));
+      color: hsl(var(--card-foreground));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .header-card {
+      background: linear-gradient(135deg, hsl(var(--primary) / 0.12) 0%, hsl(var(--card)) 100%);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .header-title {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .header-sub {
+      margin: 0.25rem 0 0;
+      font-size: 0.875rem;
+      color: hsl(var(--muted-foreground));
+    }
+    .toolbar-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+    .builder-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      padding-top: 1rem;
+    }
+    .acc-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 0.75rem;
+      padding-right: 0.25rem;
+    }
+    .acc-expr-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.18rem 0.55rem;
+      border-radius: var(--radius);
+      background: hsl(var(--primary) / 0.12);
+      color: hsl(var(--primary));
+      border: 1px solid hsl(var(--primary) / 0.25);
+    }
+    .field-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      padding: 0.25rem 0;
+    }
+    .mode-slot {
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.65rem;
+    }
+    .range-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.65rem;
+    }
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.65rem;
+      background: hsl(var(--muted) / 0.45);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      font-size: 0.78rem;
+    }
+    .chip code, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+    }
+    .chip code { color: hsl(var(--primary)); }
+    .inspector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem;
+      background: hsl(var(--muted) / 0.3);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      margin-bottom: 1rem;
+    }
+    .runs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 0.75rem;
+    }
+    .run-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .run-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+    .run-idx {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 999px;
+      background: hsl(var(--primary) / 0.14);
+      color: hsl(var(--primary));
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .run-time {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin: 0;
+      word-break: break-word;
+    }
+    .run-rel {
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+      margin: 0.15rem 0 0;
+    }
+    .muted-text {
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+      margin: 0;
+    }
+    .ref-box {
+      padding: 0.85rem;
+      background: hsl(var(--muted) / 0.35);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      font-size: 0.82rem;
+    }
+    .ref-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      font-size: 0.8rem;
+    }
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.65rem;
+    }
+    @media (max-width: 480px) {
+      body { padding: 0.5rem; }
+      .card { padding: 0.9rem; }
+      .runs-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-root" class="container"></div>
+
+  <script>
+    const DEFAULT_CRON = '*/15 9-17 * * 1-5';
+
+    const state = {
+      rawCron: DEFAULT_CRON,
+      timezone: 'local',
+      inspectCount: '10',
+      fields: {
+        minute: { mode: 'step', stepVal: 15, rangeStart: 0, rangeEnd: 59, specific: ['0'] },
+        hour: { mode: 'range', stepVal: 1, rangeStart: 9, rangeEnd: 17, specific: ['9'] },
+        dayOfMonth: { mode: 'every', stepVal: 1, rangeStart: 1, rangeEnd: 31, specific: ['1'] },
+        month: { mode: 'every', stepVal: 1, rangeStart: 1, rangeEnd: 12, specific: ['1'] },
+        dayOfWeek: { mode: 'range', stepVal: 1, rangeStart: 1, rangeEnd: 5, specific: ['1'] }
+      }
+    };
+
+    const PRESETS = [
+      { label: '⚡ Choose a preset...', value: '' },
+      { label: '⏱️ Every minute (* * * * *)', value: '* * * * *' },
+      { label: '⏳ Every 5 minutes (*/5 * * * *)', value: '*/5 * * * *' },
+      { label: '⏳ Every 15 minutes (*/15 * * * *)', value: '*/15 * * * *' },
+      { label: '⏳ Every 30 minutes (*/30 * * * *)', value: '*/30 * * * *' },
+      { label: '🔔 Hourly at minute 0 (0 * * * *)', value: '0 * * * *' },
+      { label: '🌙 Daily at Midnight (0 0 * * *)', value: '0 0 * * *' },
+      { label: '☀️ Daily at 9:00 AM (0 9 * * *)', value: '0 9 * * *' },
+      { label: '💼 Weekdays 9 AM - 5 PM every 15m (*/15 9-17 * * 1-5)', value: '*/15 9-17 * * 1-5' },
+      { label: '📅 Weekdays at 9:00 AM (0 9 * * 1-5)', value: '0 9 * * 1-5' },
+      { label: '🗓️ Weekly on Monday Midnight (0 0 * * 1)', value: '0 0 * * 1' },
+      { label: '📆 1st of Month at Midnight (0 0 1 * *)', value: '0 0 1 * *' },
+      { label: '📊 Quarterly First Day (0 0 1 1,4,7,10 *)', value: '0 0 1 1,4,7,10 *' }
+    ];
+
+    const TIMEZONES = [
+      { label: '🌐 System Local Time', value: 'local' },
+      { label: '⏱️ UTC (Coordinated Universal Time)', value: 'UTC' },
+      { label: '🗽 America/New_York (EST/EDT)', value: 'America/New_York' },
+      { label: '🌄 America/Los_Angeles (PST/PDT)', value: 'America/Los_Angeles' },
+      { label: '🏰 Europe/London (GMT/BST)', value: 'Europe/London' },
+      { label: '🇵🇰 Asia/Karachi (PKT)', value: 'Asia/Karachi' },
+      { label: '🏜️ Asia/Dubai (GST)', value: 'Asia/Dubai' },
+      { label: '🗼 Asia/Tokyo (JST)', value: 'Asia/Tokyo' },
+      { label: '🦘 Australia/Sydney (AEST/AEDT)', value: 'Australia/Sydney' }
+    ];
+
+    const ACTIONS = [
+      { label: '⚙️ Select action...', value: '' },
+      { label: '📋 Copy Cron Expression', value: 'copy_cron' },
+      { label: '💬 Copy English Summary', value: 'copy_text' },
+      { label: '📅 Copy Upcoming Runs', value: 'copy_runs' },
+      { label: '💾 Download .cron File', value: 'dl_crontab' },
+      { label: '📊 Download JSON Schedule', value: 'dl_json' }
+    ];
+
+    const MONTH_NAMES = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    const DAY_NAMES = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+
+    function normalizeToken(token, fieldIdx) {
+      let t = token.toLowerCase();
+      if (fieldIdx === 3) {
+        Object.entries(MONTH_NAMES).forEach(([k, v]) => { t = t.replace(new RegExp(`\\b${k}\\b`, 'g'), String(v)); });
+      }
+      if (fieldIdx === 4) {
+        Object.entries(DAY_NAMES).forEach(([k, v]) => { t = t.replace(new RegExp(`\\b${k}\\b`, 'g'), String(v)); });
+        t = t.replace(/\b7\b/g, '0');
+      }
+      return t;
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function expandFieldValues(part, min, max, fieldIdx) {
+      const normalized = normalizeToken(part, fieldIdx);
+      const result = new Set();
+      const segments = normalized.split(',');
+
+      for (const seg of segments) {
+        if (!seg) return null;
+        const stepSplit = seg.split('/');
+        if (stepSplit.length > 2) return null;
+        const base = stepSplit[0];
+        const step = stepSplit[1] !== undefined ? Number(stepSplit[1]) : 1;
+        if (!Number.isInteger(step) || step < 1) return null;
+
+        let start = min;
+        let end = max;
+
+        if (base === '*') {
+          start = min;
+          end = max;
+        } else if (base.includes('-')) {
+          const rangeParts = base.split('-');
+          if (rangeParts.length !== 2 || rangeParts[0] === '' || rangeParts[1] === '') return null;
+          start = Number(rangeParts[0]);
+          end = Number(rangeParts[1]);
+          if (!Number.isInteger(start) || !Number.isInteger(end) || start < min || end > max || start > end) {
+            return null;
+          }
+        } else {
+          const single = Number(base);
+          if (!Number.isInteger(single) || single < min || single > max) return null;
+          if (stepSplit[1] !== undefined) {
+            start = single;
+            end = max;
+          } else {
+            result.add(single);
+            continue;
+          }
+        }
+
+        for (let v = start; v <= end; v += step) {
+          result.add(v);
+        }
+      }
+
+      return result.size > 0 ? Array.from(result).sort((a, b) => a - b) : null;
+    }
+
+    function validateCron(cronStr) {
+      if (!cronStr || typeof cronStr !== 'string') {
+        return { valid: false, message: 'Cron expression cannot be empty.' };
+      }
+      const parts = cronStr.trim().split(/\s+/);
+      if (parts.length !== 5) {
+        return { valid: false, message: `Expected 5 space-separated fields, found ${parts.length}.` };
+      }
+
+      const limits = [
+        { name: 'Minute', min: 0, max: 59 },
+        { name: 'Hour', min: 0, max: 23 },
+        { name: 'Day of Month', min: 1, max: 31 },
+        { name: 'Month', min: 1, max: 12 },
+        { name: 'Day of Week', min: 0, max: 6 }
+      ];
+
+      for (let i = 0; i < 5; i++) {
+        const expanded = expandFieldValues(parts[i], limits[i].min, limits[i].max, i);
+        if (!expanded) {
+          return { valid: false, message: `Invalid value or syntax "${parts[i]}" in ${limits[i].name} (${limits[i].min}-${limits[i].max}).` };
+        }
+      }
+      return { valid: true, message: 'Valid 5-field cron expression.' };
+    }
+
+    function translateCronToEnglish(cronStr) {
+      const validation = validateCron(cronStr);
+      if (!validation.valid) return `Invalid Expression: ${validation.message}`;
+
+      const [min, hr, dom, mon, dow] = cronStr.trim().split(/\s+/).map((p, idx) => normalizeToken(p, idx));
+
+      let minStr = '';
+      if (min === '*') minStr = 'every minute';
+      else if (min.startsWith('*/')) minStr = `every ${min.slice(2)} minutes`;
+      else if (min.includes('-')) minStr = `every minute from ${min.split('-')[0]} through ${min.split('-')[1]}`;
+      else if (min.includes(',')) minStr = `at minutes ${min.split(',').join(', ')}`;
+      else minStr = `at minute ${min.padStart(2, '0')}`;
+
+      let hrStr = '';
+      if (hr === '*') hrStr = 'of every hour';
+      else if (hr.startsWith('*/')) hrStr = `every ${hr.slice(2)} hours`;
+      else if (hr.includes('-')) {
+        const [s, e] = hr.split('-');
+        hrStr = `between ${s.padStart(2, '0')}:00 and ${e.padStart(2, '0')}:59`;
+      } else if (hr.includes(',')) {
+        hrStr = `at ${hr.split(',').map(h => h.padStart(2, '0') + ':00').join(', ')}`;
+      } else {
+        hrStr = `at ${hr.padStart(2, '0')}:00`;
+      }
+
+      let domStr = '';
+      if (dom !== '*') {
+        if (dom.startsWith('*/')) domStr = `every ${dom.slice(2)} days`;
+        else if (dom.includes('-')) domStr = `on days ${dom.split('-')[0]} through ${dom.split('-')[1]} of the month`;
+        else if (dom.includes(',')) domStr = `on days ${dom.split(',').join(', ')} of the month`;
+        else domStr = `on day ${dom} of the month`;
+      }
+
+      const monthsLabel = { 1:'Jan', 2:'Feb', 3:'Mar', 4:'Apr', 5:'May', 6:'Jun', 7:'Jul', 8:'Aug', 9:'Sep', 10:'Oct', 11:'Nov', 12:'Dec' };
+      let monStr = '';
+      if (mon !== '*') {
+        if (mon.startsWith('*/')) monStr = `every ${mon.slice(2)} months`;
+        else if (mon.includes(',')) monStr = `in ${mon.split(',').map(m => monthsLabel[m] || m).join(', ')}`;
+        else if (mon.includes('-')) {
+          const [s, e] = mon.split('-');
+          monStr = `from ${monthsLabel[s] || s} through ${monthsLabel[e] || e}`;
+        } else {
+          monStr = `in ${monthsLabel[mon] || mon}`;
+        }
+      }
+
+      const daysLabel = { 0:'Sunday', 1:'Monday', 2:'Tuesday', 3:'Wednesday', 4:'Thursday', 5:'Friday', 6:'Saturday' };
+      let dowStr = '';
+      if (dow !== '*') {
+        if (dow === '1-5') dowStr = 'Monday through Friday';
+        else if (dow === '0,6' || dow === '6,0') dowStr = 'on weekends (Saturday & Sunday)';
+        else if (dow.includes('-')) {
+          const [s, e] = dow.split('-');
+          dowStr = `${daysLabel[s] || s} through ${daysLabel[e] || e}`;
+        } else if (dow.includes(',')) {
+          dowStr = `on ${dow.split(',').map(d => daysLabel[d] || d).join(', ')}`;
+        } else {
+          dowStr = `on ${daysLabel[dow] || dow}`;
+        }
+      }
+
+      const segments = [`Runs ${minStr} ${hrStr}`];
+      if (domStr && dowStr) segments.push(`${domStr}, or ${dowStr}`);
+      else if (domStr) segments.push(domStr);
+      else if (dowStr) segments.push(dowStr);
+      else segments.push('every day');
+
+      if (monStr) segments.push(monStr);
+      return `${segments.join(', ')}.`;
+    }
+
+    function assembleCronFromFields() {
+      const order = ['minute', 'hour', 'dayOfMonth', 'month', 'dayOfWeek'];
+      return order.map(key => {
+        const f = state.fields[key];
+        if (f.mode === 'every') return '*';
+        if (f.mode === 'step') return `*/${f.stepVal || 1}`;
+        if (f.mode === 'range') {
+          const s = Number(f.rangeStart);
+          const e = Number(f.rangeEnd);
+          return s <= e ? `${s}-${e}` : `${e}-${s}`;
+        }
+        if (f.mode === 'specific') {
+          if (!f.specific || f.specific.length === 0) return '*';
+          return [...f.specific].sort((a, b) => Number(a) - Number(b)).join(',');
+        }
+        return '*';
+      }).join(' ');
+    }
+
+    function parseCronToFields(cronStr) {
+      const parts = cronStr.trim().split(/\s+/);
+      if (parts.length !== 5) return;
+
+      const keys = ['minute', 'hour', 'dayOfMonth', 'month', 'dayOfWeek'];
+      parts.forEach((rawPart, idx) => {
+        const key = keys[idx];
+        const part = normalizeToken(rawPart, idx);
+        if (part === '*') {
+          state.fields[key].mode = 'every';
+        } else if (/^\*\/\d+$/.test(part)) {
+          state.fields[key].mode = 'step';
+          state.fields[key].stepVal = Math.max(1, parseInt(part.slice(2), 10) || 1);
+        } else if (/^\d+-\d+$/.test(part)) {
+          state.fields[key].mode = 'range';
+          const [s, e] = part.split('-').map(Number);
+          state.fields[key].rangeStart = s;
+          state.fields[key].rangeEnd = e;
+        } else if (/^[\d,]+$/.test(part)) {
+          state.fields[key].mode = 'specific';
+          state.fields[key].specific = part.split(',');
+        }
+      });
+    }
+
+    function getZonedParts(date, timezone) {
+      if (timezone === 'local') {
+        return {
+          mon: date.getMonth() + 1,
+          dom: date.getDate(),
+          hr: date.getHours(),
+          min: date.getMinutes(),
+          dow: date.getDay()
+        };
+      }
+      const dtf = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+        weekday: 'short',
+        hourCycle: 'h23'
+      });
+      const parts = dtf.formatToParts(date);
+      const map = {};
+      parts.forEach(p => { map[p.type] = p.value; });
+      const wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      return {
+        mon: Number(map.month),
+        dom: Number(map.day),
+        hr: Number(map.hour) % 24,
+        min: Number(map.minute),
+        dow: wdMap[map.weekday] ?? 0
+      };
+    }
+
+    function calculateNextRuns(cronStr, count = 10, timezone = 'local') {
+      const validation = validateCron(cronStr);
+      if (!validation.valid) return [];
+
+      const parts = cronStr.trim().split(/\s+/);
+      const minSet = new Set(expandFieldValues(parts[0], 0, 59, 0));
+      const hrSet = new Set(expandFieldValues(parts[1], 0, 23, 1));
+      const domSet = new Set(expandFieldValues(parts[2], 1, 31, 2));
+      const monSet = new Set(expandFieldValues(parts[3], 1, 12, 3));
+      const dowSet = new Set(expandFieldValues(parts[4], 0, 6, 4));
+
+      const domWildcard = parts[2] === '*';
+      const dowWildcard = parts[4] === '*';
+
+      const runs = [];
+      const curr = new Date();
+      curr.setSeconds(0, 0);
+      curr.setMinutes(curr.getMinutes() + 1);
+
+      const maxSteps = 525600;
+      for (let i = 0; i < maxSteps && runs.length < count; i++) {
+        const z = getZonedParts(curr, timezone);
+
+        if (!monSet.has(z.mon)) {
+          curr.setMinutes(curr.getMinutes() + 60);
+          continue;
+        }
+
+        const domMatch = domSet.has(z.dom);
+        const dowMatch = dowSet.has(z.dow);
+        const dayMatches = (!domWildcard && !dowWildcard) ? (domMatch || dowMatch) : (domMatch && dowMatch);
+
+        if (!dayMatches) {
+          curr.setMinutes(curr.getMinutes() + 60);
+          continue;
+        }
+
+        if (!hrSet.has(z.hr)) {
+          curr.setMinutes(curr.getMinutes() + 60);
+          continue;
+        }
+
+        if (minSet.has(z.min)) {
+          runs.push(new Date(curr.getTime()));
+        }
+        curr.setMinutes(curr.getMinutes() + 1);
+      }
+
+      return runs;
+    }
+
+    function getRelativeTime(targetDate) {
+      const diffMs = targetDate - new Date();
+      if (diffMs <= 0) return 'Now';
+      const diffSecs = Math.floor(diffMs / 1000);
+      const diffMins = Math.floor(diffSecs / 60);
+      const diffHrs = Math.floor(diffMins / 60);
+      const diffDays = Math.floor(diffHrs / 24);
+
+      if (diffSecs < 60) return `in ${diffSecs}s`;
+      if (diffMins < 60) return `in ${diffMins}m`;
+      if (diffHrs < 24) return `in ${diffHrs}h ${diffMins % 60}m`;
+      return `in ${diffDays}d ${diffHrs % 24}h`;
+    }
+
+    function formatDate(date, timezone = 'local') {
+      const opts = {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      };
+      if (timezone !== 'local') opts.timeZone = timezone;
+      return new Intl.DateTimeFormat('en-US', opts).format(date);
+    }
+
+    function formatWeekday(date, timezone = 'local') {
+      const opts = { weekday: 'short' };
+      if (timezone !== 'local') opts.timeZone = timezone;
+      return new Intl.DateTimeFormat('en-US', opts).format(date).toUpperCase();
+    }
+
+    function buildReferenceSection(container) {
+      const syntaxBox = document.createElement('div');
+      syntaxBox.className = 'ref-box';
+      const syntaxIntro = document.createElement('p');
+      syntaxIntro.className = 'muted-text';
+      syntaxIntro.style.marginBottom = '0.5rem';
+      syntaxIntro.textContent = 'Standard cron syntax consists of 5 space-separated fields:';
+      const syntaxPre = document.createElement('pre');
+      syntaxPre.className = 'ref-pre mono';
+      syntaxPre.textContent = [
+        '* * * * *',
+        '│ │ │ │ └── Day of Week (0 - 6, Sunday = 0 or 7, SUN-SAT)',
+        '│ │ │ └──── Month (1 - 12, JAN-DEC)',
+        '│ │ └────── Day of Month (1 - 31)',
+        '│ └──────── Hour (0 - 23)',
+        '└────────── Minute (0 - 59)'
+      ].join('\n');
+      syntaxBox.append(syntaxIntro, syntaxPre);
+
+      const opsGrid = document.createElement('div');
+      opsGrid.className = 'ref-grid';
+      [
+        ['* (Wildcard)', 'Matches every possible value for that field.'],
+        [', (List)', 'Separates multiple values (e.g., 1,15,30).'],
+        ['- (Range)', 'Defines an inclusive range (e.g., 9-17).'],
+        ['/ (Step)', 'Defines increments (e.g., */15 = every 15 units).']
+      ].forEach(([op, desc]) => {
+        const box = document.createElement('div');
+        box.className = 'ref-box';
+        const strong = document.createElement('strong');
+        strong.textContent = `${op}: `;
+        box.append(strong, document.createTextNode(desc));
+        opsGrid.appendChild(box);
+      });
+
+      const examplesGrid = document.createElement('div');
+      examplesGrid.className = 'ref-grid';
+      [
+        ['0 * * * *', 'Top of every hour'],
+        ['0 0 * * *', 'Daily at midnight'],
+        ['0 9 * * 1-5', 'Weekdays at 9:00 AM'],
+        ['0 0 1 * *', '1st day of every month']
+      ].forEach(([expr, label]) => {
+        const box = document.createElement('div');
+        box.className = 'ref-box';
+        const code = document.createElement('code');
+        code.className = 'mono';
+        code.textContent = expr;
+        box.append(code, document.createTextNode(` — ${label}`));
+        examplesGrid.appendChild(box);
+      });
+
+      UILib.createAccordion(container, [
+        { title: '📌 5-Part Cron Syntax Structure', content: syntaxBox },
+        { title: '🔣 Special Characters & Operators', content: opsGrid },
+        { title: '💡 Common Production Patterns', content: examplesGrid }
+      ]);
+    }
+
+    function buildControls() {
+      const root = document.getElementById('app-root');
+      root.innerHTML = '';
+
+      // 1. Header Card
+      const headerCard = document.createElement('div');
+      headerCard.className = 'card header-card';
+
+      const headerLeft = document.createElement('div');
+      const h1 = document.createElement('h1');
+      h1.className = 'header-title';
+      h1.textContent = '⏱️ Cron Expression Builder & Schedule Inspector';
+      const sub = document.createElement('p');
+      sub.className = 'header-sub';
+      sub.textContent = 'Visual 5-field cron generator, real-time syntax validator, and timezone-aware execution preview.';
+      headerLeft.append(h1, sub);
+
+      const headerBadge = document.createElement('div');
+      UILib.createBadge(headerBadge, { text: '✨ Standard 5-Field Cron', variant: 'primary' });
+      headerCard.append(headerLeft, headerBadge);
+      root.appendChild(headerCard);
+
+      // 2. Toolbar Card
+      const toolbarCard = document.createElement('div');
+      toolbarCard.className = 'card toolbar-grid';
+
+      const presetSlot = document.createElement('div');
+      UILib.createSelect(presetSlot, {
+        label: '⚡ Quick Presets',
+        options: PRESETS,
+        value: '',
+        searchable: true,
+        onChange: (val) => {
+          if (!val) return;
+          state.rawCron = val;
+          parseCronToFields(val);
+          buildControls();
+          UILib.toast({ title: '⚡ Preset Applied', message: val, type: 'success' });
+        }
+      });
+
+      const tzSlot = document.createElement('div');
+      UILib.createSelect(tzSlot, {
+        label: '🌐 Inspection Timezone',
+        options: TIMEZONES,
+        value: state.timezone,
+        searchable: true,
+        onChange: (val) => {
+          if (!val) return;
+          state.timezone = val;
+          renderInspectorContent();
+          UILib.toast({ title: '🌐 Timezone Changed', message: val, type: 'info' });
+        }
+      });
+
+      const actionSlot = document.createElement('div');
+      UILib.createSelect(actionSlot, {
+        label: '⚙️ Actions & Export',
+        options: ACTIONS,
+        value: '',
+        onChange: async (val) => {
+          if (!val) return;
+          if (val === 'copy_cron') {
+            const ok = await copyToClipboard(state.rawCron);
+            UILib.toast({ title: ok ? '📋 Copied' : '❌ Copy Failed', message: state.rawCron, type: ok ? 'success' : 'error' });
+          } else if (val === 'copy_text') {
+            const txt = translateCronToEnglish(state.rawCron);
+            const ok = await copyToClipboard(txt);
+            UILib.toast({ title: ok ? '💬 Copied' : '❌ Copy Failed', message: 'Schedule description copied.', type: ok ? 'success' : 'error' });
+          } else if (val === 'copy_runs') {
+            const runs = calculateNextRuns(state.rawCron, Number(state.inspectCount), state.timezone);
+            const list = runs.map((r, i) => `#${i + 1}: ${formatDate(r, state.timezone)} (${getRelativeTime(r)})`).join('\n');
+            const ok = await copyToClipboard(list);
+            UILib.toast({ title: ok ? '📅 Copied' : '❌ Copy Failed', message: `${runs.length} upcoming runs copied.`, type: ok ? 'success' : 'error' });
+          } else if (val === 'dl_crontab') {
+            UILib.promptDownload({
+              title: '💾 Download Crontab File',
+              defaultName: 'schedule.cron',
+              onConfirm: (fileName) => {
+                const content = `# Cron Schedule\n# Summary: ${translateCronToEnglish(state.rawCron)}\n${state.rawCron} /path/to/command\n`;
+                triggerDownload(content, fileName.endsWith('.cron') ? fileName : `${fileName}.cron`, 'text/plain');
+                UILib.toast({ title: '💾 Exported', message: 'Crontab file downloaded.', type: 'success' });
+              }
+            });
+          } else if (val === 'dl_json') {
+            UILib.promptDownload({
+              title: '📊 Download Schedule JSON',
+              defaultName: 'cron-schedule.json',
+              onConfirm: (fileName) => {
+                const runs = calculateNextRuns(state.rawCron, Number(state.inspectCount), state.timezone);
+                const payload = {
+                  expression: state.rawCron,
+                  timezone: state.timezone,
+                  summary: translateCronToEnglish(state.rawCron),
+                  upcomingRuns: runs.map(r => ({
+                    iso: r.toISOString(),
+                    formatted: formatDate(r, state.timezone),
+                    relative: getRelativeTime(r)
+                  }))
+                };
+                triggerDownload(JSON.stringify(payload, null, 2), fileName.endsWith('.json') ? fileName : `${fileName}.json`, 'application/json');
+                UILib.toast({ title: '📊 Exported', message: 'JSON schedule downloaded.', type: 'success' });
+              }
+            });
+          }
+          buildControls();
+        }
+      });
+
+      const resetSlot = document.createElement('div');
+      UILib.createButton(resetSlot, {
+        label: '🔄 Reset to Default',
+        variant: 'outline',
+        onClick: () => {
+          state.rawCron = DEFAULT_CRON;
+          state.timezone = 'local';
+          state.inspectCount = '10';
+          parseCronToFields(DEFAULT_CRON);
+          buildControls();
+          UILib.toast({ title: '🔄 Reset Complete', message: `Restored ${DEFAULT_CRON}`, type: 'info' });
+        }
+      });
+
+      toolbarCard.append(presetSlot, tzSlot, actionSlot, resetSlot);
+      root.appendChild(toolbarCard);
+
+      // 3. Raw Expression & Summary Card
+      const rawCard = document.createElement('div');
+      rawCard.className = 'card';
+      rawCard.style.display = 'flex';
+      rawCard.style.flexDirection = 'column';
+      rawCard.style.gap = '1rem';
+
+      const rawInputSlot = document.createElement('div');
+      const statusSlot = document.createElement('div');
+      const headerValueNodes = {};
+
+      function renderRawInput() {
+        rawInputSlot.innerHTML = '';
+        UILib.createInput(rawInputSlot, {
+          label: '⌨️ Cron Expression (Minute • Hour • Day of Month • Month • Day of Week)',
+          type: 'text',
+          placeholder: '* * * * *',
+          value: state.rawCron,
+          onChange: (val) => {
+            state.rawCron = val;
+            if (validateCron(val).valid) {
+              parseCronToFields(val);
+            }
+            updateAllViews(false);
+          }
+        });
+      }
+
+      function renderStatusBanner() {
+        statusSlot.innerHTML = '';
+        const check = validateCron(state.rawCron);
+        if (!check.valid) {
+          UILib.createAlert(statusSlot, {
+            title: '❌ Invalid Cron Syntax',
+            message: check.message,
+            type: 'danger'
+          });
+          return;
+        }
+
+        UILib.createAlert(statusSlot, {
+          title: '✅ Schedule Translation',
+          message: translateCronToEnglish(state.rawCron),
+          type: 'success'
+        });
+
+        const parts = state.rawCron.trim().split(/\s+/);
+        const labels = ['⏱️ Minute', '🕒 Hour', '📆 Day of Month', '🗓️ Month', '📅 Day of Week'];
+        const chipsRow = document.createElement('div');
+        chipsRow.className = 'chips-row';
+
+        parts.forEach((part, idx) => {
+          const chip = document.createElement('div');
+          chip.className = 'chip';
+          const lbl = document.createElement('span');
+          lbl.textContent = `${labels[idx]}:`;
+          const code = document.createElement('code');
+          code.textContent = part;
+          chip.append(lbl, code);
+          chipsRow.appendChild(chip);
+        });
+
+        statusSlot.appendChild(chipsRow);
+      }
+
+      function updateFieldHeaders() {
+        const parts = validateCron(state.rawCron).valid
+          ? state.rawCron.trim().split(/\s+/)
+          : ['?', '?', '?', '?', '?'];
+        const keys = ['minute', 'hour', 'dayOfMonth', 'month', 'dayOfWeek'];
+        keys.forEach((k, idx) => {
+          if (headerValueNodes[k]) {
+            headerValueNodes[k].textContent = parts[idx];
+          }
+        });
+      }
+
+      function updateAllViews(syncRawBox = true) {
+        if (syncRawBox) renderRawInput();
+        renderStatusBanner();
+        updateFieldHeaders();
+        renderInspectorContent();
+      }
+
+      renderRawInput();
+      rawCard.append(rawInputSlot, statusSlot);
+      root.appendChild(rawCard);
+
+      // 4. Main Tabs Card
+      const tabsCard = document.createElement('div');
+      tabsCard.className = 'card';
+
+      // Tab 1: Interactive Builder (Every field in its own Accordion)
+      const builderDom = document.createElement('div');
+      builderDom.className = 'builder-stack';
+
+      const fieldConfigs = [
+        { key: 'minute', label: '⏱️ Minute', min: 0, max: 59, stepMax: 60 },
+        { key: 'hour', label: '🕒 Hour', min: 0, max: 23, stepMax: 24 },
+        { key: 'dayOfMonth', label: '📆 Day of Month', min: 1, max: 31, stepMax: 31 },
+        { key: 'month', label: '🗓️ Month', min: 1, max: 12, stepMax: 12 },
+        { key: 'dayOfWeek', label: '📅 Day of Week', min: 0, max: 6, stepMax: 7 }
+      ];
+
+      const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const dayLabels = ['Sun (0)', 'Mon (1)', 'Tue (2)', 'Wed (3)', 'Thu (4)', 'Fri (5)', 'Sat (6)'];
+
+      function formatOptionLabel(key, val) {
+        if (key === 'month') return `${val} - ${monthLabels[val - 1]}`;
+        if (key === 'dayOfWeek') return dayLabels[val];
+        return String(val);
+      }
+
+      const initialParts = validateCron(state.rawCron).valid
+        ? state.rawCron.trim().split(/\s+/)
+        : ['*', '*', '*', '*', '*'];
+
+      fieldConfigs.forEach((cfg, fieldIdx) => {
+        const fState = state.fields[cfg.key];
+        const accContainer = document.createElement('div');
+
+        const headerRow = document.createElement('div');
+        headerRow.className = 'acc-header-row';
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = cfg.label;
+        const valTag = document.createElement('span');
+        valTag.className = 'acc-expr-tag';
+        valTag.textContent = initialParts[fieldIdx];
+        headerValueNodes[cfg.key] = valTag;
+        headerRow.append(titleSpan, valTag);
+
+        const body = document.createElement('div');
+        body.className = 'field-body';
+        const radioSlot = document.createElement('div');
+        const modeSlot = document.createElement('div');
+        modeSlot.className = 'mode-slot';
+
+        function renderModeControls() {
+          modeSlot.innerHTML = '';
+          if (fState.mode === 'every') {
+            const p = document.createElement('p');
+            p.className = 'muted-text';
+            p.textContent = `✨ Matches every ${cfg.key.replace(/([A-Z])/g, ' $1').toLowerCase()}.`;
+            modeSlot.appendChild(p);
+          } else if (fState.mode === 'step') {
+            UILib.createNumberStepper(modeSlot, {
+              label: 'Interval Step',
+              min: 1,
+              max: cfg.stepMax,
+              step: 1,
+              value: Math.min(cfg.stepMax, Math.max(1, fState.stepVal || 1)),
+              onChange: (val) => {
+                fState.stepVal = val;
+                state.rawCron = assembleCronFromFields();
+                updateAllViews(true);
+              }
+            });
+          } else if (fState.mode === 'range') {
+            const grid = document.createElement('div');
+            grid.className = 'range-grid';
+            const opts = Array.from({ length: cfg.max - cfg.min + 1 }, (_, i) => ({
+              label: formatOptionLabel(cfg.key, cfg.min + i),
+              value: String(cfg.min + i)
+            }));
+
+            const startWrap = document.createElement('div');
+            UILib.createSelect(startWrap, {
+              label: 'From',
+              options: opts,
+              value: String(fState.rangeStart ?? cfg.min),
+              onChange: (val) => {
+                fState.rangeStart = Number(val);
+                state.rawCron = assembleCronFromFields();
+                updateAllViews(true);
+              }
+            });
+
+            const endWrap = document.createElement('div');
+            UILib.createSelect(endWrap, {
+              label: 'To',
+              options: opts,
+              value: String(fState.rangeEnd ?? cfg.max),
+              onChange: (val) => {
+                fState.rangeEnd = Number(val);
+                state.rawCron = assembleCronFromFields();
+                updateAllViews(true);
+              }
+            });
+
+            grid.append(startWrap, endWrap);
+            modeSlot.appendChild(grid);
+          } else if (fState.mode === 'specific') {
+            const opts = Array.from({ length: cfg.max - cfg.min + 1 }, (_, i) => ({
+              label: formatOptionLabel(cfg.key, cfg.min + i),
+              value: String(cfg.min + i)
+            }));
+
+            UILib.createSelect(modeSlot, {
+              label: 'Select Values',
+              options: opts,
+              value: fState.specific && fState.specific.length ? fState.specific : [String(cfg.min)],
+              multi: true,
+              searchable: true,
+              onChange: (vals) => {
+                fState.specific = Array.isArray(vals) && vals.length ? vals : [String(cfg.min)];
+                state.rawCron = assembleCronFromFields();
+                updateAllViews(true);
+              }
+            });
+          }
+        }
+
+        UILib.createSelect(radioSlot, {
+          label: 'Rule Type',
+          options: [
+            { label: 'Every (*)', value: 'every' },
+            { label: 'Interval (*/n)', value: 'step' },
+            { label: 'Range (a-b)', value: 'range' },
+            { label: 'Specific', value: 'specific' }
+          ],
+          value: fState.mode,
+          onChange: (newMode) => {
+            fState.mode = newMode;
+            state.rawCron = assembleCronFromFields();
+            renderModeControls();
+            updateAllViews(true);
+          }
+        });
+
+        renderModeControls();
+        body.append(radioSlot, modeSlot);
+
+        UILib.createAccordion(accContainer, [
+          { title: headerRow, content: body }
+        ]);
+        builderDom.appendChild(accContainer);
+      });
+
+      // Tab 2: Schedule Inspector
+      const inspectorDom = document.createElement('div');
+      inspectorDom.style.paddingTop = '1rem';
+
+      function renderInspectorContent() {
+        inspectorDom.innerHTML = '';
+
+        const bar = document.createElement('div');
+        bar.className = 'inspector-bar';
+
+        const barInfo = document.createElement('div');
+        const barTitle = document.createElement('h3');
+        barTitle.style.margin = '0';
+        barTitle.style.fontSize = '1rem';
+        barTitle.textContent = '🕒 Upcoming Execution Timestamps';
+        const barSub = document.createElement('p');
+        barSub.className = 'muted-text';
+        barSub.textContent = `🌐 Active Timezone: ${state.timezone === 'local' ? 'System Local Time' : state.timezone}`;
+        barInfo.append(barTitle, barSub);
+
+        const countWrap = document.createElement('div');
+        countWrap.style.minWidth = '180px';
+        UILib.createSelect(countWrap, {
+          label: '🔢 Show Next',
+          options: [
+            { label: '5 Runs', value: '5' },
+            { label: '10 Runs', value: '10' },
+            { label: '15 Runs', value: '15' },
+            { label: '25 Runs', value: '25' },
+            { label: '50 Runs', value: '50' }
+          ],
+          value: state.inspectCount,
+          onChange: (val) => {
+            if (!val) return;
+            state.inspectCount = val;
+            renderInspectorContent();
+          }
+        });
+
+        bar.append(barInfo, countWrap);
+        inspectorDom.appendChild(bar);
+
+        const check = validateCron(state.rawCron);
+        if (!check.valid) {
+          const errWrap = document.createElement('div');
+          UILib.createAlert(errWrap, {
+            title: '❌ Cannot Calculate Schedule',
+            message: check.message,
+            type: 'danger'
+          });
+          inspectorDom.appendChild(errWrap);
+          return;
+        }
+
+        const runs = calculateNextRuns(state.rawCron, Number(state.inspectCount), state.timezone);
+        if (runs.length === 0) {
+          const warnWrap = document.createElement('div');
+          UILib.createAlert(warnWrap, {
+            title: '⚠️ No Matching Dates Within 1 Year',
+            message: 'Verify that the selected Day of Month exists in the selected Month (e.g., Feb 30 never occurs).',
+            type: 'warning'
+          });
+          inspectorDom.appendChild(warnWrap);
+          return;
+        }
+
+        const grid = document.createElement('div');
+        grid.className = 'runs-grid';
+
+        runs.forEach((runDate, i) => {
+          const item = document.createElement('div');
+          item.className = 'run-card';
+
+          const left = document.createElement('div');
+          left.className = 'run-left';
+
+          const badge = document.createElement('div');
+          badge.className = 'run-idx';
+          badge.textContent = `#${i + 1}`;
+
+          const details = document.createElement('div');
+          const t = document.createElement('p');
+          t.className = 'run-time mono';
+          t.textContent = formatDate(runDate, state.timezone);
+
+          const rel = document.createElement('p');
+          rel.className = 'run-rel';
+          rel.textContent = `⏳ ${getRelativeTime(runDate)}`;
+
+          details.append(t, rel);
+          left.append(badge, details);
+
+          const dayBadge = document.createElement('div');
+          UILib.createBadge(dayBadge, { text: formatWeekday(runDate, state.timezone), variant: 'outline' });
+
+          item.append(left, dayBadge);
+          grid.appendChild(item);
+        });
+
+        inspectorDom.appendChild(grid);
+      }
+
+      // Tab 3: Reference & Cheatsheet
+      const referenceDom = document.createElement('div');
+      referenceDom.style.paddingTop = '1rem';
+      buildReferenceSection(referenceDom);
+
+      UILib.createTabs(tabsCard, {
+        tabs: [
+          { title: '🔨 Visual Builder', content: builderDom },
+          { title: '🔎 Schedule Inspector', content: inspectorDom },
+          { title: '📖 Reference Guide', content: referenceDom }
+        ]
+      });
+
+      root.appendChild(tabsCard);
+      updateAllViews(false);
+    }
+
+    function triggerDownload(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    window.addEventListener('DOMContentLoaded', buildControls);
+  </script>
+</body>
+</html>

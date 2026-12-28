@@ -1,0 +1,12 @@
+{
+  "title": "DOM Editor",
+  "description": "Inspect and edit HTML DOM nodes, attributes, classes, and inline styles in an interactive tree workspace.",
+  "keywords": [
+    "dom editor",
+    "dom editor online",
+    "dom utility",
+    "bundle: dom-editor",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

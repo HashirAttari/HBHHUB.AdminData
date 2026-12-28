@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DOM Editor</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <script src="./dist/uilib.html.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box}
+    body{margin:0;padding:.8rem;background:hsl(var(--background));color:hsl(var(--foreground));font-family:system-ui,-apple-system,sans-serif}
+    .de-app{max-width:84rem;margin:0 auto;display:flex;flex-direction:column;gap:.65rem}
+    .de-hdr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.7rem .85rem;border:.0625rem solid hsl(var(--border));border-radius:calc(var(--radius)*1.15);background:linear-gradient(135deg,hsl(var(--card)),hsl(var(--muted)/.45))}
+    .de-title{font-size:1.05rem;font-weight:800}
+    .de-sub{font-size:.75rem;color:hsl(var(--muted-foreground))}
+    .de-panel{display:flex;flex-direction:column;gap:.55rem;padding:.65rem .8rem;border:.0625rem solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card))}
+    .de-row-file{display:flex;flex-wrap:wrap;align-items:stretch;gap:.5rem}
+    .de-file-slot{flex:1 1 auto;min-width:0}
+    .de-row-sel{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem}
+    .de-sel-slot{flex:1 1 auto;min-width:0}
+    .de-row-btn{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+    .de-row-sw{display:flex;flex-wrap:wrap;align-items:center;gap:.85rem}
+    .de-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:.7rem;align-items:start}
+    @media (max-width:56rem){.de-grid{grid-template-columns:minmax(0,1fr)}}
+    .de-card{border:.0625rem solid hsl(var(--border));border-radius:calc(var(--radius)*1.05);background:hsl(var(--card));overflow:hidden;display:flex;flex-direction:column}
+    .de-card-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem;padding:.55rem .75rem;border-bottom:.0625rem solid hsl(var(--border));background:hsl(var(--muted)/.25);font-size:.82rem;font-weight:700}
+    .de-badge{font-size:.72rem;font-weight:600;color:hsl(var(--muted-foreground));padding:.15rem .5rem;border-radius:9999rem;border:.0625rem solid hsl(var(--border));background:hsl(var(--background))}
+    .de-card-b{padding:.7rem;max-height:42rem;overflow-y:auto}
+    .de-pv-box{padding:.7rem;background-color:hsl(var(--background));background-image:radial-gradient(hsl(var(--border)) .0625rem,transparent .0625rem);background-size:1rem 1rem;display:flex;align-items:flex-start;justify-content:flex-start;overflow:auto}
+    .de-frame{width:100%;height:32rem;flex:0 0 auto;border:.0625rem solid hsl(var(--border));border-radius:var(--radius);background:#fff;transition:width .2s ease}
+    .de-frame[data-vp="tablet"]{width:42rem}
+    .de-frame[data-vp="mobile"]{width:22rem}
+    .de-err{padding:.75rem;border-radius:var(--radius);border:.0625rem solid hsl(var(--destructive));background:hsl(var(--destructive)/.08);font-size:.82rem}
+  </style>
+</head>
+<body>
+  <div class="de-app">
+    <header class="de-hdr">
+      <div>
+        <div class="de-title">DOM Editor</div>
+        <div class="de-sub">DOM tree nodes, attributes, inner text, HTML source &amp; live preview</div>
+      </div>
+      <div class="de-row-btn" id="top-btn-row"></div>
+    </header>
+
+    <section class="de-panel">
+      <div class="de-row-file">
+        <div class="de-file-slot" id="file-drop-slot"></div>
+      </div>
+      <div class="de-row-sel" id="sel-row">
+        <div class="de-sel-slot" id="tpl-select"></div>
+      </div>
+      <div class="de-row-btn" id="action-btn-row"></div>
+      <div class="de-row-sw" id="sw-row"></div>
+    </section>
+
+    <main class="de-grid">
+      <section class="de-card">
+        <div class="de-card-h">
+          <span>DOM Tree</span>
+          <span class="de-badge" id="dom-stats">0 nodes · 0 chars</span>
+        </div>
+        <div class="de-card-b" id="dom-editor-host"></div>
+      </section>
+
+      <section class="de-card" id="pv-card">
+        <div class="de-card-h">
+          <span>Live Preview</span>
+          <div class="de-row-btn" id="vp-btn-row"></div>
+        </div>
+        <div class="de-pv-box">
+          <iframe class="de-frame" id="pv-frame" data-vp="desktop" title="DOM Preview" sandbox="allow-scripts"></iframe>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const UI = window.UILib;
+      const host = document.getElementById('dom-editor-host');
+      const statsEl = document.getElementById('dom-stats');
+      const frameEl = document.getElementById('pv-frame');
+      const pvCard = document.getElementById('pv-card');
+
+      if (!UI || typeof UI.createHTML !== 'function') {
+        host.innerHTML = '<div class="de-err">UILib or UI.createHTML failed to load. Check ./dist/uilib.js and ./dist/uilib.html.js in &lt;head&gt;.</div>';
+        return;
+      }
+
+      const TEMPLATES = {
+        hero: {
+          label: 'Hero Section',
+          html: `<section id="hero" class="hero" style="padding:1.4rem;border-radius:.75rem;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif">\n  <h2 style="margin:0 0 .5rem">DOM Editor Tree</h2>\n  <p style="margin:0 0 .9rem;color:#cbd5e1">Edit elements, attributes, text, or HTML source directly.</p>\n  <a href="#more" style="display:inline-block;padding:.5rem .9rem;border-radius:.5rem;background:#38bdf8;color:#0f172a;text-decoration:none;font-weight:700">Get Started</a>\n</section>`
+        },
+        card: {
+          label: 'Feature Card',
+          html: `<article class="card" style="max-width:21rem;margin:0 auto;padding:1.2rem;border:.0625rem solid #e2e8f0;border-radius:.75rem;font-family:system-ui,sans-serif;background:#fff;color:#0f172a">\n  <h3 style="margin:0 0 .35rem">Node Component</h3>\n  <p style="margin:0 0 .85rem;color:#64748b;font-size:.85rem">Structured DOM editing with instant preview.</p>\n  <a href="#use" style="display:block;text-align:center;padding:.55rem;border-radius:.5rem;background:#2563eb;color:#fff;text-decoration:none;font-weight:600">Select</a>\n</article>`
+        },
+        box: {
+          label: 'Starter Container',
+          html: `<div class="container">\n  <h2>DOM Editor</h2>\n  <p>Start building your DOM tree.</p>\n</div>`
+        }
+      };
+
+      let tplKey = 'hero';
+      let currentHtml = TEMPLATES.hero.html;
+      let editable = true;
+      let livePreview = true;
+      let vp = 'desktop';
+      const history = [currentHtml];
+      let histIdx = 0;
+      let editor = null;
+      let dropzone = null;
+
+      const extractBodyHtml = raw => {
+        const str = String(raw ?? '').trim();
+        if (!str) return '';
+        if (!/<(?:body|html|head|!doctype)\b/i.test(str)) return str;
+        const doc = new DOMParser().parseFromString(str, 'text/html');
+        return (doc.body ? doc.body.innerHTML : str).trim() || str;
+      };
+
+      const syncPreview = (html, force = false) => {
+        currentHtml = String(html ?? '');
+        const doc = new DOMParser().parseFromString(currentHtml, 'text/html');
+        const count = doc.body ? doc.body.querySelectorAll('*').length : 0;
+        statsEl.textContent = `${count} nodes · ${currentHtml.length} chars`;
+        if (livePreview || force) {
+          frameEl.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:.85rem;font-family:system-ui,-apple-system,sans-serif}</style></head><body>${currentHtml}</body></html>`;
+        }
+      };
+
+      const pushHist = html => {
+        if (history[histIdx] === html) return;
+        history.splice(histIdx + 1);
+        history.push(html);
+        if (history.length > 40) history.shift();
+        histIdx = history.length - 1;
+      };
+
+      const mountTree = initialHtml => {
+        host.innerHTML = '';
+        editor = UI.createHTML(host, {
+          value: initialHtml,
+          editable,
+          crud: editable,
+          onChange(_tree, serialized) {
+            const next = typeof serialized === 'string' ? serialized : (editor?.getHTML?.() ?? currentHtml);
+            pushHist(next);
+            syncPreview(next);
+          }
+        });
+        syncPreview(initialHtml, true);
+      };
+
+      const applyHtml = (nextHtml, silent = false) => {
+        if (!silent) pushHist(nextHtml);
+        mountTree(nextHtml);
+      };
+
+      const topRow = document.getElementById('top-btn-row');
+      [
+        ['Copy HTML', 'outline', async () => {
+          const out = editor?.getHTML ? editor.getHTML() : currentHtml;
+          try {
+            await navigator.clipboard.writeText(out);
+            UI.toast({ title: 'Copied', message: 'HTML copied to clipboard', type: 'success' });
+          } catch {
+            UI.toast({ title: 'Copy Failed', message: 'Clipboard blocked', type: 'error' });
+          }
+        }],
+        ['Export .html', 'primary', () => {
+          const out = editor?.getHTML ? editor.getHTML() : currentHtml;
+          const docStr = `<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width,initial-scale=1">\n  <title>DOM Editor</title>\n</head>\n<body>\n${out}\n</body>\n</html>\n`;
+          UI.promptDownload({
+            title: 'Export HTML',
+            message: 'Enter a file name to save your DOM markup.',
+            defaultName: 'dom-editor.html',
+            confirmText: 'Download',
+            cancelText: 'Cancel',
+            onConfirm(fileName) {
+              const name = (String(fileName || 'dom-editor.html').trim() || 'dom-editor.html').replace(/\.html$/i, '') + '.html';
+              const blob = new Blob([docStr], { type: 'text/html;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = name;
+              a.click();
+              URL.revokeObjectURL(url);
+              UI.toast({ title: 'Exported', message: `${name} downloaded`, type: 'success' });
+            }
+          });
+        }],
+        ['Clear', 'secondary', () => {
+          dropzone?.clear?.();
+          applyHtml('<div class="node"><p>Cleared Node</p></div>');
+        }]
+      ].forEach(([label, variant, onClick]) => {
+        const slot = document.createElement('div');
+        topRow.appendChild(slot);
+        UI.createButton(slot, { label, variant, onClick });
+      });
+
+      const buildControls = () => {
+        const fileSlot = document.getElementById('file-drop-slot');
+        const selSlot = document.getElementById('tpl-select');
+        const actRow = document.getElementById('action-btn-row');
+        const swRow = document.getElementById('sw-row');
+        fileSlot.innerHTML = '';
+        selSlot.innerHTML = '';
+        actRow.innerHTML = '';
+        swRow.innerHTML = '';
+
+        if (typeof UI.createFileDropzone === 'function') {
+          dropzone = UI.createFileDropzone(fileSlot, {
+            label: 'Open HTML File',
+            accept: '.html,.htm,text/html',
+            placeholder: 'Drop an .html file here or browse to edit its DOM',
+            onChange(files) {
+              const file = Array.isArray(files) ? files[0] : (files?.[0] || files);
+              if (!file || typeof file.text !== 'function') return;
+              file.text().then(raw => {
+                const parsedHtml = extractBodyHtml(raw);
+                if (!parsedHtml) {
+                  UI.toast({ title: 'Empty File', message: 'Selected HTML file has no markup', type: 'error' });
+                  return;
+                }
+                applyHtml(parsedHtml);
+                UI.toast({ title: 'File Loaded', message: file.name || 'HTML file opened', type: 'success' });
+              }).catch(() => {
+                UI.toast({ title: 'Read Error', message: 'Could not read selected file', type: 'error' });
+              });
+            }
+          });
+        }
+
+        UI.createSelect(selSlot, {
+          label: 'Template Selector',
+          value: tplKey,
+          options: Object.entries(TEMPLATES).map(([value, t]) => ({ value, label: t.label })),
+          onChange(v) {
+            if (v && TEMPLATES[v]) {
+              tplKey = v;
+              applyHtml(TEMPLATES[v].html);
+            }
+          }
+        });
+
+        [
+          ['Load Template', 'outline', () => {
+            const tpl = TEMPLATES[tplKey]?.html || '';
+            applyHtml(tpl);
+            UI.toast({ title: 'Loaded', message: TEMPLATES[tplKey].label, type: 'success' });
+          }],
+          ['↶ Undo', 'outline', () => {
+            if (histIdx <= 0) return;
+            histIdx--;
+            applyHtml(history[histIdx], true);
+          }],
+          ['↷ Redo', 'outline', () => {
+            if (histIdx >= history.length - 1) return;
+            histIdx++;
+            applyHtml(history[histIdx], true);
+          }]
+        ].forEach(([label, variant, onClick]) => {
+          const slot = document.createElement('div');
+          actRow.appendChild(slot);
+          UI.createButton(slot, { label, variant, onClick });
+        });
+
+        const pvSlot = document.createElement('div');
+        const edSlot = document.createElement('div');
+        swRow.append(pvSlot, edSlot);
+
+        UI.createSwitch(pvSlot, {
+          label: 'Live Preview',
+          checked: livePreview,
+          onChange(v) {
+            livePreview = !!v;
+            pvCard.style.display = livePreview ? '' : 'none';
+            if (livePreview) syncPreview(currentHtml, true);
+          }
+        });
+
+        UI.createSwitch(edSlot, {
+          label: 'Editable',
+          checked: editable,
+          onChange(v) {
+            editable = !!v;
+            mountTree(editor?.getHTML ? editor.getHTML() : currentHtml);
+          }
+        });
+      };
+
+      const vpRow = document.getElementById('vp-btn-row');
+      const drawVp = () => {
+        vpRow.innerHTML = '';
+        [
+          ['Desktop', 'desktop'],
+          ['Tablet', 'tablet'],
+          ['Mobile', 'mobile'],
+          ['Refresh', 'refresh']
+        ].forEach(([label, mode]) => {
+          const slot = document.createElement('div');
+          vpRow.appendChild(slot);
+          UI.createButton(slot, {
+            label,
+            variant: vp === mode ? 'primary' : 'outline',
+            onClick() {
+              if (mode === 'refresh') {
+                syncPreview(editor?.getHTML ? editor.getHTML() : currentHtml, true);
+                return;
+              }
+              vp = mode;
+              frameEl.setAttribute('data-vp', mode);
+              frameEl.style.width = mode === 'mobile' ? '22rem' : mode === 'tablet' ? '42rem' : '100%';
+              drawVp();
+            }
+          });
+        });
+      };
+
+      buildControls();
+      drawVp();
+      mountTree(currentHtml);
+    })();
+  </script>
+</body>
+</html>
+

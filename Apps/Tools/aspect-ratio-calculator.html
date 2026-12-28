@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aspect Ratio Calculator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <script src="./dist/auto-ls.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 1rem;
+      overflow-x: hidden;
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.9rem 1.1rem;
+    }
+    .header h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
+    .header p { font-size: 0.85rem; color: hsl(var(--muted-foreground)); margin-top: 0.15rem; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    .card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      min-width: 0;
+    }
+    .card-title { font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+    @media (max-width: 460px) { .row-2 { grid-template-columns: minmax(0, 1fr); } }
+    .preview-stage {
+      height: 210px;
+      border: 1px dashed hsl(var(--border));
+      border-radius: var(--radius);
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      overflow: hidden;
+    }
+    .preview-box {
+      background: hsl(var(--primary) / 0.12);
+      border: 2px solid hsl(var(--primary));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0.5rem;
+      transition: width 0.2s ease, height 0.2s ease;
+      max-width: 100%;
+      max-height: 100%;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .metric {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.55rem 0.7rem;
+    }
+    .metric span { display: block; font-size: 0.72rem; color: hsl(var(--muted-foreground)); }
+    .metric strong { font-size: 0.95rem; font-weight: 700; word-break: break-word; }
+    .acc-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; }
+    .acc-body { display: flex; flex-direction: column; gap: 0.6rem; padding-top: 0.25rem; }
+    .acc-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div>
+        <h1>📐 Aspect Ratio Calculator</h1>
+        <p>Scale dimensions, inspect ratios, test live framing, and manage custom presets.</p>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <div id="alertSlot"></div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-title">
+          <span>🎛️ Dimensions & Ratio</span>
+          <span id="orientationBadge"></span>
+        </div>
+        <div id="controlsSlot"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>🖼️ Live Visual Frame</span>
+          <span id="mpBadge"></span>
+        </div>
+        <div class="preview-stage">
+          <div class="preview-box" id="previewBox">
+            <div id="previewRatioText">16 : 9</div>
+            <div id="previewDimText">1920 × 1080 px</div>
+          </div>
+        </div>
+        <div class="metrics" id="metricsSlot"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-title">
+        <span>⭐ Ratio Presets & Custom Profiles</span>
+        <span id="addPresetSlot"></span>
+      </div>
+      <div id="presetsSlot"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const PRESET_DEFAULTS = [
+        { name: 'Full HD (16:9)', rw: 16, rh: 9, w: 1920, h: 1080 },
+        { name: 'Square Social (1:1)', rw: 1, rh: 1, w: 1080, h: 1080 },
+        { name: 'Portrait Story (9:16)', rw: 9, rh: 16, w: 1080, h: 1920 },
+        { name: 'Cinema Scope (21:9)', rw: 21, rh: 9, w: 2560, h: 1080 },
+        { name: 'Classic Photo (4:3)', rw: 4, rh: 3, w: 1600, h: 1200 }
+      ];
+      let skipPresetRebuild = false;
+      const presetsLSKey = 'aspect_ratio_presets_v1';
+      const presetsLS = createStorage(presetsLSKey, PRESET_DEFAULTS, (next) => {
+        state.presets = next.map(p => ({ ...p }));
+        if (!skipPresetRebuild) buildPresets();
+      });
+      const state = {
+        mode: 'scale-width', roundMode: true, headerNodes: [],
+        width: 1920, height: 1080, ratioW: 16, ratioH: 9, 
+        // presets: PRESET_DEFAULTS.map(p => ({ ...p })),
+        presets: presetsLS.value.map(p => ({ ...p })),
+      };
+
+      const gcd = (a, b) => {
+        let x = Math.abs(Math.round(a));
+        let y = Math.abs(Math.round(b));
+        while (y) [x, y] = [y, x % y];
+        return x || 1;
+      };
+
+      const fmtNum = (n) => state.roundMode ? Math.round(n) : Number(n.toFixed(2));
+
+      function syncSimplifiedRatio() {
+        if (state.ratioW > 0 && state.ratioH > 0) {
+          const g = gcd(state.ratioW, state.ratioH);
+          return { sw: Math.round(state.ratioW / g), sh: Math.round(state.ratioH / g) };
+        }
+        return { sw: 1, sh: 1 };
+      }
+
+      function recalcFromWidth(w) {
+        state.width = Math.max(1, Number(w) || 1);
+        if (state.ratioW > 0 && state.ratioH > 0) {
+          state.height = Math.max(1, fmtNum((state.width * state.ratioH) / state.ratioW));
+        }
+        renderOutputs();
+      }
+
+      function recalcFromHeight(h) {
+        state.height = Math.max(1, Number(h) || 1);
+        if (state.ratioW > 0 && state.ratioH > 0) {
+          state.width = Math.max(1, fmtNum((state.height * state.ratioW) / state.ratioH));
+        }
+        renderOutputs();
+      }
+
+      function recalcFromCustomRatio() {
+        const rw = Math.max(0.01, Number(state.ratioW) || 1);
+        const rh = Math.max(0.01, Number(state.ratioH) || 1);
+        state.ratioW = rw;
+        state.ratioH = rh;
+        state.height = Math.max(1, fmtNum((state.width * rh) / rw));
+        renderOutputs();
+      }
+
+      function renderOutputs() {
+        const alertSlot = document.getElementById('alertSlot');
+        alertSlot.innerHTML = '';
+        if (state.width <= 0 || state.height <= 0 || state.ratioW <= 0 || state.ratioH <= 0) {
+          UILib.createAlert(alertSlot, {
+            title: 'Invalid Dimensions',
+            message: 'Width, height, and ratio values must be greater than zero.',
+            type: 'danger'
+          });
+          return;
+        }
+
+        const { sw, sh } = syncSimplifiedRatio();
+        const decimalRatio = state.width / state.height;
+        const megapixels = ((state.width * state.height) / 1e6).toFixed(2);
+        const isLandscape = state.width > state.height;
+        const isSquare = Math.abs(state.width - state.height) < 0.001;
+
+        const oriBadgeSlot = document.getElementById('orientationBadge');
+        oriBadgeSlot.innerHTML = '';
+        UILib.createBadge(oriBadgeSlot, {
+          text: isSquare ? '⬛ Square' : isLandscape ? '🖥️ Landscape' : '📱 Portrait',
+          variant: isSquare ? 'primary' : isLandscape ? 'success' : 'danger'
+        });
+
+        const mpBadgeSlot = document.getElementById('mpBadge');
+        mpBadgeSlot.innerHTML = '';
+        UILib.createBadge(mpBadgeSlot, { text: `${megapixels} MP`, variant: 'primary' });
+
+        const box = document.getElementById('previewBox');
+        const maxW = 320;
+        const maxH = 165;
+        let boxW, boxH;
+        if (decimalRatio >= maxW / maxH) {
+          boxW = maxW;
+          boxH = Math.max(24, Math.round(maxW / decimalRatio));
+        } else {
+          boxH = maxH;
+          boxW = Math.max(24, Math.round(maxH * decimalRatio));
+        }
+        box.style.width = `${boxW}px`;
+        box.style.height = `${boxH}px`;
+
+        document.getElementById('previewRatioText').textContent = `${sw} : ${sh}`;
+        document.getElementById('previewDimText').textContent = `${state.width} × ${state.height} px`;
+
+        const metricsSlot = document.getElementById('metricsSlot');
+        metricsSlot.innerHTML = '';
+        const items = [
+          { label: 'Simplified Ratio', val: `${sw} : ${sh}` },
+          { label: 'Decimal Ratio', val: `${decimalRatio.toFixed(3)} : 1` },
+          { label: 'Total Pixels', val: (state.width * state.height).toLocaleString() },
+          { label: 'CSS aspect-ratio', val: `${sw} / ${sh}` }
+        ];
+        items.forEach(m => {
+          const el = document.createElement('div');
+          el.className = 'metric';
+          el.innerHTML = `<span>${m.label}</span><strong>${m.val}</strong>`;
+          metricsSlot.appendChild(el);
+        });
+      }
+
+      function buildDynamicModeSlot(container) {
+        container.innerHTML = '';
+        if (state.mode === 'scale-width') {
+          UILib.createSlider(container, {
+            label: 'Target Width (px)',
+            min: 1, max: 32000, step: 10,
+            value: state.width,
+            onChange: recalcFromWidth
+          });
+          UILib.createAlert(container, {
+            title: 'Auto Height',
+            message: `Calculated height: ${state.height} px at ${state.ratioW}:${state.ratioH}.`,
+            type: 'info'
+          });
+        } else if (state.mode === 'scale-height') {
+          UILib.createSlider(container, {
+            label: 'Target Height (px)',
+            min: 1, max: 32000, step: 10,
+            value: state.height,
+            onChange: recalcFromHeight
+          });
+          UILib.createAlert(container, {
+            title: 'Auto Width',
+            message: `Calculated width: ${state.width} px at ${state.ratioW}:${state.ratioH}.`,
+            type: 'info'
+          });
+        } else {
+          const row = document.createElement('div');
+          row.className = 'row-2';
+          container.appendChild(row);
+          UILib.createSlider(row, {
+            label: 'Ratio Width',
+            min: 1, max: 999, step: 1,
+            value: state.ratioW,
+            onChange: (v) => { state.ratioW = v; recalcFromCustomRatio(); }
+          });
+          UILib.createSlider(row, {
+            label: 'Ratio Height',
+            min: 1, max: 999, step: 1,
+            value: state.ratioH,
+            onChange: (v) => { state.ratioH = v; recalcFromCustomRatio(); }
+          });
+        }
+      }
+
+      function buildControls() {
+        const slot = document.getElementById('controlsSlot');
+        slot.innerHTML = '';
+
+        const modeSlot = document.createElement('div');
+        modeSlot.style.display = 'flex';
+        modeSlot.style.flexDirection = 'column';
+        modeSlot.style.gap = '0.75rem';
+        slot.appendChild(modeSlot);
+
+        const dynamicSlot = document.createElement('div');
+        dynamicSlot.style.display = 'flex';
+        dynamicSlot.style.flexDirection = 'column';
+        dynamicSlot.style.padding = "0.65rem";
+        dynamicSlot.style.gap = '0.65rem';
+        slot.appendChild(dynamicSlot);
+
+        UILib.createSwitch(modeSlot, {
+          label: 'Round pixel values to whole integers',
+          checked: state.roundMode,
+          onChange: (chk) => {
+            state.roundMode = chk;
+            if (state.mode === 'scale-width') recalcFromWidth(state.width);
+            else if (state.mode === 'scale-height') recalcFromHeight(state.height);
+            else recalcFromCustomRatio();
+          }
+        });
+
+        UILib.createSelect(modeSlot, {
+          label: 'Calculation Mode',
+          options: [
+            { label: 'Scale from Width', value: 'scale-width' },
+            { label: 'Scale from Height', value: 'scale-height' },
+            { label: 'Custom Ratio', value: 'custom-ratio' }
+          ],
+          value: state.mode,
+          onChange: (val) => {
+            state.mode = val;
+            buildDynamicModeSlot(dynamicSlot);
+            renderOutputs();
+          }
+        });
+
+        buildDynamicModeSlot(dynamicSlot);
+        renderOutputs();
+      }
+
+      function buildPresets() {
+        const addSlot = document.getElementById('addPresetSlot');
+        addSlot.innerHTML = '';
+        UILib.createButton(addSlot, {
+          label: '➕ Save Current',
+          variant: 'outline',
+          onClick: () => {
+            const { sw, sh } = syncSimplifiedRatio();
+            const cp = { name: `Custom (${sw}:${sh})`, rw: sw, rh: sh, w: state.width, h: state.height };
+            presetsLS.set(prev => [cp, ...prev]);
+            // state.presets.unshift(cp);
+            buildPresets();
+            UILib.toast({ title: 'Preset Saved', message: `Added ${sw}:${sh} preset.`, type: 'success' });
+          }
+        });
+
+        const presetsSlot = document.getElementById('presetsSlot');
+        presetsSlot.innerHTML = '';
+        state.headerNodes = [];
+
+        const accItems = state.presets.map((p, idx) => {
+          const headerWrap = document.createElement('div');
+          headerWrap.className = 'acc-row';
+
+          const lbl = document.createElement('span');
+          lbl.textContent = `${p.name} — ${p.w}×${p.h}`;
+          state.headerNodes[idx] = lbl;
+          const onRemoveHandler = () => {
+            presetsLS.set(prev => prev.filter((_, i) => i !== idx));
+            // state.presets.splice(idx, 1);
+            buildPresets();
+            UILib.toast({ title: 'Removed', message: 'Preset deleted.', type: 'info' });
+          };
+          // const delBtnWrap = document.createElement('div');
+          // delBtnWrap.addEventListener('click', (e) => e.stopPropagation());
+          // UILib.createButton(delBtnWrap, {
+          //   label: '🗑️',
+          //   variant: 'secondary',
+          //   onClick: onRemoveHandler
+          // });
+          // headerWrap.append(lbl, delBtnWrap);
+          headerWrap.append(lbl);
+
+          const body = document.createElement('div');
+          body.className = 'acc-body';
+          UILib.createInput(body, {
+            label: 'Preset Name', type: 'text', value: p.name,
+            onChange: (val) => {
+              p.name = val || 'Untitled Preset';
+              state.headerNodes[idx].textContent = `${p.name} — ${p.w}×${p.h}`;
+              skipPresetRebuild = true;
+              try { Store.set( presetsLSKey, presetsLS.value.map((item, i) => (i === idx ? { ...item, name: p.name } : item))); } 
+              finally { skipPresetRebuild = false; };
+            }
+          });
+
+          const actions = document.createElement('div');
+          actions.className = 'acc-actions';
+          body.appendChild(actions);
+
+          UILib.createButton(actions, {
+            label: '✅ Apply Preset',
+            variant: 'primary',
+            onClick: () => {
+              state.ratioW = p.rw;
+              state.ratioH = p.rh;
+              state.width = p.w;
+              state.height = p.h;
+              buildControls();
+              UILib.toast({ title: 'Applied', message: `Loaded ${p.name}.`, type: 'success' });
+            }
+          });
+
+          return { title: headerWrap, content: body, showRemove: true, onRemove: onRemoveHandler };
+        });
+
+        UILib.createAccordion(presetsSlot, accItems);
+      }
+
+      function buildHeaderActions() {
+        const actions = document.getElementById('headerActions');
+        actions.innerHTML = '';
+
+        const copySlot = document.createElement('div');
+        actions.appendChild(copySlot);
+
+        const renderCopySelect = () => {
+          copySlot.innerHTML = '';
+          UILib.createSelect(copySlot, {
+            label: '',
+            options: [
+              { label: '📋 Copy Format...', value: '' },
+              { label: 'Ratio (W:H)', value: 'ratio' },
+              { label: 'Dimensions (WxH)', value: 'dims' },
+              { label: 'CSS aspect-ratio', value: 'css' }
+            ],
+            value: '',
+            searchable: false,
+            showClear: false,
+            onChange: (val) => {
+              if (!val) return;
+              const { sw, sh } = syncSimplifiedRatio();
+              const text = val === 'ratio'
+                ? `${sw}:${sh}`
+                : val === 'dims'
+                  ? `${state.width}x${state.height}`
+                  : `aspect-ratio: ${sw} / ${sh};`;
+              navigator.clipboard?.writeText(text).catch(() => {});
+              UILib.toast({ title: 'Copied', message: text, type: 'success' });
+              renderCopySelect();
+            }
+          });
+        };
+        renderCopySelect();
+
+        UILib.createButton(actions, {
+          label: '🔄 Reset',
+          variant: 'outline',
+          onClick: () => {
+            UILib.modal({
+              title: 'Reset Calculator?',
+              message: 'Restore default 1920×1080 (16:9) values and default presets?',
+              confirmText: 'Reset',
+              cancelText: 'Cancel',
+              onConfirm: () => {
+                state.mode = 'scale-width';
+                state.width = 1920;
+                state.height = 1080;
+                state.ratioW = 16;
+                state.ratioH = 9;
+                state.roundMode = true;
+                presetsLS.remove();
+                // state.presets = PRESET_DEFAULTS.map(p => ({ ...p }));
+                buildControls();
+                buildPresets();
+                UILib.toast({ title: 'Reset Complete', message: 'Calculator restored to defaults.', type: 'info' });
+              }
+            });
+          }
+        });
+      }
+
+      buildHeaderActions();
+      buildControls();
+      buildPresets();
+    })();
+  </script>
+</body>
+</html>

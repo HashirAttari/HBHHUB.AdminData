@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced Compound Interest & Milestone Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); min-height: 100vh; display: flex; flex-direction: column; }
+    
+    .app-header { border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 0.85rem 1rem; display: flex; justify-content: center; width: 100%; }
+    .header-inner { width: 100%; max-width: 1440px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+    .brand h1 { font-size: clamp(1rem, 2.5vw, 1.25rem); font-weight: 700; letter-spacing: -0.02em; word-break: break-word; line-height: 1.2; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .header-actions > * { flex-shrink: 0; }
+
+    .container { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1rem; flex: 1; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+
+    .toolbar-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.9rem 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 0.85rem; align-items: end; min-width: 0; }
+    .toolbar-card > * { min-width: 0; width: 100%; }
+
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 1rem; flex: 1; align-items: stretch; min-width: 0; }
+    @media (max-width: 1024px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 640px) {
+      .header-inner { justify-content: center; text-align: center; }
+      .brand { justify-content: center; }
+      .header-actions { justify-content: center; width: 100%; }
+      .container { padding: 0.75rem; gap: 0.85rem; }
+    }
+
+    .pane { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; min-width: 0; width: 100%; }
+    .pane-header { padding: 0.7rem 0.9rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.35); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; flex-shrink: 0; min-width: 0; }
+    .pane-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; font-weight: 600; font-size: 0.88rem; min-width: 0; }
+    .pane-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+    .pane-body { flex: 1; padding: 0.9rem; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 0.9rem; background: hsl(var(--background) / 0.35); min-width: 0; }
+    .pane-footer { padding: 0.5rem 0.9rem; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.25); font-size: 0.75rem; color: hsl(var(--muted-foreground)); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; flex-shrink: 0; }
+
+    .phase-container-scroll {
+      max-height: 440px;
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .phase-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; min-width: 0; }
+    .phase-toolbar-lbl { font-size: 0.8rem; font-weight: 600; color: hsl(var(--muted-foreground)); }
+
+    .phase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 0.6rem; align-items: end; min-width: 0; margin-top: 0.2rem; }
+    .phase-grid > * { min-width: 0; width: 100%; }
+
+    .phase-grid input, .phase-grid select, .phase-grid button,
+    .toolbar-card input, .toolbar-card select, .toolbar-card button {
+      max-width: 100% !important;
+      min-width: 0 !important;
+      width: 100% !important;
+    }
+
+    /* Modern Accordion Header Layout with Remove Button inside Title Bar */
+    .acc-header-custom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 0.5rem;
+      padding-right: 0.5rem;
+    }
+    .acc-header-title {
+      font-weight: 600;
+      font-size: 0.84rem;
+      word-break: break-word;
+      min-width: 0;
+      flex: 1;
+    }
+    .acc-del-btn {
+      background: transparent;
+      border: 1px solid hsl(0 84% 60% / 0.3);
+      border-radius: 4px;
+      padding: 0.15rem 0.45rem;
+      color: hsl(0 84% 60%);
+      cursor: pointer;
+      font-size: 0.7rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      z-index: 5;
+    }
+    .acc-del-btn:hover { background: hsl(0 84% 60% / 0.1); }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 0.65rem; min-width: 0; }
+    .stat-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+    .stat-card.highlight { border-color: hsl(var(--primary) / 0.6); background: hsl(var(--primary) / 0.07); }
+    .stat-lbl { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: hsl(var(--muted-foreground)); font-weight: 600; word-break: break-word; }
+    .stat-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: clamp(1rem, 2vw, 1.2rem); font-weight: 700; color: hsl(var(--foreground)); word-break: break-all; overflow-wrap: anywhere; line-height: 1.25; }
+    .stat-card.highlight .stat-val { color: hsl(var(--primary)); }
+
+    .receipt-sheet {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      box-shadow: 0 4px 16px -4px hsl(var(--foreground) / 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+    .receipt-head {
+      background: hsl(var(--muted) / 0.45);
+      border-bottom: 1px dashed hsl(var(--border));
+      padding: 0.75rem 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .receipt-head-title { font-weight: 700; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: hsl(var(--foreground)); }
+    .receipt-head-meta { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.72rem; color: hsl(var(--muted-foreground)); }
+    .receipt-body {
+      padding: 0.9rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      overflow-y: auto;
+      flex: 1;
+      min-width: 0;
+      max-height: 280px;
+    }
+    .receipt-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.35rem 0.75rem;
+      font-size: 0.82rem;
+      min-width: 0;
+    }
+    .receipt-lbl { color: hsl(var(--muted-foreground)); font-weight: 500; word-break: break-word; min-width: 0; flex: 1 1 auto; }
+    .receipt-num { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; color: hsl(var(--foreground)); text-align: right; word-break: break-all; overflow-wrap: anywhere; flex: 0 1 auto; max-width: 100%; }
+    .receipt-divider { border-top: 1px dashed hsl(var(--border)); margin: 0.25rem 0; }
+    .receipt-row.receipt-total .receipt-lbl { color: hsl(var(--foreground)); font-weight: 700; font-size: 0.88rem; }
+    .receipt-row.receipt-total .receipt-num { color: hsl(var(--primary)); font-weight: 800; font-size: 0.95rem; }
+    .receipt-foot {
+      border-top: 1px dashed hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      padding: 0.55rem 0.95rem;
+      text-align: center;
+      font-size: 0.72rem;
+      color: hsl(var(--muted-foreground));
+      letter-spacing: 0.02em;
+      word-break: break-word;
+    }
+    #alertBox:empty { display: none; }
+
+    @media print {
+      @page { size: auto; margin: 10mm; }
+      body { background: #fff !important; color: #000 !important; }
+      header, .app-header, .container > *:not(.workspace), .pane:first-child, .pane-header, .pane-footer, #alertBox { display: none !important; }
+      .workspace { display: block !important; }
+      .workspace > .pane:last-child { border: none !important; background: #fff !important; height: auto !important; max-height: none !important; box-shadow: none !important; }
+      .workspace > .pane:last-child .pane-body > .summary-grid { display: none !important; }
+      #printableReceipt {
+        display: flex !important;
+        position: relative !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        color: #000 !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      #printableReceipt .receipt-body {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      #printableReceipt .receipt-head { background: #f4f4f4 !important; border-bottom: 1px dashed #999 !important; }
+      #printableReceipt .receipt-head-title, #printableReceipt .receipt-head-meta, #printableReceipt .receipt-lbl, #printableReceipt .receipt-num, #printableReceipt .receipt-foot { color: #000 !important; visibility: visible !important; }
+      #printableReceipt .receipt-divider { border-top: 1px dashed #999 !important; }
+      #printableReceipt .receipt-row.receipt-total .receipt-num { color: #000 !important; font-weight: 800 !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Advanced Compound Interest & Milestone Studio</h1>
+        <div id="modeBadgeContainer"></div>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="toolbarControls"></section>
+
+    <section class="workspace">
+      <!-- Left Pane: Milestone Phases Builder with Independent UILib Accordions -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Investment Phases & Milestones</span>
+            <div id="calcBadgeContainer"></div>
+          </div>
+          <div class="pane-actions" id="leftActions"></div>
+        </div>
+        <div class="pane-body">
+          <div class="phase-toolbar">
+            <span class="phase-toolbar-lbl">Timeline Phases (Invest, Pause, Lumpsum)</span>
+            <div id="addPhaseBtnContainer"></div>
+          </div>
+          <div class="phase-container-scroll">
+            <div id="phaseAccordionRoot"></div>
+          </div>
+        </div>
+        <div class="pane-footer">
+          <span id="leftFooterInfo">Compound: Yearly</span>
+          <span id="totalPhasesText">1 Active Phase</span>
+        </div>
+      </div>
+
+      <!-- Right Pane: Results Summary & Detailed Milestone Breakdown -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Milestone Growth Breakdown</span>
+            <div id="termBadgeContainer"></div>
+          </div>
+          <div class="pane-actions" id="rightActions"></div>
+        </div>
+        <div class="pane-body">
+          <div class="summary-grid">
+            <div class="stat-card highlight">
+              <span class="stat-lbl">Final Portfolio Value</span>
+              <span id="valFinal" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card highlight">
+              <span class="stat-lbl">Total Interest Earned</span>
+              <span id="valInterest" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-lbl">Total Principal Invested</span>
+              <span id="valPrincipal" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-lbl">Total Timeline</span>
+              <span id="valDuration" class="stat-val">0 Yrs</span>
+            </div>
+          </div>
+
+          <div class="receipt-sheet" id="printableReceipt">
+            <div class="receipt-head">
+              <span class="receipt-head-title">Milestone Breakdown Schedule</span>
+              <span class="receipt-head-meta" id="receiptMeta">MULTI-PHASE</span>
+            </div>
+            <div class="receipt-body" id="receiptPreview"></div>
+            <div class="receipt-foot" id="receiptFooterNote">Custom Timeline Compound Analysis</div>
+          </div>
+        </div>
+        <div class="pane-footer">
+          <span id="rightFooterStats">Compound Growth Engine</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      annualRate: 8.5,
+      compoundFreq: 'yearly',
+      milestoneMode: 'auto', // 'auto' | 'custom'
+      customMilestoneYears: 5,
+      phases: [
+        { id: '1', name: 'Initial Accumulation', type: 'invest', durationYears: 15, initialLumpsum: 10000, recurringAmount: 500, freq: 'monthly', isOpen: true }
+      ],
+      receiptPlainText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function fmt(num) {
+      const safe = Number.isFinite(num) ? num : 0;
+      return safe.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function runSimulation(targetYears, annualR, periodsPerYear) {
+      const r = (annualR / 100) / periodsPerYear;
+      let currentBalance = 0;
+      let totalPrincipalContributed = 0;
+      let activePhaseIdx = 0;
+      let elapsedInPhase = 0;
+
+      const totalPeriods = Math.round(targetYears * periodsPerYear);
+
+      for (let step = 1; step <= totalPeriods; step++) {
+        while (activePhaseIdx < state.phases.length) {
+          const phase = state.phases[activePhaseIdx];
+          const phaseYears = Math.max(0, parseFloat(phase.durationYears) || 0);
+          if (elapsedInPhase < phaseYears) break;
+          elapsedInPhase = 0;
+          activePhaseIdx++;
+        }
+
+        if (activePhaseIdx >= state.phases.length) break;
+
+        const phase = state.phases[activePhaseIdx];
+        const pType = phase.type;
+        const recurring = pType === 'invest' ? Math.max(0, parseFloat(phase.recurringAmount) || 0) : 0;
+        const recFreq = phase.freq || 'monthly';
+
+        const interestEarnedThisStep = currentBalance * r;
+        currentBalance += interestEarnedThisStep;
+
+        if (pType === 'invest' && recurring > 0) {
+          let isContributionStep = false;
+          if (recFreq === 'monthly') {
+            isContributionStep = true;
+          } else if (recFreq === 'yearly') {
+            if (step % periodsPerYear === 0 || periodsPerYear === 1) isContributionStep = true;
+          }
+
+          if (isContributionStep) {
+            const actualContrib = (recFreq === 'monthly' && periodsPerYear === 1) ? recurring * 12 : recurring;
+            currentBalance += actualContrib;
+            totalPrincipalContributed += actualContrib;
+          }
+        }
+
+        elapsedInPhase += (1 / periodsPerYear);
+      }
+
+      let lumpsumTotal = 0;
+      state.phases.forEach((p) => {
+        if (p.type !== 'pause') lumpsumTotal += Math.max(0, parseFloat(p.initialLumpsum) || 0);
+      });
+      totalPrincipalContributed += lumpsumTotal;
+
+      return {
+        balance: currentBalance,
+        principal: totalPrincipalContributed,
+        interest: Math.max(0, currentBalance - totalPrincipalContributed)
+      };
+    }
+
+    function updateSummaryAndReceipt() {
+      const annualR = Math.max(0, parseFloat(state.annualRate) || 0);
+      const periodsPerYear = state.compoundFreq === 'monthly' ? 12 : 1;
+
+      let totalDuration = 0;
+      state.phases.forEach(p => { totalDuration += Math.max(0, parseFloat(p.durationYears) || 0); });
+
+      let currentBalance = 0;
+      let totalPrincipalContributed = 0;
+      const scheduleRows = [];
+      let cumulativeYears = 0;
+
+      state.phases.forEach((phase, idx) => {
+        const pYears = Math.max(0, parseFloat(phase.durationYears) || 0);
+        const pType = phase.type;
+        const lumpsum = pType !== 'pause' ? Math.max(0, parseFloat(phase.initialLumpsum) || 0) : 0;
+        const recurring = pType === 'invest' ? Math.max(0, parseFloat(phase.recurringAmount) || 0) : 0;
+        const recFreq = phase.freq || 'monthly';
+        const r = (annualR / 100) / periodsPerYear;
+
+        const startBalance = currentBalance;
+        if (lumpsum > 0) {
+          currentBalance += lumpsum;
+          totalPrincipalContributed += lumpsum;
+        }
+
+        const totalPeriods = Math.round(pYears * periodsPerYear);
+        let phaseInterestEarned = 0;
+
+        for (let step = 1; step <= totalPeriods; step++) {
+          const interestEarnedThisStep = currentBalance * r;
+          currentBalance += interestEarnedThisStep;
+          phaseInterestEarned += interestEarnedThisStep;
+
+          if (pType === 'invest' && recurring > 0) {
+            let isContributionStep = false;
+            if (recFreq === 'monthly') {
+              isContributionStep = true;
+            } else if (recFreq === 'yearly') {
+              if (step % periodsPerYear === 0 || periodsPerYear === 1) isContributionStep = true;
+            }
+
+            if (isContributionStep) {
+              const actualContrib = (recFreq === 'monthly' && periodsPerYear === 1) ? recurring * 12 : recurring;
+              currentBalance += actualContrib;
+              totalPrincipalContributed += actualContrib;
+            }
+          }
+        }
+
+        cumulativeYears += pYears;
+        scheduleRows.push({
+          phaseName: phase.name || `Phase ${idx + 1}`,
+          type: pType.toUpperCase(),
+          years: pYears,
+          startBal: startBalance,
+          endBal: currentBalance,
+          interest: phaseInterestEarned
+        });
+      });
+
+      const totalInterest = Math.max(0, currentBalance - totalPrincipalContributed);
+
+      $('valFinal').textContent = fmt(currentBalance);
+      $('valInterest').textContent = fmt(totalInterest);
+      $('valPrincipal').textContent = fmt(totalPrincipalContributed);
+      $('valDuration').textContent = `${Number(cumulativeYears.toFixed(1))} Yrs`;
+
+      $('calcBadgeContainer').innerHTML = '';
+      UILib.createBadge($('calcBadgeContainer'), { text: `${state.phases.length} Phases`, variant: 'secondary' });
+
+      $('termBadgeContainer').innerHTML = '';
+      UILib.createBadge($('termBadgeContainer'), { text: `${Number(cumulativeYears.toFixed(1))} Yrs`, variant: 'success' });
+
+      $('receiptMeta').textContent = `${state.phases.length} PHASES · ${Number(cumulativeYears.toFixed(1))} YRS`;
+      $('receiptFooterNote').textContent = `Compound: ${state.compoundFreq.toUpperCase()} · APR: ${annualR}%`;
+
+      $('leftFooterInfo').textContent = `Compound: ${state.compoundFreq}`;
+      $('totalPhasesText').textContent = `${state.phases.length} Active Phase${state.phases.length === 1 ? '' : 's'}`;
+      $('rightFooterStats').textContent = `${Number(cumulativeYears.toFixed(1))} yrs timeline`;
+      $('statusText').textContent = 'Updated';
+
+      let milestoneYearsList = [];
+      if (state.milestoneMode === 'custom') {
+        const cYr = Math.max(0.1, parseFloat(state.customMilestoneYears) || 1);
+        milestoneYearsList = [cYr];
+      } else {
+        if (totalDuration <= 5) {
+          milestoneYearsList = [0.083, 0.25, 0.5, 1];
+          for (let y = 2; y <= Math.ceil(totalDuration); y++) milestoneYearsList.push(y);
+        } else if (totalDuration <= 15) {
+          milestoneYearsList = [1, 2, 3, 5, 7, 10, 12, 15];
+        } else if (totalDuration <= 30) {
+          milestoneYearsList = [1, 3, 5, 10, 15, 20, 25, 30];
+        } else {
+          milestoneYearsList = [1, 2, 3, 4, 5, 6, 7, 8, 10, 15, 20, 25, 30, 35, 40];
+        }
+        milestoneYearsList = milestoneYearsList.filter(yr => yr <= totalDuration);
+        if (!milestoneYearsList.includes(Number(totalDuration.toFixed(2)))) {
+          milestoneYearsList.push(Number(totalDuration.toFixed(2)));
+        }
+      }
+
+      let receiptHtml = `
+        <div class="receipt-row"><span class="receipt-lbl">Initial Principal Invested</span><span class="receipt-num">${fmt(totalPrincipalContributed)}</span></div>
+        <div class="receipt-row"><span class="receipt-lbl">Total Interest Earned</span><span class="receipt-num">${fmt(totalInterest)}</span></div>
+        <div class="receipt-divider"></div>
+        <div style="font-weight:700; font-size:0.78rem; text-transform:uppercase; color:hsl(var(--muted-foreground)); margin-top:0.2rem;">Milestone Growth Breakdown:</div>
+      `;
+
+      milestoneYearsList.forEach(mYr => {
+        const sim = runSimulation(mYr, annualR, periodsPerYear);
+        let lbl = mYr < 1 ? `${Math.round(mYr * 12)} Months` : `${mYr} ${mYr === 1 ? 'Year' : 'Years'}`;
+        receiptHtml += `
+          <div class="receipt-row"><span class="receipt-lbl">At ${lbl}</span><span class="receipt-num">${fmt(sim.balance)} (Int: ${fmt(sim.interest)})</span></div>
+        `;
+      });
+
+      receiptHtml += `
+        <div class="receipt-divider"></div>
+        <div class="receipt-row receipt-total"><span class="receipt-lbl">Final Portfolio Value</span><span class="receipt-num">${fmt(currentBalance)}</span></div>
+      `;
+
+      $('receiptPreview').innerHTML = receiptHtml;
+
+      state.receiptPlainText = [
+        '=== COMPOUND INTEREST MILESTONE REPORT ===',
+        `Annual Return (APR): ${annualR}%`,
+        `Compounding:         ${state.compoundFreq.toUpperCase()}`,
+        `Total Duration:      ${Number(cumulativeYears.toFixed(1))} Years`,
+        '-------------------------------------------',
+        `Total Principal:     ${fmt(totalPrincipalContributed)}`,
+        `Total Interest:      ${fmt(totalInterest)}`,
+        `Final Value:         ${fmt(currentBalance)}`,
+        '-------------------------------------------',
+        ...milestoneYearsList.map(mYr => {
+          const sim = runSimulation(mYr, annualR, periodsPerYear);
+          let lbl = mYr < 1 ? `${Math.round(mYr * 12)} Mos` : `${mYr} Yrs`;
+          return `At ${lbl}: Value ${fmt(sim.balance)}, Interest ${fmt(sim.interest)}`;
+        })
+      ].join('\n');
+    }
+
+    function renderPhaseAccordion() {
+      const root = $('phaseAccordionRoot');
+      root.innerHTML = '';
+
+      const itemsData = state.phases.map((phase, index) => {
+        const contentDiv = document.createElement('div');
+        contentDiv.style.display = 'flex';
+        contentDiv.style.flexDirection = 'column';
+        contentDiv.style.gap = '0.65rem';
+        contentDiv.style.padding = '0.2rem 0';
+
+        const row1 = document.createElement('div');
+        row1.className = 'phase-grid';
+
+        const nameInputWrap = document.createElement('div');
+        UILib.createInput(nameInputWrap, {
+          label: 'Phase Name',
+          type: 'text',
+          value: phase.name,
+          placeholder: 'Accumulation',
+          onChange: (val) => {
+            phase.name = val;
+            updateSummaryAndReceipt();
+            const titleEl = root.querySelectorAll('.acc-header-title')[index];
+            if (titleEl) {
+              titleEl.textContent = `Phase ${index + 1}: ${val || 'Untitled'} (${phase.durationYears}y · ${phase.type.toUpperCase()})`;
+            }
+          }
+        });
+        row1.appendChild(nameInputWrap);
+
+        const typeSelectWrap = document.createElement('div');
+        UILib.createSelect(typeSelectWrap, {
+          label: 'Phase Mode',
+          options: [
+            { label: 'Regular Investing', value: 'invest' },
+            { label: 'Pause (Hold Only)', value: 'pause' },
+            { label: 'Lumpsum Only', value: 'lumpsum' }
+          ],
+          value: phase.type,
+          searchable: false,
+          showClear: false,
+          onChange: (val) => {
+            phase.type = val || 'invest';
+            renderPhaseAccordion();
+            updateSummaryAndReceipt();
+          }
+        });
+        row1.appendChild(typeSelectWrap);
+
+        const durInputWrap = document.createElement('div');
+        UILib.createInput(durInputWrap, {
+          label: 'Duration (Years)',
+          type: 'number',
+          value: String(phase.durationYears),
+          placeholder: '5',
+          onChange: (val) => {
+            phase.durationYears = parseFloat(val) || 0;
+            updateSummaryAndReceipt();
+            const titleEl = root.querySelectorAll('.acc-header-title')[index];
+            if (titleEl) {
+              titleEl.textContent = `Phase ${index + 1}: ${phase.name || 'Untitled'} (${phase.durationYears}y · ${phase.type.toUpperCase()})`;
+            }
+          }
+        });
+        row1.appendChild(durInputWrap);
+
+        contentDiv.appendChild(row1);
+
+        if (phase.type !== 'pause') {
+          const row2 = document.createElement('div');
+          row2.className = 'phase-grid';
+
+          const lumpInputWrap = document.createElement('div');
+          UILib.createInput(lumpInputWrap, {
+            label: 'Start Lumpsum',
+            type: 'number',
+            value: String(phase.initialLumpsum),
+            placeholder: '0',
+            onChange: (val) => {
+              phase.initialLumpsum = parseFloat(val) || 0;
+              updateSummaryAndReceipt();
+            }
+          });
+          row2.appendChild(lumpInputWrap);
+
+          if (phase.type === 'invest') {
+            const recInputWrap = document.createElement('div');
+            UILib.createInput(recInputWrap, {
+              label: 'Recurring Amount',
+              type: 'number',
+              value: String(phase.recurringAmount),
+              placeholder: '500',
+              onChange: (val) => {
+                phase.recurringAmount = parseFloat(val) || 0;
+                updateSummaryAndReceipt();
+              }
+            });
+            row2.appendChild(recInputWrap);
+
+            const freqSelectWrap = document.createElement('div');
+            UILib.createSelect(freqSelectWrap, {
+              label: 'Contribution Freq',
+              options: [
+                { label: 'Monthly', value: 'monthly' },
+                { label: 'Yearly', value: 'yearly' }
+              ],
+              value: phase.freq || 'monthly',
+              searchable: false,
+              showClear: false,
+              onChange: (val) => {
+                phase.freq = val || 'monthly';
+                updateSummaryAndReceipt();
+              }
+            });
+            row2.appendChild(freqSelectWrap);
+          }
+
+          contentDiv.appendChild(row2);
+        } else {
+          const pauseNote = document.createElement('div');
+          pauseNote.style.fontSize = '0.76rem';
+          pauseNote.style.color = 'hsl(var(--muted-foreground))';
+          pauseNote.style.fontStyle = 'italic';
+          pauseNote.textContent = 'Pause Mode: Existing balance compounds with 0 new deposits.';
+          contentDiv.appendChild(pauseNote);
+        }
+
+        // Modern Header container with Title and Remove Button in the Header bar
+        const headerContainer = document.createElement('div');
+        headerContainer.className = 'acc-header-custom';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'acc-header-title';
+        titleSpan.textContent = `Phase ${index + 1}: ${phase.name || 'Untitled'} (${phase.durationYears}y · ${phase.type.toUpperCase()})`;
+        
+        const onRemoveHandler = (e) => {
+          e.stopPropagation();
+          if (state.phases.length <= 1) {
+            UILib.toast({ title: 'Cannot Delete', message: 'At least one phase is required.', type: 'info', duration: 1500 });
+            return;
+          }
+          state.phases.splice(index, 1);
+          renderPhaseAccordion();
+          updateSummaryAndReceipt();
+        };
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'acc-del-btn';
+        removeBtn.type = 'button';
+        removeBtn.textContent = '✕ Remove';
+        removeBtn.onclick = onRemoveHandler;
+
+        headerContainer.appendChild(titleSpan);
+        headerContainer.appendChild(removeBtn);
+
+        return {
+          title: headerContainer,
+          content: contentDiv,
+          open: !!phase.isOpen
+        };
+      });
+
+      // Correct UILib.createAccordion invocation passing items as an object or array correctly matching UILib spec
+      UILib.createAccordion(root, itemsData, {
+        multiple: true,
+        onChange: (openIndices) => {
+          state.phases.forEach((p, idx) => {
+            p.isOpen = openIndices.includes(idx);
+          });
+        }
+      });
+    }
+
+    function buildUI() {
+      $('headerControls').innerHTML = '';
+      $('toolbarControls').innerHTML = '';
+      $('leftActions').innerHTML = '';
+      $('rightActions').innerHTML = '';
+      $('addPhaseBtnContainer').innerHTML = '';
+      $('modeBadgeContainer').innerHTML = '';
+
+      UILib.createBadge($('modeBadgeContainer'), { text: 'COMPOUND STUDIO', variant: 'primary' });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample Plan',
+        variant: 'outline',
+        onClick: () => {
+          state.annualRate = 8.0;
+          state.compoundFreq = 'monthly';
+          state.milestoneMode = 'auto';
+          state.phases = [
+            { id: '1', name: 'Early Career Saving', type: 'invest', durationYears: 5, initialLumpsum: 5000, recurringAmount: 600, freq: 'monthly', isOpen: true },
+            { id: '2', name: 'Sabbatical / Pause', type: 'pause', durationYears: 2, initialLumpsum: 0, recurringAmount: 0, freq: 'monthly', isOpen: false },
+            { id: '3', name: 'Long Term Growth', type: 'invest', durationYears: 35, initialLumpsum: 15000, recurringAmount: 1200, freq: 'monthly', isOpen: false }
+          ];
+          buildUI();
+          updateSummaryAndReceipt();
+          UILib.toast({ title: 'Sample Loaded', message: '42-year multi-phase plan loaded.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Studio',
+            message: 'Reset all phases and return to default settings?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              state.annualRate = 8.5;
+              state.compoundFreq = 'yearly';
+              state.milestoneMode = 'auto';
+              state.phases = [
+                { id: '1', name: 'Initial Phase', type: 'invest', durationYears: 10, initialLumpsum: 10000, recurringAmount: 500, freq: 'monthly', isOpen: true }
+              ];
+              buildUI();
+              updateSummaryAndReceipt();
+            }
+          });
+        }
+      });
+
+      UILib.createInput($('toolbarControls'), {
+        label: 'Annual Return Rate (APR %)',
+        type: 'number',
+        value: String(state.annualRate),
+        placeholder: '8.5',
+        onChange: (val) => {
+          state.annualRate = parseFloat(val) || 0;
+          updateSummaryAndReceipt();
+        }
+      });
+
+      UILib.createSelect($('toolbarControls'), {
+        label: 'Compounding Frequency',
+        options: [
+          { label: 'Annually (1x / year)', value: 'yearly' },
+          { label: 'Monthly (12x / year)', value: 'monthly' }
+        ],
+        value: state.compoundFreq,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          state.compoundFreq = val || 'yearly';
+          updateSummaryAndReceipt();
+        }
+      });
+
+      UILib.createSelect($('toolbarControls'), {
+        label: 'Milestone Schedule View',
+        options: [
+          { label: 'Smart Auto Milestones', value: 'auto' },
+          { label: 'Custom Milestone Interval (1-150 Yrs)', value: 'custom' }
+        ],
+        value: state.milestoneMode,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          state.milestoneMode = val || 'auto';
+          buildUI();
+          updateSummaryAndReceipt();
+        }
+      });
+
+      if (state.milestoneMode === 'custom') {
+        UILib.createInput($('toolbarControls'), {
+          label: 'Custom Milestone Year',
+          type: 'number',
+          value: String(state.customMilestoneYears),
+          placeholder: '5',
+          onChange: (val) => {
+            state.customMilestoneYears = Math.max(0.1, Math.min(150, parseFloat(val) || 1));
+            updateSummaryAndReceipt();
+          }
+        });
+      }
+
+      UILib.createButton($('addPhaseBtnContainer'), {
+        label: '+ Add Phase',
+        variant: 'primary',
+        size: 'sm',
+        onClick: () => {
+          state.phases.push({
+            id: String(Date.now()),
+            name: `Phase ${state.phases.length + 1}`,
+            type: 'invest',
+            durationYears: 5,
+            initialLumpsum: 0,
+            recurringAmount: 500,
+            freq: 'monthly',
+            isOpen: true
+          });
+          renderPhaseAccordion();
+          updateSummaryAndReceipt();
+          UILib.toast({ title: 'Phase Added', message: 'New timeline phase appended.', type: 'success', duration: 1400 });
+        }
+      });
+
+      UILib.createButton($('leftActions'), {
+        label: 'Clear All',
+        variant: 'secondary',
+        onClick: () => {
+          state.phases = [{ id: '1', name: 'Phase 1', type: 'invest', durationYears: 5, initialLumpsum: 0, recurringAmount: 0, freq: 'monthly', isOpen: true }];
+          renderPhaseAccordion();
+          updateSummaryAndReceipt();
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          await navigator.clipboard.writeText(state.receiptPlainText);
+          UILib.toast({ title: 'Copied', message: 'Growth report copied to clipboard.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Print',
+        variant: 'outline',
+        onClick: () => {
+          window.print();
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          UILib.promptDownload({
+            title: 'Download Growth Report',
+            defaultName: 'compound-growth-report.txt',
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.receiptPlainText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || 'compound-growth-report.txt';
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 1800 });
+            }
+          });
+        }
+      });
+
+      renderPhaseAccordion();
+    }
+
+    buildUI();
+    updateSummaryAndReceipt();
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UUID Generator Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 1.25rem;
+    }
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pane-header {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .pane-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+    .pane-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    @media (max-width: 640px) {
+      .header-inner { justify-content: center; }
+      .pane-header { justify-content: center; text-align: center; }
+    }
+    .uuid-list-wrap {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      overflow-y: auto;
+      max-height: 380px;
+      background: hsl(var(--background) / 0.35);
+    }
+    .uuid-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 0.9rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .uuid-row:hover {
+      border-color: hsl(var(--primary) / 0.5);
+      background: hsl(var(--muted) / 0.25);
+    }
+    .uuid-row.selected {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.08);
+    }
+    .uuid-row-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+      flex: 1;
+      pointer-events: none;
+    }
+    .uuid-idx {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: hsl(var(--muted-foreground));
+      background: hsl(var(--muted) / 0.6);
+      padding: 0.2rem 0.45rem;
+      border-radius: calc(var(--radius) - 2px);
+      min-width: 2rem;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .uuid-code-scroll {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: hsl(var(--foreground));
+      overflow-x: auto;
+      white-space: nowrap;
+      max-width: 650px;
+      padding-bottom: 2px;
+      user-select: all;
+    }
+    .uuid-code-scroll::-webkit-scrollbar { height: 4px; }
+    .uuid-code-scroll::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 4px; }
+
+    .uuid-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+    .validator-wrap {
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      background: hsl(var(--background) / 0.35);
+    }
+    .inspector-input-box {
+      padding: 0.85rem 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9rem;
+      color: hsl(var(--foreground));
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      outline: none;
+      word-break: break-all;
+      min-height: 48px;
+    }
+    .inspector-input-box:focus { border-color: hsl(var(--primary)); }
+    .inspector-input-box:empty::before {
+      content: attr(data-placeholder);
+      color: hsl(var(--muted-foreground));
+      pointer-events: none;
+    }
+    .info-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.25rem;
+    }
+    .meta-pill {
+      background: hsl(var(--muted) / 0.4);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.6rem 0.8rem;
+    }
+    .meta-lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: hsl(var(--muted-foreground)); }
+    .meta-val { font-family: ui-monospace, monospace; font-size: 0.84rem; font-weight: 600; margin-top: 0.15rem; word-break: break-all; }
+    .pane-footer {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    #alertBox:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>UUID Generator Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+
+    <section class="toolbar-card" id="settingsControls"></section>
+    <section class="toolbar-card" id="settingsControls1"></section>
+
+    <section class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="outputLabel">Generated UUIDs</span>
+            <span id="outputBadge"></span>
+          </div>
+          <div class="pane-actions" id="outputActions"></div>
+        </div>
+        <div id="listContainer" style="display:flex;flex-direction:column;"></div>
+        <div class="pane-footer">
+          <span id="outputStats">0 items · 0 bytes</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>UUID Inspector & Validator</span>
+            <span style="font-size:0.75rem;color:hsl(var(--muted-foreground));font-weight:400;">(Live parsing)</span>
+          </div>
+        </div>
+        <div class="validator-wrap">
+          <div id="inspectorInputEl" class="inspector-input-box" contenteditable="true" spellcheck="false"
+               data-placeholder="Paste or type any UUID here to inspect version, variant & timestamp..."></div>
+          <div id="inspectorResultEl"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      version: 'v4',
+      count: 10,
+      uppercase: false,
+      noHyphens: false,
+      braceFormat: false,
+      uuids: [],
+      rawUuids: [],
+      outputText: '',
+      selectedIndex: 0
+    };
+
+    const $ = id => document.getElementById(id);
+
+    const listContainerEl = document.createElement('div');
+    listContainerEl.className = 'uuid-list-wrap';
+    $('listContainer').appendChild(listContainerEl);
+
+    function showError(msg) {
+      const box = $('alertBox');
+      box.innerHTML = '';
+      if (!msg) return;
+      UILib.createAlert(box, { title: 'UUID Notice', message: msg, type: 'danger' });
+    }
+
+    function generateUUIDv4() {
+      if (crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0;
+        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+      });
+    }
+
+    function generateUUIDv1() {
+      const now = Date.now();
+      const timeHex = (now * 10000 + 122192928000000000).toString(16).padStart(16, '0');
+      const timeLow = timeHex.slice(-8);
+      const timeMid = timeHex.slice(-12, -8);
+      const timeHi = '1' + timeHex.slice(-15, -12);
+      const clockSeq = (Math.floor(Math.random() * 0x3fff) | 0x8000).toString(16);
+      const node = Array.from({ length: 6 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, '0')).join('');
+      return `${timeLow}-${timeMid}-${timeHi}-${clockSeq}-${node}`;
+    }
+
+    function generateUUIDv7() {
+      const now = Date.now();
+      const t = now.toString(16).padStart(12, '0');
+      const rand_ver = '7' + Math.floor(Math.random() * 0xfff).toString(16).padStart(3, '0');
+      const variantNibble = (8 + (Math.random() * 4 | 0)).toString(16);
+      const rand_var = variantNibble + Math.floor(Math.random() * 0xfff).toString(16).padStart(3, '0');
+      const rand_node = Array.from({ length: 12 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+      return `${t.slice(0, 8)}-${t.slice(8, 12)}-${rand_ver}-${rand_var}-${rand_node}`;
+    }
+
+    function createSingleRawUUID() {
+      if (state.version === 'v1') return generateUUIDv1();
+      if (state.version === 'v7') return generateUUIDv7();
+      return generateUUIDv4();
+    }
+
+    function formatUUID(uuidStr) {
+      let res = uuidStr;
+      if (state.noHyphens) res = res.replace(/-/g, '');
+      if (state.uppercase) res = res.toUpperCase();
+      if (state.braceFormat) res = `{${res}}`;
+      return res;
+    }
+
+    function renderUUIDList() {
+      listContainerEl.innerHTML = '';
+      state.outputText = state.uuids.join('\n');
+
+      state.uuids.forEach((uuid, index) => {
+        const row = document.createElement('div');
+        row.className = `uuid-row ${state.selectedIndex === index ? 'selected' : ''}`;
+
+        row.addEventListener('click', () => {
+          state.selectedIndex = index;
+          const currentFormatted = state.uuids[index];
+          $('inspectorInputEl').innerText = currentFormatted;
+          renderValidator(currentFormatted);
+          
+          listContainerEl.querySelectorAll('.uuid-row').forEach((r, idx) => {
+            if (idx === index) r.classList.add('selected');
+            else r.classList.remove('selected');
+          });
+        });
+
+        const left = document.createElement('div');
+        left.className = 'uuid-row-left';
+
+        const idx = document.createElement('span');
+        idx.className = 'uuid-idx';
+        idx.textContent = `#${index + 1}`;
+
+        const codeScroll = document.createElement('div');
+        codeScroll.className = 'uuid-code-scroll';
+        codeScroll.textContent = uuid;
+
+        left.appendChild(idx);
+        left.appendChild(codeScroll);
+
+        const actions = document.createElement('div');
+        actions.className = 'uuid-row-actions';
+
+        UILib.createButton(actions, {
+          label: 'Copy',
+          variant: 'outline',
+          size: 'sm',
+          onClick: async (e) => {
+            if (e) e.stopPropagation();
+            await navigator.clipboard.writeText(uuid);
+            UILib.toast({ title: 'Copied', message: uuid, type: 'success', duration: 1500 });
+          }
+        });
+
+        row.appendChild(left);
+        row.appendChild(actions);
+        listContainerEl.appendChild(row);
+      });
+
+      const outBytes = new TextEncoder().encode(state.outputText).length;
+      $('outputStats').textContent = `${state.uuids.length} items · ${outBytes.toLocaleString()} bytes`;
+      $('statusText').textContent = `Ready (${state.version.toUpperCase()})`;
+    }
+
+    function processGeneration() {
+      showError('');
+      const count = Math.max(1, Math.min(500, parseInt(state.count) || 10));
+      state.rawUuids = [];
+      state.uuids = [];
+
+      for (let i = 0; i < count; i++) {
+        const raw = createSingleRawUUID();
+        state.rawUuids.push(raw);
+        state.uuids.push(formatUUID(raw));
+      }
+
+      if (state.selectedIndex >= count) state.selectedIndex = 0;
+      renderUUIDList();
+
+      if (state.uuids.length > 0) {
+        const selectedFormatted = state.uuids[state.selectedIndex];
+        $('inspectorInputEl').innerText = selectedFormatted;
+        renderValidator(selectedFormatted);
+      }
+    }
+
+    function renderValidator(rawStr) {
+      const trimmed = (rawStr || '').trim();
+      if (!trimmed) {
+        $('inspectorResultEl').innerHTML = `
+          <div class="info-card">
+            <div style="font-weight:600;font-size:0.9rem;">Waiting for UUID Input</div>
+            <div style="font-size:0.82rem;color:hsl(var(--muted-foreground));">Paste any UUID above to analyze its version, variant, and embedded timestamp.</div>
+          </div>`;
+        return;
+      }
+
+      // Universal cleaner supporting braces {}, uppercase/lowercase, and missing hyphens (32 hex chars)
+      const stripped = trimmed.replace(/^[{(]+|[})]+$/g, '').replace(/-/g, '');
+      let normalized = stripped;
+      if (stripped.length === 32 && /^[0-9a-f]{32}$/i.test(stripped)) {
+        normalized = `${stripped.slice(0, 8)}-${stripped.slice(8, 12)}-${stripped.slice(12, 16)}-${stripped.slice(16, 20)}-${stripped.slice(20)}`;
+      }
+
+      const isStandard = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(normalized);
+      const isNil = normalized === '00000000-0000-0000-0000-000000000000';
+
+      if (!isStandard) {
+        $('inspectorResultEl').innerHTML = `
+          <div class="info-card" style="border-color:hsl(var(--destructive) / 0.5);">
+            <div style="font-weight:600;color:hsl(var(--destructive));">Invalid UUID Format ✗</div>
+            <div style="font-size:0.82rem;color:hsl(var(--muted-foreground));">Expected valid 36-character hyphenated UUID or 32 hex characters. Received: <code>${trimmed}</code></div>
+          </div>`;
+        return;
+      }
+
+      const versionChar = normalized[14].toLowerCase();
+      const variantNibble = parseInt(normalized[19], 16);
+      let versionLabel = `Version ${versionChar.toUpperCase()}`;
+      if (isNil) versionLabel = 'Nil UUID (All Zeros)';
+      else if (versionChar === '4') versionLabel = 'UUID v4 (Cryptographically Random)';
+      else if (versionChar === '7') versionLabel = 'UUID v7 (Unix Epoch Time-Ordered)';
+      else if (versionChar === '1') versionLabel = 'UUID v1 (Gregorian Timestamp & Node)';
+
+      let variantLabel = 'Unknown Variant';
+      if (isNil) variantLabel = 'Nil';
+      else if ((variantNibble & 0x8) === 0) variantLabel = 'NCS Backward Compatibility';
+      else if ((variantNibble & 0xc) === 0x8) variantLabel = 'RFC 4122 / RFC 9562 Standard';
+      else if ((variantNibble & 0xe) === 0xc) variantLabel = 'Microsoft GUID';
+
+      let timestampHtml = '';
+      if (versionChar === '7') {
+        const timeHex = normalized.slice(0, 8) + normalized.slice(9, 13);
+        const ms = parseInt(timeHex, 16);
+        const dt = new Date(ms);
+        if (!isNaN(dt.getTime())) {
+          timestampHtml = `
+            <div class="meta-pill">
+              <div class="meta-lbl">Embedded Unix Timestamp (v7)</div>
+              <div class="meta-val">${dt.toISOString()}</div>
+            </div>`;
+        }
+      } else if (versionChar === '1') {
+        const timeLow = normalized.slice(0, 8);
+        const timeMid = normalized.slice(9, 13);
+        const timeHi = normalized.slice(14, 18).slice(1);
+        const gregorianHex = timeHi + timeMid + timeLow;
+        const hundredNs = parseInt(gregorianHex, 16);
+        const unixMs = Math.floor((hundredNs - 122192928000000000) / 10000);
+        const dt = new Date(unixMs);
+        if (!isNaN(dt.getTime()) && unixMs > 0) {
+          timestampHtml = `
+            <div class="meta-pill">
+              <div class="meta-lbl">Embedded Gregorian Timestamp (v1)</div>
+              <div class="meta-val">${dt.toISOString()}</div>
+            </div>`;
+        }
+      }
+
+      // Display the final formatted string in the inspector info output so the user sees matching casing/hyphens/braces
+      const displayFormatted = formatUUID(normalized);
+
+      $('inspectorResultEl').innerHTML = `
+        <div class="info-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+            <span style="font-weight:700;color:hsl(var(--success));">Valid UUID Structure ✓</span>
+            <span style="font-size:0.75rem;color:hsl(var(--muted-foreground));">128-bit Identifier</span>
+          </div>
+          <div class="info-grid">
+            <div class="meta-pill">
+              <div class="meta-lbl">Detected Version</div>
+              <div class="meta-val">${versionLabel}</div>
+            </div>
+            <div class="meta-pill">
+              <div class="meta-lbl">Variant Spec</div>
+              <div class="meta-val">${variantLabel}</div>
+            </div>
+            <div class="meta-pill">
+              <div class="meta-lbl">Formatted Output</div>
+              <div class="meta-val">${displayFormatted}</div>
+            </div>
+            ${timestampHtml}
+          </div>
+        </div>`;
+    }
+
+    function syncBadges() {
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: state.version.toUpperCase(), variant: 'primary' });
+
+      $('outputLabel').textContent = `Generated UUIDs (${state.version.toUpperCase()})`;
+      $('outputBadge').innerHTML = '';
+      UILib.createBadge($('outputBadge'), { text: `${state.count} items`, variant: 'success' });
+    }
+
+    function buildControls() {
+      $('settingsControls').innerHTML = '';
+      $('settingsControls1').innerHTML = '';
+      $('outputActions').innerHTML = '';
+
+      UILib.createSelect($('settingsControls'), {
+        label: 'UUID Version',
+        options: [
+          { label: 'UUID v4 (Random - Standard)', value: 'v4' },
+          { label: 'UUID v7 (Unix Time-Ordered)', value: 'v7' },
+          { label: 'UUID v1 (Timestamp & Node)', value: 'v1' }
+        ],
+        value: state.version,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          state.version = val || 'v4';
+          syncBadges();
+          processGeneration();
+        }
+      });
+
+      UILib.createSelect($('settingsControls'), {
+        label: 'Batch Quantity',
+        options: [
+          { label: '1 UUID', value: '1' },
+          { label: '5 UUIDs', value: '5' },
+          { label: '10 UUIDs', value: '10' },
+          { label: '25 UUIDs', value: '25' },
+          { label: '50 UUIDs', value: '50' },
+          { label: '100 UUIDs', value: '100' }
+        ],
+        value: String(state.count),
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          state.count = parseInt(val) || 10;
+          syncBadges();
+          processGeneration();
+        }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Uppercase Letters',
+        checked: state.uppercase,
+        onChange: (v) => { 
+          state.uppercase = v; 
+          processGeneration(); 
+          if (state.uuids[state.selectedIndex]) {
+            const formatted = state.uuids[state.selectedIndex];
+            $('inspectorInputEl').innerText = formatted;
+            renderValidator(formatted);
+          }
+        }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Remove Hyphens',
+        checked: state.noHyphens,
+        onChange: (v) => { 
+          state.noHyphens = v; 
+          processGeneration(); 
+          if (state.uuids[state.selectedIndex]) {
+            const formatted = state.uuids[state.selectedIndex];
+            $('inspectorInputEl').innerText = formatted;
+            renderValidator(formatted);
+          }
+        }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Wrap in Braces { }',
+        checked: state.braceFormat,
+        onChange: (v) => { 
+          state.braceFormat = v; 
+          processGeneration(); 
+          if (state.uuids[state.selectedIndex]) {
+            const formatted = state.uuids[state.selectedIndex];
+            $('inspectorInputEl').innerText = formatted;
+            renderValidator(formatted);
+          }
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: '⚡ Generate',
+        variant: 'primary',
+        onClick: () => {
+          state.selectedIndex = 0;
+          processGeneration();
+          UILib.toast({ title: 'Generated', message: `Created ${state.count} fresh ${state.version.toUpperCase()} UUIDs.`, type: 'success', duration: 1500 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Copy All',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.outputText) return;
+          await navigator.clipboard.writeText(state.outputText);
+          UILib.toast({ title: 'Copied', message: 'All UUIDs copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Download',
+        variant: 'outline',
+        onClick: () => {
+          if (!state.outputText) return;
+          UILib.promptDownload({
+            title: 'Download UUID Batch',
+            defaultName: `uuids-${state.version}.txt`,
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.outputText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || `uuids-${state.version}.txt`;
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 2000 });
+            }
+          });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Reset',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Studio',
+            message: 'Restore default UUID generator settings?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, {
+                version: 'v4',
+                count: 10,
+                uppercase: false,
+                noHyphens: false,
+                braceFormat: false,
+                selectedIndex: 0
+              });
+              $('inspectorInputEl').innerText = '';
+              buildControls();
+              processGeneration();
+            }
+          });
+        }
+      });
+
+      syncBadges();
+    }
+
+    const insInput = $('inspectorInputEl');
+    insInput.addEventListener('input', () => {
+      renderValidator(insInput.innerText);
+    });
+    insInput.addEventListener('paste', () => {
+      setTimeout(() => {
+        renderValidator(insInput.innerText);
+      }, 0);
+    });
+
+    buildControls();
+    processGeneration();
+  </script>
+</body>
+</html>
+

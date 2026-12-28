@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Env / Config Validator & Formatter</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:14px/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:1120px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:10px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.row-same>*{flex:1 1 180px;min-width:0}
+.btn-row{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;width:100%}
+.btn-row>:not(:last-child){flex:0 0 auto}
+.btn-row>:last-child{flex:1 1 auto;min-width:0}
+.btn-row .ui-btn{width:100%;white-space:nowrap}
+.ta{width:100%;max-height:260px;height:175px;overflow:auto;padding:10px;border-radius:var(--radius);border:1px solid hsl(var(--input));background:hsl(var(--background));color:hsl(var(--foreground));font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.out-box{max-height:300px;overflow:auto;padding:10px;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.issues{max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.line-pill{font-size:.75rem;padding:2px 6px;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.split{display:flex;flex-wrap:wrap;gap:12px}
+.split>.pane{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:8px}
+#row-select:empty,#row-slider:empty,#row-tags:empty,#row-switches:empty{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div><h1 class="title">⚙️ Env / Config Validator & Formatter</h1><div class="sub">Validate .env, JSON & key-value configs, spot missing/duplicate keys & format</div></div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="row-select"></div>
+    <div id="row-slider"></div>
+    <div id="row-tags"></div>
+    <div id="row-switches"></div>
+    <div id="row-btns"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">Input Config</span></div>
+      <div id="drop-slot"></div>
+      <textarea id="inp-ta" class="ta" spellcheck="false"></textarea>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Formatted Output</span></div>
+      <div id="out-btns"></div>
+      <div id="out-select"></div>
+      <pre id="out-pre" class="out-box"></pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><span class="sub">Validation Issues & Summary</span><span id="stat-txt" class="line-pill">0 issues</span></div>
+    <div id="alert-slot"></div>
+    <div id="issues-list" class="issues"></div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const SAMPLE_ENV=`# App Config\nAPP_NAME=NovaTool\nPORT=3000\nAPP_NAME=DuplicateApp\nBAD LINE WITHOUT EQUALS\nEMPTY_KEY=\nDEBUG=true\n`;
+const SAMPLE_JSON=`{\n  "appName": "NovaTool",\n  "port": 3000,\n  "appName": "DupKey",\n  "env": "prod"\n}`;
+const SAMPLE_KV=`host: localhost\nport: 8080\nhost: 127.0.0.1\ninvalid_line_here\nmode: fast\n`;
+
+const ROUTE_CONFIG = {
+  'env-validator': {
+    fmt: 'env',
+    sortKeys: false,
+    title: 'Env Validator',
+    subtitle: 'Validate .env configs, spot missing or duplicate keys, and inspect syntax',
+    reqKeys: ['APP_NAME', 'PORT']
+  },
+  'json-validator': {
+    fmt: 'json',
+    sortKeys: false,
+    title: 'JSON Validator',
+    subtitle: 'Validate JSON objects, catch duplicate keys or syntax errors, and format output',
+    reqKeys: []
+  }
+};
+
+const requestedSlug = '{{params._slug}}';
+const activeRoute = ROUTE_CONFIG[requestedSlug] || null;
+const slugBasedControls = Boolean(activeRoute && activeRoute.fmt);
+const initialFmt = activeRoute?.fmt || 'env';
+
+const S = {
+  fmt: initialFmt,
+  indent: 2,
+  sortKeys: activeRoute?.sortKeys ?? false,
+  stripComments: false,
+  reqKeys: [...(activeRoute?.reqKeys ?? ['APP_NAME', 'PORT'])]
+};
+
+function sampleForFmt(fmt) {
+  return fmt === 'json' ? SAMPLE_JSON : fmt === 'kv' ? SAMPLE_KV : SAMPLE_ENV;
+}
+
+function parseConfig(raw,fmt){
+  const issues=[],entries=[];
+  if(!raw||!raw.trim())return{entries,issues:[{line:1,type:'danger',msg:'Input is empty.'}]};
+  if(fmt==='json'){
+    const seen=new Map(),keyRe=/"((?:\\.|[^"\\])*)"\s*:/g;
+    let m;
+    while((m=keyRe.exec(raw))){
+      const k=m[1].replace(/\\"/g,'"'),line=raw.slice(0,m.index).split('\n').length;
+      if(seen.has(k))issues.push({line,type:'warning',msg:`Duplicate JSON key "${k}" (first on line ${seen.get(k)}).`});
+      else seen.set(k,line);
+    }
+    try{
+      const obj=JSON.parse(raw);
+      if(typeof obj!=='object'||obj===null||Array.isArray(obj)){
+        issues.push({line:1,type:'danger',msg:'Top-level JSON must be a key-value object.'});
+        return{entries,issues};
+      }
+      for(const[k,v]of Object.entries(obj))entries.push({key:k,val:v});
+    }catch(e){
+      const pos=Number((e.message.match(/position\s+(\d+)/)||[])[1]||0);
+      const line=pos?raw.slice(0,pos).split('\n').length:1;
+      issues.push({line,type:'danger',msg:`JSON syntax error: ${e.message}`});
+    }
+    return{entries,issues};
+  }
+  const sep=fmt==='env'?'=':':',lines=raw.split(/\r?\n/),seen=new Map();
+  lines.forEach((ln,i)=>{
+    const line=i+1,tr=ln.trim();
+    if(!tr||tr.startsWith('#')||tr.startsWith('//'))return;
+    const idx=ln.indexOf(sep);
+    if(idx===-1){issues.push({line,type:'danger',msg:`Malformed line: missing "${sep}" separator.`});return;}
+    const key=ln.slice(0,idx).trim();
+    let val=ln.slice(idx+1).trim();
+    if(fmt==='env'&&((val.startsWith('"')&&val.endsWith('"'))||(val.startsWith("'")&&val.endsWith("'")))&&val.length>=2){
+      val=val.slice(1,-1);
+    }
+    if(!key){issues.push({line,type:'danger',msg:'Empty key name before separator.'});return;}
+    if(fmt==='env'&&!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)){
+      issues.push({line,type:'warning',msg:`Non-standard ENV key "${key}" (prefer A-Z, 0-9, _).`});
+    }
+    if(val==='')issues.push({line,type:'warning',msg:`Empty value for key "${key}".`});
+    if(seen.has(key))issues.push({line,type:'warning',msg:`Duplicate key "${key}" (first on line ${seen.get(key)}).`});
+    else seen.set(key,line);
+    entries.push({key,val,line});
+  });
+  return{entries,issues};
+}
+
+function formatConfig(entries,fmt,indent,sortKeys,stripComments){
+  const list=[...entries];
+  if(sortKeys)list.sort((a,b)=>a.key.localeCompare(b.key));
+  if(fmt==='json'){
+    const obj={};
+    for(const{key,val}of list)if(!(key in obj))obj[key]=val;
+    return JSON.stringify(obj,null,indent);
+  }
+  const sep=fmt==='env'?'=':': ',out=[];
+  if(!stripComments)out.push(fmt==='env'?'# Formatted .env':'# Formatted config');
+  for(const{key,val}of list){
+    const q=fmt==='env'&&/\s|#|"|'/.test(String(val));
+    out.push(`${key}${sep}${q?`"${String(val).replace(/"/g,'\\"')}"`:String(val)}`);
+  }
+  return out.join('\n');
+}
+
+function runAll(){
+  const {entries,issues}=parseConfig($('inp-ta').value,S.fmt);
+  const present=new Set(entries.map(e=>e.key));
+  for(const rk of S.reqKeys)if(!present.has(rk))issues.push({line:1,type:'danger',msg:`Missing required key "${rk}".`});
+  $('out-pre').textContent=formatConfig(entries,S.fmt,S.indent,S.sortKeys,S.stripComments);
+
+  const errs=issues.filter(x=>x.type==='danger').length,warns=issues.filter(x=>x.type==='warning').length;
+  $('stat-txt').textContent=`${issues.length} issue(s) · ${errs} error · ${warns} warn`;
+
+  $('badge-slot').innerHTML='';
+  UILib.createBadge($('badge-slot'),{
+    text:errs?`${errs} Error(s)`:warns?`${warns} Warning(s)`:'Valid Config',
+    variant:errs?'danger':warns?'primary':'success'
+  });
+
+  $('alert-slot').innerHTML='';
+  if(!issues.length)UILib.createAlert($('alert-slot'),{title:'All Checks Passed',message:'No syntax errors, duplicates, or missing required keys found.',type:'success'});
+  else if(errs)UILib.createAlert($('alert-slot'),{title:'Validation Errors Found',message:'Fix critical syntax or missing key errors before deploying.',type:'danger'});
+  else UILib.createAlert($('alert-slot'),{title:'Warnings Detected',message:'Config parsed, but check duplicate or empty keys.',type:'warning'});
+
+  const listEl=$('issues-list');
+  listEl.innerHTML='';
+  issues.forEach(it=>{
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:8px';
+    const lp=document.createElement('span');lp.className='line-pill';lp.textContent=`L${it.line}`;
+    const slot=document.createElement('div');slot.style.cssText='flex:1;min-width:0';
+    row.append(lp,slot);listEl.append(row);
+    UILib.createAlert(slot,{message:it.msg,type:it.type});
+  });
+}
+
+function loadSample(fmt){
+  S.fmt=fmt;
+  $('inp-ta').value=sampleForFmt(fmt);
+  buildControls();runAll();
+}
+
+function buildControls(){
+  if (activeRoute?.title) {
+    document.title = activeRoute.title;
+    document.querySelector('.title').textContent = `⚙️ ${activeRoute.title}`;
+  }
+  if (activeRoute?.subtitle) {
+    document.querySelector('.sub').textContent = activeRoute.subtitle;
+  }
+
+  const rSel=$('row-select'),rSl=$('row-slider'),rTg=$('row-tags'),rSw=$('row-switches'),rBt=$('row-btns'),oBt=$('out-btns'),oSl=$('out-select'),drp=$('drop-slot');
+  [rSel,rSl,rTg,rSw,rBt,oBt,oSl,drp].forEach(n=>{if(n)n.innerHTML='';});
+
+  if (!slugBasedControls && rSel) {
+    const selRow=document.createElement('div');selRow.className='row-same';rSel.append(selRow);
+    const selSlot=document.createElement('div');selRow.append(selSlot);
+    UILib.createSelect(selSlot,{
+      label:'Format',
+      options:[{label:'.ENV',value:'env'},{label:'JSON',value:'json'},{label:'Key-Value (:)',value:'kv'}],
+      value:S.fmt,searchable:false,showClear:false,
+      onChange:v=>{if(!v)return;S.fmt=v;buildControls();runAll();}
+    });
+  }
+
+  if (S.fmt === 'json' && rSl) {
+    const slRow=document.createElement('div');slRow.className='row-same';rSl.append(slRow);
+    const slSlot=document.createElement('div');slRow.append(slSlot);
+    UILib.createSlider(slSlot,{label:'JSON Indent Spaces',min:0,max:8,step:2,value:S.indent,suffix:' sp',onChange:v=>{S.indent=v;runAll();}});
+  }
+
+  if ((!slugBasedControls || S.fmt !== 'json') && rTg) {
+    const tgRow=document.createElement('div');tgRow.className='row-same';rTg.append(tgRow);
+    const tgSlot=document.createElement('div');tgRow.append(tgSlot);
+    UILib.createTagInput(tgSlot,{label:'Required Keys',tags:S.reqKeys,placeholder:'Add key & Enter...',onChange:t=>{S.reqKeys=t;runAll();}});
+  }
+
+  const swRow=document.createElement('div');swRow.className='row-same';rSw.append(swRow);
+  const sw1=document.createElement('div');
+  swRow.append(sw1);
+  UILib.createSwitch(sw1,{label:'Sort Keys A–Z',checked:S.sortKeys,onChange:v=>{S.sortKeys=v;runAll();}});
+  if (S.fmt === 'env') {
+    const sw2=document.createElement('div');
+    swRow.append(sw2);
+    UILib.createSwitch(sw2,{label:'Strip Header Comment',checked:S.stripComments,onChange:v=>{S.stripComments=v;runAll();}});
+  }
+
+  const btRow=document.createElement('div');btRow.className='btn-row';rBt.append(btRow);
+  const b1=document.createElement('div'),b2=document.createElement('div'),b3=document.createElement('div');btRow.append(b1,b2,b3);
+  UILib.createButton(b1,{label:'✓ Validate',variant:'primary',onClick:()=>{runAll();UILib.toast({title:'Validated',message:'Config scanned.',type:'info',duration:1600});}});
+  UILib.createButton(b2,{label:'📄 Load Sample',variant:'secondary',onClick:()=>loadSample(S.fmt)});
+  UILib.createButton(b3,{label:'↺ Reset',variant:'outline',onClick:()=>{
+    S.fmt=initialFmt;
+    S.indent=2;
+    S.sortKeys=activeRoute?.sortKeys ?? false;
+    S.stripComments=false;
+    S.reqKeys=[...(activeRoute?.reqKeys ?? ['APP_NAME','PORT'])];
+    $('inp-ta').value=sampleForFmt(S.fmt);
+    buildControls();runAll();
+    UILib.toast({title:'Reset',message:'Restored defaults.',type:'info',duration:1600});
+  }});
+
+  const obRow=document.createElement('div');obRow.className='btn-row';oBt.append(obRow);
+  const cBtn=document.createElement('div'),dBtn=document.createElement('div');obRow.append(cBtn,dBtn);
+  UILib.createButton(cBtn,{label:'📋 Copy',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('out-pre').textContent);
+    UILib.toast({title:'Copied',message:'Formatted output copied.',type:'success',duration:1600});
+  }});
+  UILib.createButton(dBtn,{label:'⬇ Download',variant:'primary',onClick:()=>{
+    const ext=S.fmt==='json'?'json':S.fmt==='env'?'env':'txt';
+    UILib.promptDownload({
+      title:'Save Formatted Config',
+      defaultName:`config.${ext}`,
+      onConfirm:name=>{
+        const blob=new Blob([$('out-pre').textContent],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+        UILib.toast({title:'Downloaded',message:name,type:'success',duration:1800});
+      }
+    });
+  }});
+
+  const osRow=document.createElement('div');osRow.className='row-same';oSl.append(osRow);
+  const osSlot=document.createElement('div');osRow.append(osSlot);
+  UILib.createSelect(osSlot,{
+    label:null,placeholder:'Quick action...',searchable:false,showClear:false,value:'',
+    options:[{label:'Apply Output to Input',value:'apply'},{label:'Clear Input',value:'clear'}],
+    onChange:v=>{
+      if(v==='apply'){$('inp-ta').value=$('out-pre').textContent;runAll();}
+      else if(v==='clear'){$('inp-ta').value='';runAll();}
+      buildControls();
+    }
+  });
+
+  UILib.createFileDropzone(drp,{
+    accept:'.env,.json,.txt,.conf,.ini,.yaml,.yml',
+    placeholder:'Drop config file or click',
+    onChange:file=>{
+      if(!file)return;
+      const r=new FileReader();
+      r.onload=()=>{
+        $('inp-ta').value=String(r.result||'');
+        if(file.name.endsWith('.json'))S.fmt='json';
+        else if(file.name.endsWith('.env'))S.fmt='env';
+        buildControls();runAll();
+      };
+      r.readAsText(file);
+    }
+  });
+}
+
+$('inp-ta').value=sampleForFmt(S.fmt);
+$('inp-ta').addEventListener('input',runAll);
+buildControls();
+runAll();
+})();
+</script>
+</body>
+</html>

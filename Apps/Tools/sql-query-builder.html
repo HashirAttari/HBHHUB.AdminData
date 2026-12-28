@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL Query Builder</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:72rem;margin:0 auto;padding:.875rem;display:flex;flex-direction:column;gap:.75rem}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.625rem}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch}
+.row-same>*{flex:1 1 11.25rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;align-items:center;width:100%}
+.btn-row>*{flex:0 1 auto;min-width:0}
+.full-drop{width:100%}
+.full-drop>*{width:100%}
+.acc-wrap{max-height:24rem;overflow-y:auto}
+.cond-pane{display:flex;flex-direction:column;gap:.5rem}
+.out-box{max-height:18rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:.78rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.pill{font-size:.75rem;padding:.125rem .375rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.split{display:flex;flex-wrap:wrap;gap:.75rem}
+.split>.pane{flex:1 1 22.5rem;min-width:0;display:flex;flex-direction:column;gap:.5rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div><h1 class="title">🗄️ SQL Query Builder</h1><div class="sub">Build SELECT, INSERT, UPDATE, and DELETE queries with dynamic WHERE filters and dialect output</div></div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="row-selects"></div>
+    <div id="row-inputs"></div>
+    <div id="row-tags"></div>
+    <div id="row-sliders"></div>
+    <div id="row-switches"></div>
+    <div id="row-btns"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">WHERE Conditions & Import (Accordion Controls)</span><span id="w-stat" class="pill">0 rules</span></div>
+      <div id="drop-slot" class="full-drop"></div>
+      <div id="cond-actions"></div>
+      <div id="cond-acc" class="acc-wrap"></div>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Generated SQL / Snippet</span><span id="out-stat" class="pill">Ready</span></div>
+      <div id="out-select"></div>
+      <div id="out-btns"></div>
+      <pre id="out-pre" class="out-box"></pre>
+    </div>
+  </div>
+
+  <div id="alert-slot"></div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let uid=1,accApi=null;
+const mkId=()=>`w_${uid++}`;
+
+const makeCond=(col='',op='=',valType='string',val='',arrVal=[],conj='AND')=>({
+  id:mkId(),
+  col,
+  op,
+  valType,
+  val:String(val??''),
+  boolVal:typeof val==='boolean'?val:String(val).toLowerCase()==='true',
+  arrVal:Array.isArray(arrVal)?arrVal.map(String):[],
+  conj
+});
+
+const SAMPLE_CONDS=()=>[
+  makeCond('status','=','string','active',[],'AND'),
+  makeCond('total_amount','>=','number','100',[],'AND'),
+  makeCond('plan_tier','IN','array',[],['pro','team'],'AND')
+];
+
+const S={
+  statement:'SELECT',
+  dialect:'postgres',
+  table:'orders',
+  alias:'o',
+  joinClause:'LEFT JOIN users u ON u.id = o.user_id',
+  groupBy:'o.id, u.email',
+  orderBy:'o.created_at DESC',
+  limitVal:25,
+  columns:['o.id','o.order_number','u.email','o.total_amount','o.status'],
+  setValues:['status=paid','updated_at=NOW()'],
+  distinct:false,
+  pretty:true,
+  outFmt:'sql',
+  conds:SAMPLE_CONDS(),
+  openIds:new Set()
+};
+
+const fmtCondTitle=(c,idx)=>`${c.col||`rule_${idx+1}`} ${c.op} (${c.valType})`;
+
+function quoteIdent(ident,dialect){
+  const clean=String(ident||'').trim();
+  if(!clean)return'';
+  if(clean==='*'||/^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*|\.\*)?$/.test(clean)){
+    if(dialect==='mysql')return clean.split('.').map(p=>p==='*'?p:`\`${p}\``).join('.');
+    return clean;
+  }
+  if(dialect==='mysql')return`\`${clean.replace(/`/g,'``')}\``;
+  return`"${clean.replace(/"/g,'""')}"`;
+}
+
+function formatSqlScalar(raw,valType,dialect){
+  if(valType==='boolean'){
+    const b=Boolean(raw);
+    if(dialect==='sqlite')return b?'1':'0';
+    return b?'TRUE':'FALSE';
+  }
+  if(valType==='number'){
+    const s=String(raw??'').trim();
+    if(s===''||Number.isNaN(Number(s)))return'NULL';
+    return String(Number(s));
+  }
+  const s=String(raw??'');
+  if(s.trim().toUpperCase()==='NULL'||s.trim().toUpperCase()==='NOW()'){
+    return s.trim().toUpperCase();
+  }
+  return`'${s.replace(/'/g,"''")}'`;
+}
+
+function buildWhereSql(dialect){
+  const parts=[];
+  S.conds.forEach((c,idx)=>{
+    const colSql=quoteIdent(c.col,dialect);
+    if(!colSql)return;
+    const op=c.op||'=';
+    let expr='';
+    if(op==='IS NULL'||op==='IS NOT NULL'){
+      expr=`${colSql} ${op}`;
+    }else if(op==='IN'||op==='NOT IN'){
+      const list=c.arrVal.map(x=>formatSqlScalar(x,c.valType==='array'?'string':c.valType,dialect));
+      if(!list.length)return;
+      expr=`${colSql} ${op} (${list.join(', ')})`;
+    }else{
+      const scalar=c.valType==='boolean'
+        ?formatSqlScalar(c.boolVal,'boolean',dialect)
+        :formatSqlScalar(c.val,c.valType,dialect);
+      expr=`${colSql} ${op} ${scalar}`;
+    }
+    if(parts.length>0){
+      const prevConj=S.conds[idx-1]?.conj||'AND';
+      expr=`${prevConj} ${expr}`;
+    }
+    parts.push(expr);
+  });
+  return parts;
+}
+
+function buildSqlQuery(){
+  const d=S.dialect;
+  const tbl=quoteIdent(S.table,d);
+  if(!tbl)throw new Error('Target table name is required.');
+  const al=(S.alias||'').trim();
+  const fromTarget=al&&S.statement==='SELECT'?`${tbl} ${quoteIdent(al,d)}`:tbl;
+  const sep=S.pretty?'\n':' ';
+  const lines=[];
+
+  if(S.statement==='SELECT'){
+    const cols=S.columns.length?S.columns.map(c=>quoteIdent(c,d)).filter(Boolean):['*'];
+    lines.push(`SELECT ${S.distinct?'DISTINCT ':''}${cols.join(', ')}`);
+    lines.push(`FROM ${fromTarget}`);
+    if((S.joinClause||'').trim())lines.push(S.joinClause.trim());
+  }else if(S.statement==='INSERT'){
+    const cols=[];
+    const vals=[];
+    S.setValues.forEach(entry=>{
+      const eq=entry.indexOf('=');
+      if(eq===-1){
+        const k=quoteIdent(entry,d);
+        if(k){cols.push(k);vals.push('NULL');}
+      }else{
+        const k=quoteIdent(entry.slice(0,eq),d);
+        const rawV=entry.slice(eq+1).trim();
+        if(!k)return;
+        cols.push(k);
+        if(!Number.isNaN(Number(rawV))&&rawV!=='')vals.push(String(Number(rawV)));
+        else if(rawV==='true'||rawV==='false')vals.push(formatSqlScalar(rawV==='true','boolean',d));
+        else vals.push(formatSqlScalar(rawV,'string',d));
+      }
+    });
+    if(!cols.length)throw new Error('Add at least one column=value in Columns / SET Values.');
+    lines.push(`INSERT INTO ${tbl} (${cols.join(', ')})`);
+    lines.push(`VALUES (${vals.join(', ')})`);
+  }else if(S.statement==='UPDATE'){
+    const assignments=[];
+    S.setValues.forEach(entry=>{
+      const eq=entry.indexOf('=');
+      if(eq===-1)return;
+      const k=quoteIdent(entry.slice(0,eq),d);
+      const rawV=entry.slice(eq+1).trim();
+      if(!k)return;
+      let vSql;
+      if(!Number.isNaN(Number(rawV))&&rawV!=='')vSql=String(Number(rawV));
+      else if(rawV==='true'||rawV==='false')vSql=formatSqlScalar(rawV==='true','boolean',d);
+      else vSql=formatSqlScalar(rawV,'string',d);
+      assignments.push(`${k} = ${vSql}`);
+    });
+    if(!assignments.length)throw new Error('UPDATE requires at least one col=value assignment.');
+    lines.push(`UPDATE ${tbl}`);
+    lines.push(`SET ${assignments.join(', ')}`);
+  }else{
+    lines.push(`DELETE FROM ${tbl}`);
+  }
+
+  const whereParts=buildWhereSql(d);
+  if(whereParts.length){
+    if(S.pretty){
+      lines.push(`WHERE ${whereParts[0]}`);
+      for(let i=1;i<whereParts.length;i++)lines.push(`  ${whereParts[i]}`);
+    }else{
+      lines.push(`WHERE ${whereParts.join(' ')}`);
+    }
+  }
+
+  if(S.statement==='SELECT'&&(S.groupBy||'').trim()){
+    lines.push(`GROUP BY ${S.groupBy.trim()}`);
+  }
+  if((S.statement==='SELECT'||S.statement==='DELETE')&&(S.orderBy||'').trim()){
+    lines.push(`ORDER BY ${S.orderBy.trim()}`);
+  }
+  if((S.statement==='SELECT'||S.statement==='DELETE')&&Number(S.limitVal)>0){
+    lines.push(`LIMIT ${Number(S.limitVal)}`);
+  }
+
+  return lines.join(sep)+';';
+}
+
+function renderOut(){
+  $('alert-slot').innerHTML='';
+  $('badge-slot').innerHTML='';
+  const activeConds=S.conds.filter(c=>String(c.col||'').trim()!=='');
+  $('w-stat').textContent=`${activeConds.length}/${S.conds.length} rules`;
+
+  try{
+    const sql=buildSqlQuery();
+    if(S.outFmt==='sql'){
+      $('out-pre').textContent=sql;
+      $('out-stat').textContent=`${sql.length} chars`;
+    }else if(S.outFmt==='js'){
+      $('out-pre').textContent=`const sql = ${JSON.stringify(sql)};\nconst rows = await db.query(sql);`;
+      $('out-stat').textContent='JS string';
+    }else if(S.outFmt==='py'){
+      $('out-pre').textContent=`query = ${JSON.stringify(sql)}\ncursor.execute(query)\nrecords = cursor.fetchall()`;
+      $('out-stat').textContent='Python';
+    }else{
+      $('out-pre').textContent=JSON.stringify({
+        statement:S.statement,
+        dialect:S.dialect,
+        table:S.table,
+        columns:S.columns,
+        conditions:S.conds,
+        limit:S.limitVal,
+        sql
+      },null,2);
+      $('out-stat').textContent='JSON';
+    }
+    UILib.createBadge($('badge-slot'),{text:'Valid SQL',variant:'success'});
+  }catch(e){
+    UILib.createBadge($('badge-slot'),{text:'SQL Error',variant:'danger'});
+    UILib.createAlert($('alert-slot'),{title:'Query Build Error',message:e.message||'Check table and clause inputs.',type:'danger'});
+    $('out-pre').textContent=`-- Error: ${e.message||'Invalid query'}`;
+    $('out-stat').textContent='Error';
+  }
+}
+
+function mountCondValueEditor(vSlot,c){
+  vSlot.innerHTML='';
+  if(c.op==='IS NULL'||c.op==='IS NOT NULL'){
+    const note=document.createElement('div');
+    note.className='sub';
+    note.textContent=`No value required for ${c.op}.`;
+    vSlot.append(note);
+    return;
+  }
+  if(c.op==='IN'||c.op==='NOT IN'||c.valType==='array'){
+    UILib.createTagInput(vSlot,{
+      label:'List Values',tags:c.arrVal,placeholder:'Add item & Enter...',
+      onChange:tags=>{c.arrVal=tags;renderOut();}
+    });
+    return;
+  }
+  if(c.valType==='boolean'){
+    UILib.createSwitch(vSlot,{
+      label:'Boolean Value',checked:Boolean(c.boolVal),
+      onChange:v=>{c.boolVal=v;renderOut();}
+    });
+    return;
+  }
+  if(c.valType==='number'){
+    UILib.createInput(vSlot,{
+      label:'Number Value',placeholder:'0',value:c.val,showClear:true,
+      onChange:v=>{c.val=v;renderOut();}
+    });
+    return;
+  }
+  UILib.createInput(vSlot,{
+    label:'Compare Value',placeholder:'Enter value...',value:c.val,showClear:true,
+    onChange:v=>{c.val=v;renderOut();}
+  });
+}
+
+function buildCondAccordion(){
+  const act=$('cond-actions'),accBox=$('cond-acc');
+  act.innerHTML='';accBox.innerHTML='';accApi=null;
+
+  const actRow=document.createElement('div');actRow.className='btn-row';act.append(actRow);
+  const addWrap=document.createElement('div'),clrWrap=document.createElement('div');actRow.append(addWrap,clrWrap);
+  UILib.createButton(addWrap,{label:'+ Add WHERE Rule',variant:'primary',onClick:()=>{
+    const rule=makeCond(`col_${S.conds.length+1}`,'=','string','',[],'AND');
+    S.conds.push(rule);
+    S.openIds.add(rule.id);
+    buildCondAccordion();renderOut();
+  }});
+  UILib.createButton(clrWrap,{label:'Clear Rules',variant:'outline',onClick:()=>{
+    S.conds=[];S.openIds.clear();
+    buildCondAccordion();renderOut();
+  }});
+
+  if(!S.conds.length){
+    const empty=document.createElement('div');empty.className='sub';empty.textContent='No WHERE rules. Click "+ Add WHERE Rule" to filter rows.';
+    accBox.append(empty);return;
+  }
+
+  const accItems=S.conds.map((c,idx)=>{
+    const pane=document.createElement('div');pane.className='cond-pane';
+
+    const r1=document.createElement('div');r1.className='row-same';pane.append(r1);
+    const cSlot=document.createElement('div');r1.append(cSlot);
+    UILib.createInput(cSlot,{
+      label:'Column Name',placeholder:'e.g. status, total_amount',value:c.col,showClear:true,
+      onChange:v=>{
+        c.col=v;
+        accApi?.setLabel(idx,fmtCondTitle(c,idx),{silent:true});
+        renderOut();
+      }
+    });
+
+    const r2=document.createElement('div');r2.className='row-same';pane.append(r2);
+    const opSlot=document.createElement('div'),tpSlot=document.createElement('div');r2.append(opSlot,tpSlot);
+
+    const r3=document.createElement('div');r3.className='row-same';pane.append(r3);
+    const vSlot=document.createElement('div');r3.append(vSlot);
+
+    const r4=document.createElement('div');r4.className='row-same';pane.append(r4);
+    const cjSlot=document.createElement('div');r4.append(cjSlot);
+
+    UILib.createSelect(opSlot,{
+      label:'Operator',searchable:false,showClear:false,value:c.op,
+      options:[
+        {label:'= (Equal)',value:'='},
+        {label:'!= (Not Equal)',value:'!='},
+        {label:'> (Greater)',value:'>'},
+        {label:'>= (Greater/Eq)',value:'>='},
+        {label:'< (Less)',value:'<'},
+        {label:'<= (Less/Eq)',value:'<='},
+        {label:'LIKE',value:'LIKE'},
+        {label:'ILIKE',value:'ILIKE'},
+        {label:'IN (List)',value:'IN'},
+        {label:'NOT IN (List)',value:'NOT IN'},
+        {label:'IS NULL',value:'IS NULL'},
+        {label:'IS NOT NULL',value:'IS NOT NULL'}
+      ],
+      onChange:v=>{
+        if(!v||v===c.op)return;
+        c.op=v;
+        if((v==='IN'||v==='NOT IN')&&c.valType!=='array')c.valType='array';
+        S.openIds.add(c.id);
+        accApi?.setLabel(idx,fmtCondTitle(c,idx),{silent:true});
+        mountCondValueEditor(vSlot,c);
+        renderOut();
+      }
+    });
+
+    UILib.createSelect(tpSlot,{
+      label:'Value Type',searchable:false,showClear:false,value:c.valType,
+      options:[
+        {label:'String',value:'string'},
+        {label:'Number',value:'number'},
+        {label:'Boolean',value:'boolean'},
+        {label:'Array (List)',value:'array'}
+      ],
+      onChange:v=>{
+        if(!v||v===c.valType)return;
+        c.valType=v;
+        if(v==='array'&&!c.arrVal.length&&c.val.trim()){
+          c.arrVal=c.val.split(',').map(s=>s.trim()).filter(Boolean);
+        }
+        S.openIds.add(c.id);
+        accApi?.setLabel(idx,fmtCondTitle(c,idx),{silent:true});
+        mountCondValueEditor(vSlot,c);
+        renderOut();
+      }
+    });
+
+    mountCondValueEditor(vSlot,c);
+
+    UILib.createSelect(cjSlot,{
+      label:'Combine Next With',searchable:false,showClear:false,value:c.conj,
+      options:[{label:'AND',value:'AND'},{label:'OR',value:'OR'}],
+      onChange:v=>{if(v){c.conj=v;renderOut();}}
+    });
+
+    return{
+      title:fmtCondTitle(c,idx),
+      content:pane
+    };
+  });
+
+  const openIndices=S.conds
+    .map((c,i)=>S.openIds.has(c.id)?i:-1)
+    .filter(i=>i!==-1);
+
+  accApi=UILib.createAccordion(accBox,accItems,{
+    openIndices,
+    multiple:true,
+    showRemove:true,
+    onRemove:(_,idx)=>{
+      const removed=S.conds.splice(idx,1)[0];
+      if(removed)S.openIds.delete(removed.id);
+      buildCondAccordion();
+      renderOut();
+    },
+    onChange:st=>{
+      S.openIds.clear();
+      (st.openIndices||[]).forEach(i=>{
+        if(S.conds[i])S.openIds.add(S.conds[i].id);
+      });
+    }
+  });
+}
+
+function applyImportedSpec(raw){
+  const txt=(raw||'').trim();
+  if(!txt)return;
+  const obj=JSON.parse(txt);
+  if(obj.statement)S.statement=String(obj.statement).toUpperCase();
+  if(obj.dialect)S.dialect=String(obj.dialect);
+  if(obj.table)S.table=String(obj.table);
+  if(typeof obj.alias==='string')S.alias=obj.alias;
+  if(typeof obj.joinClause==='string')S.joinClause=obj.joinClause;
+  if(typeof obj.groupBy==='string')S.groupBy=obj.groupBy;
+  if(typeof obj.orderBy==='string')S.orderBy=obj.orderBy;
+  if(typeof obj.limit==='number')S.limitVal=obj.limit;
+  if(Array.isArray(obj.columns))S.columns=obj.columns.map(String);
+  if(Array.isArray(obj.setValues))S.setValues=obj.setValues.map(String);
+  if(Array.isArray(obj.conditions)){
+    S.conds=obj.conditions.map(item=>makeCond(
+      item.col||'',item.op||'=',item.valType||'string',
+      item.val??'',item.arrVal||[],item.conj||'AND'
+    ));
+    S.openIds.clear();
+  }
+}
+
+function buildControls(){
+  const rSl=$('row-selects'),rIn=$('row-inputs'),rTg=$('row-tags'),rLd=$('row-sliders'),rSw=$('row-switches'),rBt=$('row-btns'),oSl=$('out-select'),oBt=$('out-btns'),drp=$('drop-slot');
+  [rSl,rIn,rTg,rLd,rSw,rBt,oSl,oBt,drp].forEach(n=>n.innerHTML='');
+
+  const slRow=document.createElement('div');slRow.className='row-same';rSl.append(slRow);
+  const s1=document.createElement('div'),s2=document.createElement('div');slRow.append(s1,s2);
+  UILib.createSelect(s1,{
+    label:'Statement Type',searchable:false,showClear:false,value:S.statement,
+    options:[
+      {label:'SELECT',value:'SELECT'},
+      {label:'INSERT',value:'INSERT'},
+      {label:'UPDATE',value:'UPDATE'},
+      {label:'DELETE',value:'DELETE'}
+    ],
+    onChange:v=>{if(v){S.statement=v;renderOut();}}
+  });
+  UILib.createSelect(s2,{
+    label:'SQL Dialect',searchable:false,showClear:false,value:S.dialect,
+    options:[
+      {label:'PostgreSQL',value:'postgres'},
+      {label:'MySQL',value:'mysql'},
+      {label:'SQLite',value:'sqlite'},
+      {label:'ANSI SQL',value:'ansi'}
+    ],
+    onChange:v=>{if(v){S.dialect=v;renderOut();}}
+  });
+
+  const inRow1=document.createElement('div');inRow1.className='row-same';rIn.append(inRow1);
+  const i1=document.createElement('div'),i2=document.createElement('div'),i3=document.createElement('div');inRow1.append(i1,i2,i3);
+  UILib.createInput(i1,{label:'Table Name',placeholder:'orders',value:S.table,showClear:true,onChange:v=>{S.table=v;renderOut();}});
+  UILib.createInput(i2,{label:'Table Alias',placeholder:'o',value:S.alias,showClear:true,onChange:v=>{S.alias=v;renderOut();}});
+  UILib.createInput(i3,{label:'JOIN Clause',placeholder:'LEFT JOIN users u ON u.id = o.user_id',value:S.joinClause,showClear:true,onChange:v=>{S.joinClause=v;renderOut();}});
+
+  const inRow2=document.createElement('div');inRow2.className='row-same';rIn.append(inRow2);
+  const i4=document.createElement('div'),i5=document.createElement('div');inRow2.append(i4,i5);
+  UILib.createInput(i4,{label:'GROUP BY',placeholder:'o.id, u.email',value:S.groupBy,showClear:true,onChange:v=>{S.groupBy=v;renderOut();}});
+  UILib.createInput(i5,{label:'ORDER BY',placeholder:'o.created_at DESC',value:S.orderBy,showClear:true,onChange:v=>{S.orderBy=v;renderOut();}});
+
+  const tgRow=document.createElement('div');tgRow.className='row-same';rTg.append(tgRow);
+  const t1=document.createElement('div'),t2=document.createElement('div');tgRow.append(t1,t2);
+  UILib.createTagInput(t1,{label:'SELECT Columns',tags:S.columns,placeholder:'Add column & Enter...',onChange:t=>{S.columns=t;renderOut();}});
+  UILib.createTagInput(t2,{label:'INSERT / UPDATE Assignments (col=val)',tags:S.setValues,placeholder:'Add col=val & Enter...',onChange:t=>{S.setValues=t;renderOut();}});
+
+  const ldRow=document.createElement('div');ldRow.className='row-same';rLd.append(ldRow);
+  const l1=document.createElement('div');ldRow.append(l1);
+  UILib.createSlider(l1,{label:'Row Limit',min:0,max:500,step:5,value:S.limitVal,onChange:v=>{S.limitVal=v;renderOut();}});
+
+  const swRow=document.createElement('div');swRow.className='row-same';rSw.append(swRow);
+  const w1=document.createElement('div'),w2=document.createElement('div');swRow.append(w1,w2);
+  UILib.createSwitch(w1,{label:'DISTINCT Rows',checked:S.distinct,onChange:v=>{S.distinct=v;renderOut();}});
+  UILib.createSwitch(w2,{label:'Multi-Line Formatting',checked:S.pretty,onChange:v=>{S.pretty=v;renderOut();}});
+
+  const btRow=document.createElement('div');btRow.className='btn-row';rBt.append(btRow);
+  const b1=document.createElement('div'),b2=document.createElement('div'),b3=document.createElement('div');btRow.append(b1,b2,b3);
+  UILib.createButton(b1,{label:'⚡ Generate SQL',variant:'primary',onClick:renderOut});
+  UILib.createButton(b2,{label:'📄 Load Sample',variant:'secondary',onClick:()=>{
+    S.conds=SAMPLE_CONDS();S.openIds.clear();
+    buildCondAccordion();renderOut();
+  }});
+  UILib.createButton(b3,{label:'↺ Reset',variant:'outline',onClick:()=>{
+    Object.assign(S,{
+      statement:'SELECT',dialect:'postgres',table:'orders',alias:'o',
+      joinClause:'LEFT JOIN users u ON u.id = o.user_id',groupBy:'o.id, u.email',
+      orderBy:'o.created_at DESC',limitVal:25,
+      columns:['o.id','o.order_number','u.email','o.total_amount','o.status'],
+      setValues:['status=paid','updated_at=NOW()'],
+      distinct:false,pretty:true,outFmt:'sql',conds:SAMPLE_CONDS()
+    });
+    S.openIds.clear();
+    buildControls();buildCondAccordion();renderOut();
+    UILib.toast({title:'Reset',message:'Restored SQL defaults.',type:'info',duration:1500});
+  }});
+
+  const osRow=document.createElement('div');osRow.className='row-same';oSl.append(osRow);
+  const os1=document.createElement('div');osRow.append(os1);
+  UILib.createSelect(os1,{
+    label:'Output Format',searchable:false,showClear:false,value:S.outFmt,
+    options:[
+      {label:'SQL Query (.sql)',value:'sql'},
+      {label:'JavaScript Query String',value:'js'},
+      {label:'Python execute()',value:'py'},
+      {label:'Query Spec JSON',value:'json'}
+    ],
+    onChange:v=>{if(v){S.outFmt=v;renderOut();}}
+  });
+
+  const obRow=document.createElement('div');obRow.className='btn-row';oBt.append(obRow);
+  const cBtn=document.createElement('div'),dBtn=document.createElement('div');obRow.append(cBtn,dBtn);
+  UILib.createButton(cBtn,{label:'📋 Copy',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('out-pre').textContent);
+    UILib.toast({title:'Copied',message:'SQL output copied.',type:'success',duration:1500});
+  }});
+  UILib.createButton(dBtn,{label:'⬇ Download',variant:'primary',onClick:()=>{
+    const ext=S.outFmt==='json'?'json':S.outFmt==='js'?'js':S.outFmt==='py'?'py':'sql';
+    UILib.promptDownload({
+      title:'Save SQL Query',
+      defaultName:`query.${ext}`,
+      onConfirm:name=>{
+        const blob=new Blob([$('out-pre').textContent],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+        UILib.toast({title:'Saved',message:name,type:'success',duration:1800});
+      }
+    });
+  }});
+
+  UILib.createFileDropzone(drp,{
+    accept:'.json',
+    placeholder:'Import query spec JSON file',
+    onChange:f=>{
+      if(!f)return;
+      const r=new FileReader();
+      r.onload=()=>{
+        try{
+          applyImportedSpec(String(r.result||''));
+          buildControls();buildCondAccordion();renderOut();
+          UILib.toast({title:'Imported',message:'Loaded query spec.',type:'success',duration:1600});
+        }catch(err){
+          UILib.toast({title:'Import Error',message:err.message||'Invalid JSON.',type:'error',duration:2200});
+        }
+      };
+      r.readAsText(f);
+    }
+  });
+}
+
+buildControls();
+buildCondAccordion();
+renderOut();
+})();
+</script>
+</body>
+</html>

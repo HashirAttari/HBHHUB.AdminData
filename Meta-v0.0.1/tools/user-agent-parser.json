@@ -1,0 +1,12 @@
+{
+  "title": "User Agent Parser",
+  "description": "Parse User-Agent strings to identify browser family, version, OS, and device capabilities.",
+  "keywords": [
+    "user agent parser",
+    "user agent parser online",
+    "user utility",
+    "bundle: user-agent-parser",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roman Numeral Converter</title>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.15rem 1.35rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+    }
+    .brand-group { display: flex; align-items: center; gap: 0.85rem; }
+    .brand-title { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { margin: 0.2rem 0 0; font-size: 0.875rem; color: hsl(var(--muted-foreground)); }
+    .header-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .header-actions > div { flex: 0 0 auto; flex-shrink: 0; }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 920px) { .main-grid { grid-template-columns: minmax(0, 1fr); } }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .box-card {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .section-label { font-size: 0.875rem; font-weight: 600; margin: 0; }
+    .result-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.15rem 1rem;
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      min-height: 6.5rem;
+      display: flex;
+      align-items: center;
+      word-break: break-word;
+      color: hsl(var(--foreground));
+    }
+    .result-box.is-error {
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0;
+      color: hsl(var(--destructive));
+    }
+    .mono-note {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+      word-break: break-word;
+    }
+    .stats-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .action-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+      overflow-x: auto;
+    }
+    .action-row > div { flex: 0 0 auto; flex-shrink: 0; }
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+      gap: 0.5rem;
+    }
+    .ref-chip {
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      border-radius: var(--radius);
+      padding: 0.45rem 0.5rem;
+      text-align: center;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .ref-chip:hover {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.08);
+    }
+    .ref-chip strong { display: block; font-size: 0.95rem; }
+    .ref-chip span { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <div id="brandAvatar"></div>
+        <div>
+          <h1 class="brand-title">🏛️ Roman Numeral Converter</h1>
+          <p class="brand-sub">Convert between Arabic numbers (1–3999) and Roman numerals with live validation.</p>
+        </div>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel" aria-label="Conversion Input and Options">
+        <h2 class="panel-title"><span>⚙️ Input &amp; Options</span></h2>
+        <div id="controlsRoot"></div>
+      </section>
+
+      <aside class="panel" aria-label="Conversion Output">
+        <h2 class="panel-title">
+          <span>✨ Converted Output</span>
+          <span id="statusBadgeSlot"></span>
+        </h2>
+        <div class="stats-row" id="statsSlot"></div>
+        <div class="result-box" id="resultBox"></div>
+        <div class="mono-note" id="detailNote"></div>
+        <div class="action-row" id="resultActions"></div>
+        <div id="refCardSlot"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const DIRECTION_OPTIONS = [
+      { label: 'Number → Roman', value: 'to_roman' },
+      { label: 'Roman → Number', value: 'to_number' }
+    ];
+
+    const CASE_OPTIONS = [
+      { label: 'UPPERCASE (MCMXCIV)', value: 'upper' },
+      { label: 'lowercase (mcmxciv)', value: 'lower' }
+    ];
+
+    const ROMAN_MAP = [
+      [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
+      [100, 'C'],  [90, 'XC'],  [50, 'L'],  [40, 'XL'],
+      [10, 'X'],   [9, 'IX'],   [5, 'V'],   [4, 'IV'], [1, 'I']
+    ];
+
+    const SYMBOL_VALUES = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+
+    const PRESETS = {
+      year: { direction: 'to_roman', rawInput: '2026', caseMode: 'upper', strictCanonical: true },
+      classic: { direction: 'to_number', rawInput: 'MCMXCIV', caseMode: 'upper', strictCanonical: true },
+      century: { direction: 'to_roman', rawInput: '1984', caseMode: 'lower', strictCanonical: true }
+    };
+
+    let state = structuredClone(PRESETS.year);
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+
+    function bindInput(container, opts, key) {
+      const sync = val => { state[key] = val ?? ''; updateOutput(); };
+      const inst = UILib.createInput(container, { ...opts, onChange: sync });
+      const field = container.querySelector('input') || inst?.input;
+      if (field) {
+        field.addEventListener('input', () => sync(field.value));
+        field.addEventListener('change', () => sync(field.value));
+      }
+    }
+
+    function intToRoman(num, caseMode = 'upper') {
+      let n = num;
+      let out = '';
+      for (const [val, sym] of ROMAN_MAP) {
+        while (n >= val) {
+          out += sym;
+          n -= val;
+        }
+      }
+      return caseMode === 'lower' ? out.toLowerCase() : out;
+    }
+
+    function romanToInt(str, strict = true) {
+      const clean = String(str ?? '').trim().toUpperCase();
+      if (!clean) return { ok: false, error: 'Enter a Roman numeral (e.g. XIV, XLII, MMXXVI).' };
+      if (!/^[IVXLCDM]+$/.test(clean)) {
+        return { ok: false, error: 'Only valid Roman letters (I, V, X, L, C, D, M) are allowed.' };
+      }
+
+      let total = 0;
+      for (let i = 0; i < clean.length; i++) {
+        const curr = SYMBOL_VALUES[clean[i]];
+        const next = i + 1 < clean.length ? SYMBOL_VALUES[clean[i + 1]] : 0;
+        if (next > curr) {
+          const validPair = (curr === 1 && (next === 5 || next === 10))
+            || (curr === 10 && (next === 50 || next === 100))
+            || (curr === 100 && (next === 500 || next === 1000));
+          if (strict && !validPair) {
+            return { ok: false, error: `Invalid subtractive pair "${clean[i]}${clean[i + 1]}".` };
+          }
+          total += next - curr;
+          i++;
+        } else {
+          total += curr;
+        }
+      }
+
+      if (total < 1 || total > 3999) {
+        return { ok: false, error: 'Value must be between 1 and 3999.' };
+      }
+      if (strict && intToRoman(total, 'upper') !== clean) {
+        return { ok: false, error: `"${clean}" is not canonical Roman form (expected ${intToRoman(total, 'upper')}).` };
+      }
+      return { ok: true, value: total, canonical: intToRoman(total, 'upper') };
+    }
+
+    function convert() {
+      if (state.direction === 'to_roman') {
+        const trimmed = String(state.rawInput ?? '').trim();
+        if (!trimmed) {
+          return { ok: false, output: '', detail: '', error: 'Enter an integer from 1 to 3999.' };
+        }
+        if (!/^\d+$/.test(trimmed)) {
+          return { ok: false, output: '', detail: '', error: 'Enter a positive whole number (1–3999).' };
+        }
+        const num = Number(trimmed);
+        if (!Number.isSafeInteger(num) || num < 1 || num > 3999) {
+          return { ok: false, output: '', detail: '', error: 'Number must be within 1 to 3999.' };
+        }
+        const roman = intToRoman(num, state.caseMode);
+        return {
+          ok: true,
+          output: roman,
+          detail: `Arabic: ${num.toLocaleString()} → Roman: ${roman} (${roman.length} symbols)`
+        };
+      }
+
+      const parsed = romanToInt(state.rawInput, state.strictCanonical);
+      if (!parsed.ok) {
+        return { ok: false, output: '', detail: '', error: parsed.error };
+      }
+      return {
+        ok: true,
+        output: parsed.value.toLocaleString(),
+        detail: `Roman: ${parsed.canonical} → Decimal: ${parsed.value}`
+      };
+    }
+
+    function updateOutput() {
+      const res = convert();
+      $('statusBadgeSlot').innerHTML = '';
+      $('statsSlot').innerHTML = '';
+      $('resultBox').classList.remove('is-error');
+      $('detailNote').textContent = '';
+
+      if (!res.ok) {
+        UILib.createBadge($('statusBadgeSlot'), { text: 'Invalid', variant: 'danger' });
+        $('resultBox').classList.add('is-error');
+        $('resultBox').textContent = res.error;
+        return;
+      }
+
+      UILib.createBadge($('statusBadgeSlot'), { text: 'Valid', variant: 'success' });
+      [
+        { text: state.direction === 'to_roman' ? 'Number → Roman' : 'Roman → Number', variant: 'primary' },
+        { text: state.strictCanonical ? 'Strict Mode' : 'Flexible Mode', variant: 'success' }
+      ].forEach(b => UILib.createBadge($('statsSlot'), b));
+
+      $('resultBox').textContent = res.output;
+      $('detailNote').textContent = res.detail;
+    }
+
+    function applyReferenceValue(val, sym) {
+      state.rawInput = state.direction === 'to_roman'
+        ? String(val)
+        : (state.caseMode === 'lower' ? sym.toLowerCase() : sym);
+      buildControls();
+      updateOutput();
+    }
+
+    function buildReference() {
+      const slot = $('refCardSlot');
+      slot.innerHTML = '';
+      const refCard = el('div', 'box-card');
+      refCard.appendChild(el('span', 'section-label', '📖 Symbol Reference (Click to Insert)'));
+      const refGrid = el('div', 'ref-grid');
+      ROMAN_MAP.forEach(([val, sym]) => {
+        const chip = el('div', 'ref-chip');
+        chip.append(el('strong', '', sym), el('span', '', String(val)));
+        UILib.addTooltip(chip, `Insert ${state.direction === 'to_roman' ? val : sym}`);
+        chip.addEventListener('click', () => applyReferenceValue(val, sym));
+        refGrid.appendChild(chip);
+      });
+      refCard.appendChild(refGrid);
+      slot.appendChild(refCard);
+    }
+
+    function buildControls() {
+      const root = $('controlsRoot');
+      root.innerHTML = '';
+
+      const card = el('div', 'box-card');
+      card.appendChild(el('span', 'section-label', '🔢 Conversion Settings'));
+
+      const dirSlot = el('div');
+      const inputSlot = el('div');
+      const optSlot = el('div');
+      const strictSlot = el('div');
+
+      card.append(dirSlot, inputSlot, optSlot, strictSlot);
+      root.appendChild(card);
+
+      UILib.createSelect(dirSlot, {
+        label: 'Conversion Direction',
+        options: DIRECTION_OPTIONS,
+        value: state.direction,
+        searchable: false,
+        showClear: false,
+        onChange: val => {
+          state.direction = val || 'to_roman';
+          if (state.direction === 'to_roman' && !/^\d+$/.test(state.rawInput.trim())) {
+            state.rawInput = '2026';
+          } else if (state.direction === 'to_number' && !/^[ivxlcdm]+$/i.test(state.rawInput.trim())) {
+            state.rawInput = 'MMXXVI';
+          }
+          buildControls();
+          buildReference();
+          updateOutput();
+        }
+      });
+
+      const isToRoman = state.direction === 'to_roman';
+      bindInput(inputSlot, {
+        label: isToRoman ? 'Arabic Number (1–3999)' : 'Roman Numeral (I–MMMCMXCIX)',
+        type: 'text',
+        placeholder: isToRoman ? 'e.g. 2026' : 'e.g. MMXXVI',
+        value: state.rawInput
+      }, 'rawInput');
+
+      optSlot.innerHTML = '';
+      if (isToRoman) {
+        UILib.createSelect(optSlot, {
+          label: 'Roman Casing',
+          options: CASE_OPTIONS,
+          value: state.caseMode,
+          searchable: false,
+          showClear: false,
+          onChange: val => {
+            state.caseMode = val || 'upper';
+            updateOutput();
+          }
+        });
+      }
+
+      UILib.createCheckbox(strictSlot, {
+        label: 'Enforce standard canonical Roman notation',
+        checked: Boolean(state.strictCanonical),
+        onChange: chk => {
+          state.strictCanonical = chk;
+          updateOutput();
+        }
+      });
+    }
+
+    function buildHeaderAndActions() {
+      $('brandAvatar').innerHTML = '';
+      UILib.createAvatar($('brandAvatar'), { name: 'Roman', size: '2.5rem' });
+
+      const headerActions = $('headerActions');
+      headerActions.innerHTML = '';
+      const [presetWrap, resetWrap] = [el('div'), el('div')];
+      headerActions.append(presetWrap, resetWrap);
+
+      UILib.createSelect(presetWrap, {
+        label: '',
+        options: [
+          { label: 'Examples…', value: '' },
+          { label: '📅 2026 → MMXXVI', value: 'year' },
+          { label: '🏛️ MCMXCIV → 1994', value: 'classic' },
+          { label: '📘 1984 → mcmlxxxiv', value: 'century' }
+        ],
+        value: '',
+        searchable: false,
+        showClear: false,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          state = structuredClone(PRESETS[val]);
+          buildControls();
+          buildReference();
+          updateOutput();
+          UILib.toast({ title: 'Example Loaded', message: `Loaded ${val} example.`, type: 'info', duration: 2000 });
+          buildHeaderAndActions();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: 'Reset',
+        variant: 'outline',
+        onClick: () => {
+          state = structuredClone(PRESETS.year);
+          buildControls();
+          buildReference();
+          updateOutput();
+          UILib.toast({ title: 'Reset Complete', message: 'Converter reset.', type: 'success', duration: 2000 });
+        }
+      });
+
+      const resultActions = $('resultActions');
+      resultActions.innerHTML = '';
+      const [copyWrap, swapWrap, clearWrap] = [el('div'), el('div'), el('div')];
+      resultActions.append(copyWrap, swapWrap, clearWrap);
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy',
+        variant: 'primary',
+        onClick: async () => {
+          const res = convert();
+          if (!res.ok) return;
+          try {
+            await navigator.clipboard.writeText(res.output);
+            UILib.toast({ title: 'Copied', message: 'Result copied to clipboard.', type: 'success', duration: 2200 });
+          } catch (_) {
+            UILib.toast({ title: 'Copy Failed', message: 'Copy manually from result box.', type: 'error', duration: 2500 });
+          }
+        }
+      });
+
+      UILib.createButton(swapWrap, {
+        label: '⇄ Swap',
+        variant: 'secondary',
+        onClick: () => {
+          const res = convert();
+          state.direction = state.direction === 'to_roman' ? 'to_number' : 'to_roman';
+          if (res.ok) state.rawInput = String(res.output).replace(/,/g, '');
+          buildControls();
+          buildReference();
+          updateOutput();
+        }
+      });
+
+      UILib.createButton(clearWrap, {
+        label: '🧹 Clear',
+        variant: 'outline',
+        onClick: () => {
+          state.rawInput = '';
+          buildControls();
+          updateOutput();
+        }
+      });
+    }
+
+    buildHeaderAndActions();
+    buildControls();
+    buildReference();
+    updateOutput();
+  </script>
+</body>
+</html>
+

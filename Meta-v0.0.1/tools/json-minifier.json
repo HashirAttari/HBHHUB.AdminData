@@ -1,0 +1,12 @@
+{
+  "title": "JSON Minifier (Code Formatter & Minifier)",
+  "description": "Collapse formatted JSON into single-line payloads to reduce API bandwidth and storage footprint.",
+  "keywords": [
+    "json minifier",
+    "json minifier online",
+    "json utility",
+    "bundle: code-formatter,code-minifier,json-formatter,json-minifier,xml-formatter,xml-minifier,css-formatter,css-minifier",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

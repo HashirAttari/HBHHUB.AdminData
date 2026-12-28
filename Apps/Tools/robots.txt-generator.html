@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Robots.txt Generator</title>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.15rem 1.35rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+    }
+    .brand-group { display: flex; align-items: center; gap: 0.85rem; }
+    .brand-title { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { margin: 0.2rem 0 0; font-size: 0.875rem; color: hsl(var(--muted-foreground)); }
+    .header-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .header-actions > div {
+      flex: 0 0 auto;
+      flex-shrink: 0;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .main-grid { grid-template-columns: minmax(0, 1fr); } }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
+    .row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
+    @media (max-width: 600px) { .row-2 { grid-template-columns: minmax(0, 1fr); } }
+    .rule-card {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .rule-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+    .rule-label { font-size: 0.875rem; font-weight: 600; }
+    .preview-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 460px;
+      overflow-y: auto;
+      color: hsl(var(--foreground));
+    }
+    .preview-actions, .stats-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    .tester-result {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .muted-note { font-size: 0.8rem; color: hsl(var(--muted-foreground)); margin: 0; }
+    .empty-state {
+      text-align: center;
+      padding: 1.25rem;
+      border: 1px dashed hsl(var(--border));
+      border-radius: var(--radius);
+      color: hsl(var(--muted-foreground));
+      font-size: 0.875rem;
+    }
+    #rulesAccordionSlot .ui-acc-h { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; }
+    #rulesAccordionSlot .ui-acc-h > span:first-child { flex: 1 1 auto; min-width: 0; display: flex; }
+    .acc-head-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex: 1 1 auto; min-width: 0; }
+    .acc-head-title { font-weight: 600; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .acc-del { flex: 0 0 auto; }
+    .acc-del button { background: transparent !important; border-color: transparent !important; box-shadow: none !important; padding: 0.15rem 0.35rem; min-height: auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <div id="brandAvatar">🤖</div>
+        <div>
+          <h1 class="brand-title">🤖 Robots.txt Generator</h1>
+          <p class="brand-sub">Craft crawler rules, sitemaps, crawl delays &amp; test URL access live.</p>
+        </div>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel" aria-label="Configuration Controls">
+        <h2 class="panel-title"><span>⚙️ Crawler &amp; Site Settings</span></h2>
+        <div id="controlsRoot"></div>
+      </section>
+
+      <aside class="panel" aria-label="Live Output and Tester">
+        <h2 class="panel-title">
+          <span>📄 Generated robots.txt</span>
+          <span id="statusBadgeSlot"></span>
+        </h2>
+        <div class="stats-row" id="statsSlot"></div>
+        <div class="preview-box" id="previewBox"></div>
+        <div class="preview-actions" id="previewActions"></div>
+        <div id="validationSlot"></div>
+
+        <hr style="border: 0; border-top: 1px solid hsl(var(--border)); margin: 0.25rem 0;" />
+        <h3 class="panel-title" style="font-size: 0.95rem;">🧪 URL Access Simulator</h3>
+        <div id="testerSlot"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const PRESETS = {
+      standard: {
+        siteUrl: 'https://example.com', includeHost: false, sitemaps: ['https://example.com/sitemap.xml'],
+        crawlDelayEnabled: false, crawlDelay: 2, includeComments: true,
+        rules: [{ id: 1, userAgent: '*', policy: 'custom', allow: ['/'], disallow: ['/admin/', '/api/', '/private/', '/tmp/'] }]
+      },
+      ecommerce: {
+        siteUrl: 'https://shop.example.com', includeHost: true,
+        sitemaps: ['https://shop.example.com/sitemap.xml', 'https://shop.example.com/sitemap-products.xml'],
+        crawlDelayEnabled: true, crawlDelay: 1, includeComments: true,
+        rules: [
+          { id: 1, userAgent: '*', policy: 'custom', allow: ['/'], disallow: ['/cart/', '/checkout/', '/account/', '/search', '/*?sort='] },
+          { id: 2, userAgent: 'GPTBot', policy: 'disallow_all', allow: [], disallow: ['/'] }
+        ]
+      },
+      blog: {
+        siteUrl: 'https://blog.example.com', includeHost: false, sitemaps: ['https://blog.example.com/sitemap_index.xml'],
+        crawlDelayEnabled: false, crawlDelay: 5, includeComments: true,
+        rules: [{ id: 1, userAgent: '*', policy: 'allow_all', allow: ['/'], disallow: ['/wp-admin/', '/drafts/'] }]
+      },
+      staging: {
+        siteUrl: 'https://staging.example.com', includeHost: false, sitemaps: [],
+        crawlDelayEnabled: false, crawlDelay: 5, includeComments: true,
+        rules: [{ id: 1, userAgent: '*', policy: 'disallow_all', allow: [], disallow: ['/'] }]
+      }
+    };
+
+    const BOT_OPTIONS = [
+      { label: 'All Bots (*)', value: '*' },
+      { label: 'Googlebot', value: 'Googlebot' },
+      { label: 'Googlebot-Image', value: 'Googlebot-Image' },
+      { label: 'Bingbot', value: 'Bingbot' },
+      { label: 'DuckDuckBot', value: 'DuckDuckBot' },
+      { label: 'GPTBot (OpenAI)', value: 'GPTBot' },
+      { label: 'ClaudeBot (Anthropic)', value: 'ClaudeBot' },
+      { label: 'PerplexityBot', value: 'PerplexityBot' },
+      { label: 'AhrefsBot', value: 'AhrefsBot' },
+      { label: 'SemrushBot', value: 'SemrushBot' }
+    ];
+
+    const POLICY_OPTIONS = [
+      { label: 'Allow All (/)', value: 'allow_all' },
+      { label: 'Disallow All (/)', value: 'disallow_all' },
+      { label: 'Custom Allow / Disallow Rules', value: 'custom' }
+    ];
+
+    let state = structuredClone(PRESETS.standard);
+    let nextRuleId = 2;
+    let testBot = '*';
+    let testPath = '/admin/settings';
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+    const normalizePath = p => {
+      const s = (p || '').trim();
+      return !s ? '' : (!s.startsWith('/') && !s.startsWith('*') ? '/' + s : s);
+    };
+    const normalizeUrl = u => {
+      const s = (u || '').trim();
+      return !s ? '' : (/^https?:\/\//i.test(s) ? s : 'https://' + s.replace(/^\/+/, ''));
+    };
+
+    function generateRobotsTxt() {
+      const lines = [];
+      if (state.includeComments) {
+        lines.push('# Generated by Robots.txt Generator');
+        if (state.siteUrl.trim()) lines.push(`# Site: ${state.siteUrl.trim()}`);
+        lines.push('');
+      }
+
+      if (!state.rules.length) {
+        lines.push('User-agent: *', 'Allow: /');
+      } else {
+        state.rules.forEach((rule, idx) => {
+          lines.push(`User-agent: ${(rule.userAgent || '*').trim() || '*'}`);
+          if (rule.policy === 'allow_all') lines.push('Allow: /');
+          else if (rule.policy === 'disallow_all') lines.push('Disallow: /');
+          else {
+            const allows = (rule.allow || []).map(normalizePath).filter(Boolean);
+            const disallows = (rule.disallow || []).map(normalizePath).filter(Boolean);
+            allows.forEach(a => lines.push(`Allow: ${a}`));
+            disallows.forEach(d => lines.push(`Disallow: ${d}`));
+            if (!allows.length && !disallows.length) lines.push('Allow: /');
+          }
+          if (state.crawlDelayEnabled && Number(state.crawlDelay) > 0) lines.push(`Crawl-delay: ${Number(state.crawlDelay)}`);
+          if (idx < state.rules.length - 1) lines.push('');
+        });
+      }
+
+      const validSitemaps = (state.sitemaps || []).map(normalizeUrl).filter(Boolean);
+      if (validSitemaps.length) {
+        lines.push('');
+        validSitemaps.forEach(sm => lines.push(`Sitemap: ${sm}`));
+      }
+
+      if (state.includeHost && state.siteUrl.trim()) {
+        try {
+          lines.push(`Host: ${new URL(normalizeUrl(state.siteUrl)).host}`);
+        } catch (_) {
+          const cleaned = state.siteUrl.trim().replace(/^https?:\/\//i, '').split('/')[0];
+          if (cleaned) lines.push(`Host: ${cleaned}`);
+        }
+      }
+
+      return lines.join('\n').trim() + '\n';
+    }
+
+    function validateConfig() {
+      const issues = [];
+      const seenAgents = new Set();
+      state.rules.forEach((r, i) => {
+        const ua = (r.userAgent || '*').trim();
+        if (seenAgents.has(ua.toLowerCase())) issues.push(`Duplicate User-agent "${ua}" in Rule #${i + 1}; merge rules for cleaner directives.`);
+        seenAgents.add(ua.toLowerCase());
+        if (r.policy === 'allow_all' && ua === '*') issues.push('Allowing all paths for "*" indexes everything—ensure private/admin routes are protected.');
+      });
+      (state.sitemaps || []).forEach(sm => {
+        try {
+          if (!/^https?:$/i.test(new URL(normalizeUrl(sm)).protocol)) issues.push(`Sitemap "${sm}" must use HTTP or HTTPS.`);
+        } catch (_) {
+          issues.push(`Sitemap "${sm}" does not look like a valid URL.`);
+        }
+      });
+      if (state.crawlDelayEnabled && (Number(state.crawlDelay) < 0 || Number(state.crawlDelay) > 60)) {
+        issues.push('Crawl-delay should typically stay between 0 and 60 seconds.');
+      }
+      return issues;
+    }
+
+    const patternToRegex = pattern => new RegExp('^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'));
+
+    function simulateAccess(bot, rawPath) {
+      const pathToCheck = normalizePath(rawPath) || '/';
+      const group =
+        state.rules.find(r => (r.userAgent || '*').toLowerCase() === (bot || '*').toLowerCase()) ||
+        state.rules.find(r => (r.userAgent || '*').trim() === '*') ||
+        state.rules[0];
+
+      if (!group) return { allowed: true, agent: '*', reason: 'No matching rule; default is allow.' };
+      const agent = group.userAgent || '*';
+      if (group.policy === 'allow_all') return { allowed: true, agent, reason: `Matched ${agent} with Allow All (/).` };
+      if (group.policy === 'disallow_all') return { allowed: false, agent, reason: `Matched ${agent} with Disallow All (/).` };
+
+      const bestMatch = list => list.map(normalizePath).filter(Boolean).reduce((best, p) =>
+        patternToRegex(p).test(pathToCheck) && p.length > best.len ? { len: p.length, pat: p } : best, { len: -1, pat: null });
+
+      const allowHit = bestMatch(group.allow || []);
+      const disallowHit = bestMatch(group.disallow || []);
+
+      if (disallowHit.len === -1 && allowHit.len === -1) return { allowed: true, agent, reason: `No directive matched "${pathToCheck}" under ${agent}; allowed by default.` };
+      if (allowHit.len > disallowHit.len) return { allowed: true, agent, reason: `Matched more specific Allow "${allowHit.pat}" (${allowHit.len} chars) under ${agent}.` };
+      if (disallowHit.len > allowHit.len) return { allowed: false, agent, reason: `Matched Disallow "${disallowHit.pat}" (${disallowHit.len} chars) under ${agent}.` };
+      return { allowed: true, agent, reason: `Equal length tie between Allow "${allowHit.pat}" and Disallow "${disallowHit.pat}"; Allow wins.` };
+    }
+
+    function updatePreview() {
+      $('previewBox').textContent = generateRobotsTxt();
+      const issues = validateConfig();
+      const countDirectives = (type, fullPolicy) => state.rules.reduce((acc, r) =>
+        acc + (r.policy === fullPolicy ? 1 : (r.policy === 'custom' ? (r[type] || []).filter(Boolean).length : 0)), 0);
+
+      $('statusBadgeSlot').innerHTML = '';
+      UILib.createBadge($('statusBadgeSlot'), {
+        text: issues.length ? `${issues.length} Notice${issues.length > 1 ? 's' : ''}` : 'Valid Syntax',
+        variant: issues.length ? 'danger' : 'success'
+      });
+
+      $('statsSlot').innerHTML = '';
+      [
+        { text: `Groups: ${state.rules.length}`, variant: 'primary' },
+        { text: `Allow: ${countDirectives('allow', 'allow_all')}`, variant: 'success' },
+        { text: `Disallow: ${countDirectives('disallow', 'disallow_all')}`, variant: 'danger' },
+        { text: `Sitemaps: ${(state.sitemaps || []).filter(Boolean).length}`, variant: 'primary' }
+      ].forEach(b => UILib.createBadge($('statsSlot'), b));
+
+      $('validationSlot').innerHTML = '';
+      UILib.createAlert($('validationSlot'), issues.length
+        ? { title: 'Configuration Check', message: issues.join(' • '), type: 'warning' }
+        : { title: 'Ready for Deployment', message: 'Place this file at the root of your domain (e.g., https://yourdomain.com/robots.txt).', type: 'success' });
+
+      renderTesterResult();
+    }
+
+    function renderTesterResult() {
+      const out = $('testerResultBox');
+      if (!out) return;
+      out.innerHTML = '';
+      const res = simulateAccess(testBot, testPath);
+      const topLine = el('div');
+      topLine.style.cssText = 'display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap';
+      UILib.createBadge(topLine, { text: res.allowed ? '✅ ALLOWED' : '🚫 BLOCKED', variant: res.allowed ? 'success' : 'danger' });
+      const pathSpan = el('span', '', `${normalizePath(testPath) || '/'} (${res.agent})`);
+      pathSpan.style.cssText = 'font-family:monospace;font-size:0.82rem';
+      topLine.appendChild(pathSpan);
+      out.append(topLine, el('p', 'muted-note', res.reason));
+    }
+
+    function buildTesterSection() {
+      const slot = $('testerSlot');
+      slot.innerHTML = '';
+      const wrap = el('div', 'form-stack');
+      const row = el('div', 'row-2');
+      const [botCol, pathCol] = [el('div'), el('div')];
+      row.append(botCol, pathCol);
+
+      const botChoices = [
+        ...BOT_OPTIONS,
+        ...state.rules.map(r => (r.userAgent || '').trim())
+          .filter(ua => ua && !BOT_OPTIONS.some(b => b.value.toLowerCase() === ua.toLowerCase()))
+          .map(ua => ({ label: ua, value: ua }))
+      ];
+
+      UILib.createSelect(botCol, {
+        label: 'Simulate Crawler',
+        options: botChoices,
+        value: botChoices.some(b => b.value === testBot) ? testBot : '*',
+        searchable: true, showClear: false,
+        onChange: val => { testBot = val || '*'; renderTesterResult(); }
+      });
+
+      UILib.createInput(pathCol, {
+        label: 'Test URL Path', type: 'text', placeholder: '/blog/hello-world', value: testPath,
+        onChange: val => { testPath = val; renderTesterResult(); }
+      });
+
+      const resBox = el('div', 'tester-result');
+      resBox.id = 'testerResultBox';
+      wrap.append(row, resBox);
+      slot.appendChild(wrap);
+      renderTesterResult();
+    }
+
+    function buildRuleContent(rule, idx, titleNode) {
+      const body = el('div', 'form-stack');
+      const uaRow = el('div', 'row-2');
+      const [presetBotSlot, customBotSlot] = [el('div'), el('div')];
+      uaRow.append(presetBotSlot, customBotSlot);
+
+      const updateTitle = val => {
+        rule.userAgent = val || '*';
+        titleNode.textContent = `Group #${idx + 1} — ${rule.userAgent}`;
+        buildTesterSection();
+        updatePreview();
+      };
+
+      const matched = BOT_OPTIONS.find(o => o.value.toLowerCase() === (rule.userAgent || '*').toLowerCase());
+      UILib.createSelect(presetBotSlot, {
+        label: 'Common Bot Preset', options: BOT_OPTIONS, value: matched ? matched.value : '*',
+        searchable: true, showClear: false, onChange: updateTitle
+      });
+
+      UILib.createInput(customBotSlot, {
+        label: 'User-agent String', type: 'text', placeholder: '* or Googlebot', value: rule.userAgent,
+        onChange: updateTitle
+      });
+
+      const [policySlot, customPathsSlot] = [el('div'), el('div', 'form-stack')];
+      const renderPolicyPaths = () => {
+        customPathsSlot.innerHTML = '';
+        if (rule.policy !== 'custom') return;
+        [
+          { key: 'allow', label: 'Allow Paths (Press Enter to add)', placeholder: '/ or /public/' },
+          { key: 'disallow', label: 'Disallow Paths (Press Enter to add)', placeholder: '/admin/ or /temp/' }
+        ].forEach(cfg => {
+          const holder = el('div');
+          customPathsSlot.appendChild(holder);
+          UILib.createTagInput(holder, {
+            label: cfg.label, tags: rule[cfg.key] || [], placeholder: cfg.placeholder,
+            onChange: tags => { rule[cfg.key] = tags; updatePreview(); }
+          });
+        });
+      };
+
+      UILib.createSelect(policySlot, {
+        label: 'Access Policy', options: POLICY_OPTIONS, value: rule.policy,
+        searchable: false, showClear: false,
+        onChange: val => { rule.policy = val; renderPolicyPaths(); updatePreview(); }
+      });
+
+      renderPolicyPaths();
+      body.append(uaRow, policySlot, customPathsSlot);
+      return body;
+    }
+
+    function buildControls() {
+      const root = $('controlsRoot');
+      root.innerHTML = '';
+      const stack = el('div', 'form-stack');
+
+      // Site & Sitemap section
+      const siteCard = el('div', 'rule-card');
+      const siteHead = el('div', 'rule-head');
+      siteHead.appendChild(el('span', 'rule-label', '🌐 Site & Sitemaps'));
+      siteCard.appendChild(siteHead);
+
+      UILib.createInput(siteCard, {
+        label: 'Website Base URL', type: 'text', placeholder: 'https://example.com', value: state.siteUrl,
+        validate: v => (!v.trim() || /^https?:\/\/.+/i.test(normalizeUrl(v)) ? '' : 'Enter a valid domain or URL'),
+        onChange: val => { state.siteUrl = val; updatePreview(); }
+      });
+
+      UILib.createTagInput(siteCard, {
+        label: 'Sitemap URLs (Press Enter to add)', tags: state.sitemaps, placeholder: 'https://example.com/sitemap.xml',
+        onChange: tags => { state.sitemaps = tags; updatePreview(); }
+      });
+
+      const togglesRow = el('div', 'row-2');
+      const [commentSlot, hostSlot] = [el('div'), el('div')];
+      togglesRow.append(commentSlot, hostSlot);
+      siteCard.appendChild(togglesRow);
+
+      UILib.createCheckbox(commentSlot, {
+        label: 'Include header comments', checked: state.includeComments,
+        onChange: checked => { state.includeComments = checked; updatePreview(); }
+      });
+      UILib.createCheckbox(hostSlot, {
+        label: 'Include Host directive', checked: state.includeHost,
+        onChange: checked => { state.includeHost = checked; updatePreview(); }
+      });
+
+      const [delaySwitchSlot, delaySliderSlot] = [el('div'), el('div')];
+      siteCard.append(delaySwitchSlot, delaySliderSlot);
+
+      const renderDelaySlot = () => {
+        delaySliderSlot.innerHTML = '';
+        if (state.crawlDelayEnabled) {
+          UILib.createSlider(delaySliderSlot, {
+            label: 'Crawl Delay (seconds between requests)', min: 1, max: 30, step: 1,
+            value: state.crawlDelay, suffix: 's',
+            onChange: val => { state.crawlDelay = val; updatePreview(); }
+          });
+        }
+      };
+
+      UILib.createSwitch(delaySwitchSlot, {
+        label: 'Enable Crawl-delay directive', checked: state.crawlDelayEnabled,
+        onChange: checked => { state.crawlDelayEnabled = checked; renderDelaySlot(); updatePreview(); }
+      });
+      renderDelaySlot();
+      stack.appendChild(siteCard);
+
+      // User-Agent Rule Groups wrapped in Accordion
+      const rulesHeader = el('div', 'rule-head');
+      const addRuleBtnSlot = el('div');
+      rulesHeader.append(el('span', 'rule-label', '🕷️ User-Agent Rule Groups'), addRuleBtnSlot);
+      stack.appendChild(rulesHeader);
+
+      UILib.createButton(addRuleBtnSlot, {
+        label: '+ Add Bot Group', variant: 'primary',
+        onClick: () => {
+          state.rules.push({ id: nextRuleId++, userAgent: 'Googlebot', policy: 'custom', allow: ['/'], disallow: ['/private/'] });
+          buildControls(); buildTesterSection(); updatePreview();
+        }
+      });
+
+      const accSlot = el('div');
+      accSlot.id = 'rulesAccordionSlot';
+
+      if (!state.rules.length) {
+        accSlot.appendChild(el('div', 'empty-state', 'No user-agent rules configured. Click "+ Add Bot Group" to create one.'));
+      } else {
+        const items = state.rules.map((rule, idx) => {
+          const headRow = el('div', 'acc-head-row');
+          const titleNode = el('span', 'acc-head-title', `Group #${idx + 1} — ${rule.userAgent || '*'}`);
+          const delWrap = el('div', 'acc-del');
+          delWrap.addEventListener('click', e => e.stopPropagation());
+          UILib.createButton(delWrap, {
+            label: '🗑️', variant: 'outline',
+            onClick: () => { state.rules.splice(idx, 1); buildControls(); buildTesterSection(); updatePreview(); }
+          });
+          headRow.append(titleNode, delWrap);
+          return { title: headRow, content: buildRuleContent(rule, idx, titleNode) };
+        });
+        UILib.createAccordion(accSlot, items);
+      }
+
+      stack.appendChild(accSlot);
+      root.appendChild(stack);
+    }
+
+    function buildHeaderAndActions() {
+      $('brandAvatar').innerHTML = '';
+      UILib.createAvatar($('brandAvatar'), { name: 'Robots TXT', size: '2.5rem' });
+
+      const headerActions = $('headerActions');
+      headerActions.innerHTML = '';
+      const [tplWrap, resetWrap] = [el('div'), el('div')];
+      headerActions.append(tplWrap, resetWrap);
+
+      UILib.createSelect(tplWrap, {
+        label: '',
+        options: [
+          { label: 'Load Template…', value: '' },
+          { label: '🌐 Standard Website', value: 'standard' },
+          { label: '🛒 E-Commerce Store', value: 'ecommerce' },
+          { label: '✍️ Blog / Editorial', value: 'blog' },
+          { label: '🚧 Staging / Private', value: 'staging' }
+        ],
+        value: '', searchable: false, showClear: false,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          state = structuredClone(PRESETS[val]);
+          nextRuleId = state.rules.length + 1;
+          buildControls(); buildTesterSection(); updatePreview();
+          UILib.toast({ title: 'Template Loaded', message: `Applied "${val}" preset.`, type: 'info', duration: 2500 });
+          buildHeaderAndActions();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: 'Reset', variant: 'outline',
+        onClick: () => UILib.modal({
+          title: 'Reset Configuration?',
+          message: 'This will restore the default standard robots.txt settings.',
+          confirmText: 'Reset', cancelText: 'Cancel',
+          onConfirm: () => {
+            state = structuredClone(PRESETS.standard);
+            nextRuleId = 2; testBot = '*'; testPath = '/admin/settings';
+            buildControls(); buildTesterSection(); updatePreview();
+            UILib.toast({ title: 'Reset Complete', message: 'Restored default settings.', type: 'success', duration: 2500 });
+          }
+        })
+      });
+
+      const previewActions = $('previewActions');
+      previewActions.innerHTML = '';
+      const copyBtn = UILib.createButton(previewActions, {
+        label: '📋 Copy robots.txt', variant: 'primary',
+        onClick: async () => {
+          try {
+            await navigator.clipboard.writeText(generateRobotsTxt());
+            UILib.toast({ title: 'Copied', message: 'robots.txt copied to clipboard.', type: 'success', duration: 2500 });
+          } catch (_) {
+            UILib.toast({ title: 'Copy Failed', message: 'Select the preview text manually to copy.', type: 'error', duration: 3000 });
+          }
+        }
+      });
+      if (copyBtn) UILib.addTooltip(copyBtn, 'Copy complete robots.txt content');
+
+      UILib.createButton(previewActions, {
+        label: '💾 Download File', variant: 'secondary',
+        onClick: () => UILib.promptDownload({
+          title: 'Save robots.txt', defaultName: 'robots.txt',
+          onConfirm: fileName => {
+            const name = (fileName || 'robots.txt').trim() || 'robots.txt';
+            const url = URL.createObjectURL(new Blob([generateRobotsTxt()], { type: 'text/plain;charset=utf-8' }));
+            const a = Object.assign(document.createElement('a'), { href: url, download: name });
+            document.body.appendChild(a); a.click(); a.remove();
+            URL.revokeObjectURL(url);
+            UILib.toast({ title: 'Downloaded', message: `Saved ${name}`, type: 'success', duration: 2500 });
+          }
+        })
+      });
+    }
+
+    buildHeaderAndActions();
+    buildControls();
+    buildTesterSection();
+    updatePreview();
+  </script>
+</body>
+</html>

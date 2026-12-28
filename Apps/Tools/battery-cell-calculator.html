@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101827" />
+  <meta name="description" content="Calculate battery cell quantity, series and parallel configuration, battery capacity, energy and estimated backup time." />
+  <title>🔋 Battery Cell Calculator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; max-width: 100vw; overflow-x: clip;
+      background: hsl(var(--background)); color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, sans-serif; font-size: 0.85rem; line-height: 1.4;
+    }
+    .shell { display: flex; flex-direction: column; gap: 0.7rem; padding: 0.7rem; max-width: 82rem; margin: 0 auto; }
+    .panel { background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); }
+    .topbar, .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .topbar { padding: 0.55rem 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; }
+    .title { margin: 0; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+    .row-flex { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: normal; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    .main-grid { display: grid; grid-template-columns: minmax(22rem, 28rem) minmax(0, 1fr); gap: 0.7rem; align-items: start; }
+    @media (max-width: 920px) { .main-grid { grid-template-columns: 1fr; } }
+    .col { display: flex; flex-direction: column; gap: 0.65rem; padding: 0.75rem; min-width: 0; }
+    .sec-head { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+    .slot { min-width: 0; }
+
+    .results-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+    @media (max-width: 640px) { .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 380px) { .results-grid { grid-template-columns: 1fr; } }
+    .metric {
+      padding: 0.65rem 0.75rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--background));
+      display: flex; flex-direction: column; gap: 0.2rem; overflow-wrap: anywhere;
+    }
+    .metric span:first-child { font-size: 0.7rem; color: hsl(var(--muted-foreground)); }
+    .metric strong { font: 700 1.05rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .metric.primary { background: hsl(var(--primary) / 0.1); border-color: hsl(var(--primary) / 0.35); }
+    .metric.primary strong { color: hsl(var(--primary)); }
+
+    .err-banner {
+      display: none; padding: 0.5rem 0.7rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--destructive) / 0.4); background: hsl(var(--destructive) / 0.1);
+      color: hsl(var(--destructive)); font-size: 0.78rem; font-weight: 600;
+    }
+    .err-banner.show { display: block; }
+
+    .box-card {
+      padding: 0.7rem 0.8rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.22);
+      font-size: 0.78rem; line-height: 1.75; overflow-wrap: anywhere;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .note-list { margin: 0; padding-left: 1.1rem; color: hsl(var(--muted-foreground)); font-size: 0.75rem; line-height: 1.65; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="panel topbar">
+      <div class="brand">
+        <h1 class="title">🔋 Battery Cell Calculator</h1>
+        <div id="modeBadge"></div>
+      </div>
+      <div class="row-flex" id="topActions"></div>
+    </header>
+
+    <div class="main-grid">
+      <aside class="panel col" id="ctrlCol"></aside>
+
+      <main class="panel col">
+        <div class="sec-head">
+          <span>Calculation Results</span>
+          <span id="statusTxt" class="mono">Ready</span>
+        </div>
+
+        <div class="err-banner" id="errorBox"></div>
+        <div class="results-grid" id="resultsGrid"></div>
+
+        <div class="sec-head"><span>Step-by-Step Breakdown</span></div>
+        <div class="box-card mono" id="breakdown">Enter specifications to view detailed calculations.</div>
+
+        <div class="sec-head"><span>Engineering Formulas &amp; Safety Notes</span></div>
+        <div class="box-card">
+          <strong>Formulas:</strong>
+          Cell Wh = Cell V × Cell Ah &nbsp;•&nbsp;
+          Required Wh = (Load W × Hours) ÷ (Efficiency × Usable × (1 − Reserve)) &nbsp;•&nbsp;
+          Series = round(System V ÷ Cell V) &nbsp;•&nbsp;
+          Parallel = ceil(Required Wh ÷ (Series × Cell Wh)) &nbsp;•&nbsp;
+          Backup = (Usable Wh × Efficiency) ÷ Load W
+          <ul class="note-list" style="margin-top:0.45rem;">
+            <li>Theoretical planning estimates only — verify BMS limits, charging voltage, discharge C-rate, and cell matching before assembly.</li>
+            <li>Never mix different cell chemistries, capacities, or aging states in a single pack.</li>
+          </ul>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const DEFAULTS = {
+        chem: 'li',
+        voltage: '24',
+        custom: '24',
+        cellvoltage: '3.6',
+        cellcapacity: '2.5',
+        usable: 80,
+        targetmode: 'voltage',
+        quantity: '100',
+        load: '340',
+        hours: '8',
+        efficiency: 90,
+        reserve: 10,
+        presetName: '24V Li-ion'
+      };
+
+      const PRESETS = [
+        { name: '24V Li-ion', chem: 'li', voltage: '24', custom: '24', cellvoltage: '3.6', cellcapacity: '2.5', usable: 80, targetmode: 'voltage', quantity: '100', load: '340', hours: '8', efficiency: 90, reserve: 10 },
+        { name: '48V LiFePO4', chem: 'lfp', voltage: '48', custom: '48', cellvoltage: '3.2', cellcapacity: '100', usable: 90, targetmode: 'voltage', quantity: '32', load: '1200', hours: '6', efficiency: 93, reserve: 10 },
+        { name: '12V Pack Check', chem: 'li', voltage: '12', custom: '12', cellvoltage: '3.7', cellcapacity: '3.0', usable: 85, targetmode: 'quantity', quantity: '40', load: '150', hours: '4', efficiency: 88, reserve: 5 }
+      ];
+
+      const randPick = arr => arr[Math.floor(Math.random() * arr.length)];
+      const $ = id => document.getElementById(id);
+      const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
+      const mount = (id, fn) => { const h = $(id); h.innerHTML = ''; fn(h); };
+      const addCtrl = (parent, fn) => { const d = el('div', 'slot'); parent.appendChild(d); fn(d); return d; };
+
+      let st = { ...DEFAULTS };
+      let lastResult = null;
+
+      const updateState = (patch, rebuildCtrl = false) => {
+        Object.assign(st, patch, { presetName: patch.presetName || 'Custom' });
+        if (rebuildCtrl) buildControls();
+        calculate();
+        buildTopbar();
+      };
+
+      function buildTopbar() {
+        mount('modeBadge', b => UILib.createBadge(b, {
+          text: `${st.chem.toUpperCase()} • ${st.presetName}`,
+          variant: 'primary'
+        }));
+
+        mount('topActions', row => {
+          addCtrl(row, s => UILib.createButton(s, {
+            label: '🎲 Random', variant: 'secondary',
+            onClick: () => {
+              const chem = randPick(['li', 'lfp']);
+              const voltage = randPick(['12', '24', '36', '48']);
+              updateState({
+                chem,
+                voltage,
+                custom: voltage,
+                cellvoltage: chem === 'li' ? '3.6' : '3.2',
+                cellcapacity: String(randPick([2.5, 3.0, 3.2, 5, 50, 100])),
+                usable: randPick([75, 80, 85, 90]),
+                targetmode: randPick(['voltage', 'quantity']),
+                quantity: String(randPick([32, 48, 64, 96, 120])),
+                load: String(randPick([150, 300, 500, 800, 1200])),
+                hours: String(randPick([3, 5, 8, 10])),
+                efficiency: randPick([85, 88, 90, 93]),
+                reserve: randPick([0, 5, 10, 15]),
+                presetName: 'Custom'
+              }, true);
+            }
+          }));
+
+          addCtrl(row, s => UILib.createButton(s, {
+            label: '📋 Copy', variant: 'outline',
+            onClick: () => {
+              const txt = exportText();
+              if (!txt) return UILib.toast({ title: 'No results', message: 'Enter valid values first.', type: 'error' });
+              if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(txt)
+                  .then(() => UILib.toast({ title: 'Copied', message: 'Calculation copied to clipboard.', type: 'success' }))
+                  .catch(() => UILib.toast({ title: 'Copy failed', message: 'Clipboard access blocked.', type: 'error' }));
+              }
+            }
+          }));
+
+          addCtrl(row, s => UILib.createButton(s, {
+            label: '⬇️ Export', variant: 'primary',
+            onClick: () => {
+              const txt = exportText();
+              if (!txt) return UILib.toast({ title: 'No results', message: 'Enter valid values first.', type: 'error' });
+              UILib.promptDownload({
+                title: 'Export Calculation Report',
+                defaultName: 'battery-calculation.txt',
+                onConfirm: name => {
+                  const clean = String(name || 'battery-calculation.txt').trim() || 'battery-calculation.txt';
+                  const file = clean.toLowerCase().endsWith('.txt') ? clean : `${clean}.txt`;
+                  const blob = new Blob([txt], { type: 'text/plain' });
+                  const url = URL.createObjectURL(blob);
+                  Object.assign(el('a'), { href: url, download: file }).click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  UILib.toast({ title: 'Exported', message: `Saved ${file}`, type: 'success' });
+                }
+              });
+            }
+          }));
+
+          addCtrl(row, s => UILib.createButton(s, {
+            label: '↻ Reset', variant: 'outline',
+            onClick: () => UILib.modal({
+              title: 'Reset Calculator?',
+              message: 'Restore all battery and load inputs to default values?',
+              confirmText: 'Reset',
+              cancelText: 'Cancel',
+              onConfirm: () => {
+                st = { ...DEFAULTS };
+                buildControls();
+                calculate();
+                buildTopbar();
+                UILib.toast({ title: 'Reset complete', message: 'Default values restored.', type: 'success' });
+              }
+            })
+          }));
+        });
+      }
+
+      function buildControls() {
+        mount('ctrlCol', col => {
+          col.appendChild(el('div', 'sec-head', '01 — Battery Specifications'));
+
+          const row1 = el('div', 'grid-2');
+          addCtrl(row1, s => UILib.createSelect(s, {
+            label: '🧪 Cell Chemistry',
+            options: [
+              { label: 'Lithium-ion (NMC / NCA)', value: 'li' },
+              { label: 'LiFePO4 (LFP)', value: 'lfp' },
+              { label: 'Custom Chemistry', value: 'custom' }
+            ],
+            value: st.chem, searchable: false, showClear: false,
+            onChange: v => {
+              const patch = { chem: v };
+              if (v === 'li') patch.cellvoltage = '3.6';
+              if (v === 'lfp') patch.cellvoltage = '3.2';
+              updateState(patch, true);
+            }
+          }));
+
+          addCtrl(row1, s => UILib.createSelect(s, {
+            label: '⚡ System Voltage',
+            options: [
+              { label: '12V System', value: '12' },
+              { label: '24V System', value: '24' },
+              { label: '36V System', value: '36' },
+              { label: '48V System', value: '48' },
+              { label: 'Custom Voltage', value: 'custom' }
+            ],
+            value: st.voltage, searchable: false, showClear: false,
+            onChange: v => updateState({ voltage: v }, true)
+          }));
+          col.appendChild(row1);
+
+          if (st.voltage === 'custom') {
+            addCtrl(col, s => UILib.createInput(s, {
+              label: 'Custom Nominal Voltage (V)', type: 'number', value: String(st.custom),
+              onChange: v => updateState({ custom: v })
+            }));
+          }
+
+          const row2 = el('div', 'grid-2');
+          addCtrl(row2, s => UILib.createInput(s, {
+            label: 'Cell Nominal Voltage (V)', type: 'number', value: String(st.cellvoltage),
+            onChange: v => updateState({ cellvoltage: v })
+          }));
+          addCtrl(row2, s => UILib.createInput(s, {
+            label: 'Cell Capacity (Ah)', type: 'number', value: String(st.cellcapacity),
+            onChange: v => updateState({ cellcapacity: v })
+          }));
+          col.appendChild(row2);
+
+          addCtrl(col, s => UILib.createSlider(s, {
+            label: '♻️ Usable Capacity (%)', min: 50, max: 100, step: 5,
+            value: st.usable, suffix: '%',
+            onChange: v => updateState({ usable: +v })
+          }));
+
+          col.appendChild(el('div', 'sec-head', '02 — Load & Calculation Mode'));
+
+          addCtrl(col, s => UILib.createSelect(s, {
+            label: '🎯 Calculation Mode',
+            options: [
+              { label: 'Calculate Cells from Backup Hours', value: 'voltage' },
+              { label: 'Calculate Backup from Cell Quantity', value: 'quantity' }
+            ],
+            value: st.targetmode, searchable: false, showClear: false,
+            onChange: v => updateState({ targetmode: v }, true)
+          }));
+
+          const row3 = el('div', 'grid-2');
+          addCtrl(row3, s => UILib.createInput(s, {
+            label: '⚡ Total Load (Watts)', type: 'number', value: String(st.load),
+            onChange: v => updateState({ load: v })
+          }));
+
+          if (st.targetmode === 'quantity') {
+            addCtrl(row3, s => UILib.createInput(s, {
+              label: '🔋 Available Total Cells', type: 'number', value: String(st.quantity),
+              onChange: v => updateState({ quantity: v })
+            }));
+          } else {
+            addCtrl(row3, s => UILib.createInput(s, {
+              label: '⏱️ Required Backup (Hours)', type: 'number', value: String(st.hours),
+              onChange: v => updateState({ hours: v })
+            }));
+          }
+          col.appendChild(row3);
+
+          const row4 = el('div', 'grid-2');
+          addCtrl(row4, s => UILib.createSlider(s, {
+            label: '🔌 Inverter Efficiency', min: 70, max: 100, step: 1,
+            value: st.efficiency, suffix: '%',
+            onChange: v => updateState({ efficiency: +v })
+          }));
+          addCtrl(row4, s => UILib.createSlider(s, {
+            label: '🛡️ Energy Reserve', min: 0, max: 30, step: 5,
+            value: st.reserve, suffix: '%',
+            onChange: v => updateState({ reserve: +v })
+          }));
+          col.appendChild(row4);
+
+          col.appendChild(el('div', 'sec-head', 'Quick Presets'));
+          const pRow = el('div', 'row-flex');
+          PRESETS.forEach(p => addCtrl(pRow, s => UILib.createButton(s, {
+            label: p.name,
+            variant: st.presetName === p.name ? 'primary' : 'outline',
+            onClick: () => updateState({ ...p, presetName: p.name }, true)
+          })));
+          col.appendChild(pRow);
+        });
+      }
+
+      function renderMetrics(items) {
+        mount('resultsGrid', grid => {
+          items.forEach(([label, val, primary]) => {
+            const box = el('div', primary ? 'metric primary' : 'metric');
+            box.append(el('span', null, label), el('strong', null, val));
+            grid.appendChild(box);
+          });
+        });
+      }
+
+      function showError(msg) {
+        const eb = $('errorBox');
+        eb.textContent = msg;
+        eb.classList.add('show');
+        $('statusTxt').textContent = 'Invalid input';
+        lastResult = null;
+        renderMetrics([
+          ['🔋 Total Cells', '—', true],
+          ['🔗 Configuration', '—', true],
+          ['⏱️ Est. Backup', '—', true],
+          ['⚡ Nominal Voltage', '—', false],
+          ['📦 Pack Capacity', '—', false],
+          ['🔌 Total Energy', '—', false],
+          ['♻️ Usable Energy', '—', false],
+          ['📉 Required Energy', '—', false],
+          ['🔋 Cell Energy', '—', false]
+        ]);
+        $('breakdown').textContent = 'Please correct the highlighted inputs to generate a breakdown.';
+      }
+
+      function calculate() {
+        const cellV = Number(st.cellvoltage);
+        const cellAh = Number(st.cellcapacity);
+        const load = Number(st.load);
+        const hours = Number(st.hours);
+        const usable = Number(st.usable) / 100;
+        const eff = Number(st.efficiency) / 100;
+        const reserve = Number(st.reserve) / 100;
+        const target = st.voltage === 'custom' ? Number(st.custom) : Number(st.voltage);
+
+        const baseInvalid = [cellV, cellAh, load, usable, eff, reserve, target].some(x => !Number.isFinite(x))
+          || cellV <= 0 || cellAh <= 0 || load <= 0 || usable <= 0 || eff <= 0 || target <= 0 || reserve < 0 || reserve >= 1;
+        if (baseInvalid) return showError('⚠️ Enter valid positive values for voltage, capacity, and load.');
+
+        const series = Math.round(target / cellV);
+        if (series < 1 || series > 200) return showError('⚠️ Invalid series count. Check system voltage vs cell voltage.');
+
+        const actualVoltage = series * cellV;
+        const cellWh = cellV * cellAh;
+        let parallel, total, packAh, nominalWh, usableWh, runtime, required;
+
+        if (st.targetmode === 'quantity') {
+          const q = Number(st.quantity);
+          if (!Number.isInteger(q) || q < series || q > 1000000) {
+            return showError(`⚠️ Total cell quantity must be a whole number ≥ ${series} (minimum 1 series string).`);
+          }
+          parallel = Math.floor(q / series);
+          total = series * parallel;
+          packAh = parallel * cellAh;
+          nominalWh = total * cellWh;
+          usableWh = nominalWh * usable * (1 - reserve);
+          runtime = (usableWh * eff) / load;
+          required = nominalWh;
+        } else {
+          if (!Number.isFinite(hours) || hours <= 0) {
+            return showError('⚠️ Required backup hours must be greater than 0.');
+          }
+          required = (load * hours) / (eff * usable * (1 - reserve));
+          parallel = Math.max(1, Math.ceil(required / (series * cellWh)));
+          total = series * parallel;
+          packAh = parallel * cellAh;
+          nominalWh = total * cellWh;
+          usableWh = nominalWh * usable * (1 - reserve);
+          runtime = (usableWh * eff) / load;
+        }
+
+        $('errorBox').classList.remove('show');
+        $('statusTxt').textContent = `${series}S${parallel}P • ${total} cells`;
+
+        renderMetrics([
+          ['🔋 Total Cells', `${total.toLocaleString()} cells`, true],
+          ['🔗 Configuration', `${series}S ${parallel}P`, true],
+          ['⏱️ Est. Backup', `${runtime.toFixed(2)} hrs`, true],
+          ['⚡ Nominal Voltage', `${actualVoltage.toFixed(2)} V`, false],
+          ['📦 Pack Capacity', `${packAh.toFixed(2)} Ah`, false],
+          ['🔌 Total Energy', `${nominalWh.toFixed(0)} Wh`, false],
+          ['♻️ Usable Energy', `${usableWh.toFixed(0)} Wh`, false],
+          ['📉 Required Energy', `${required.toFixed(0)} Wh`, false],
+          ['🔋 Cell Energy', `${cellWh.toFixed(2)} Wh`, false]
+        ]);
+
+        const lines = [
+          `Cell Energy      = ${cellV} V × ${cellAh} Ah = ${cellWh.toFixed(2)} Wh`,
+          `Series Count     = round(${target} V ÷ ${cellV} V) = ${series}S (${actualVoltage.toFixed(2)} V nominal)`,
+          st.targetmode === 'quantity'
+            ? `Parallel Groups  = floor(${st.quantity} ÷ ${series}) = ${parallel}P (${Number(st.quantity) - total} spare cells)`
+            : `Required Energy  = (${load} W × ${hours} h) ÷ (${eff.toFixed(2)} × ${usable.toFixed(2)} × ${(1 - reserve).toFixed(2)}) = ${required.toFixed(1)} Wh`,
+          st.targetmode === 'quantity'
+            ? `Total Pack Cells = ${series} × ${parallel} = ${total} cells`
+            : `Parallel Groups  = ceil(${required.toFixed(1)} Wh ÷ ${(series * cellWh).toFixed(2)} Wh) = ${parallel}P → ${total} cells`,
+          `Pack Specs       = ${packAh.toFixed(2)} Ah | ${nominalWh.toFixed(0)} Wh total | ${usableWh.toFixed(0)} Wh usable`,
+          `Estimated Backup = (${usableWh.toFixed(0)} Wh × ${eff.toFixed(2)}) ÷ ${load} W = ${runtime.toFixed(2)} hours`
+        ];
+        $('breakdown').innerHTML = lines.join('<br>');
+
+        lastResult = {
+          chemistry: st.chem,
+          mode: st.targetmode,
+          cellVoltage: cellV,
+          cellCapacity: cellAh,
+          systemVoltage: actualVoltage,
+          series,
+          parallel,
+          total,
+          batteryAh: packAh,
+          energy: nominalWh,
+          usableEnergy: usableWh,
+          load,
+          backup: runtime,
+          required
+        };
+      }
+
+      function exportText() {
+        if (!lastResult) return null;
+        const r = lastResult;
+        return [
+          'UNIVERSAL BATTERY CELL CALCULATOR',
+          '=================================',
+          `Chemistry: ${r.chemistry.toUpperCase()}`,
+          `Cell Specs: ${r.cellVoltage} V / ${r.cellCapacity} Ah (${(r.cellVoltage * r.cellCapacity).toFixed(2)} Wh)`,
+          `Configuration: ${r.series}S ${r.parallel}P (${r.total} total cells)`,
+          `Nominal Pack Voltage: ${r.systemVoltage.toFixed(2)} V`,
+          `Pack Capacity: ${r.batteryAh.toFixed(2)} Ah`,
+          `Total Energy: ${r.energy.toFixed(0)} Wh`,
+          `Usable Energy: ${r.usableEnergy.toFixed(0)} Wh`,
+          `Connected Load: ${r.load} W`,
+          `Estimated Backup: ${r.backup.toFixed(2)} hours`,
+          '',
+          'Planning estimate only. Verify BMS, C-rate, and safety specs before building.'
+        ].join('\n');
+      }
+
+      buildTopbar();
+      buildControls();
+      calculate();
+    })();
+  </script>
+</body>
+</html>
+

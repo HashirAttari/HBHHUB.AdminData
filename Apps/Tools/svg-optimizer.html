@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVG Optimizer & Inspector Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); display: flex; flex-direction: column; }
+    .app-header { border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 0.85rem 1rem; display: flex; justify-content: center; width: 100%; }
+    .header-inner { width: 100%; max-width: 1440px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .brand h1 { font-size: clamp(1rem, 2.5vw, 1.25rem); font-weight: 700; letter-spacing: -0.02em; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .container { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1rem; flex: 1; display: flex; flex-direction: column; gap: 1rem; }
+    .toolbar-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.85rem 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 0.85rem; align-items: end; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; flex: 1; align-items: stretch; }
+    @media (max-width: 1024px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+    .pane { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; max-height: 850px; min-width: 0; width: 100%; }
+    .pane-header { padding: 0.7rem 0.9rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.35); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .pane-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; font-weight: 600; font-size: 0.88rem; }
+    .pane-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+    .pane-body { flex: 1; padding: 0.9rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.85rem; background: hsl(var(--background) / 0.35); }
+    .pane-footer { padding: 0.5rem 0.9rem; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.25); font-size: 0.75rem; color: hsl(var(--muted-foreground)); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
+    .svg-stage { border: 1px dashed hsl(var(--border)); border-radius: var(--radius); background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px); background-size: 16px 16px; display: flex; align-items: center; justify-content: center; padding: 1.5rem; max-height: 280px; overflow: hidden; }
+    .svg-stage svg { max-width: 100%; max-height: 200px; transition: all 0.2s ease; }
+    .code-box { background: hsl(var(--background)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.75rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.78rem; line-height: 1.45; max-height: 260px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; outline: none; }
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+    .stat-pill { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.55rem 0.7rem; }
+    .stat-pill span { display: block; font-size: 0.68rem; text-transform: uppercase; color: hsl(var(--muted-foreground)); font-weight: 600; }
+    .stat-pill strong { font-family: ui-monospace, monospace; font-size: 0.9rem; color: hsl(var(--foreground)); }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>SVG Optimizer & Inspector Studio</h1>
+        <div id="modeBadge"></div>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <section class="toolbar-card" id="toolbarControls"></section>
+    <section class="toolbar-card" id="toolbarControls1"></section>
+    <section class="toolbar-card" id="toolbarControls2"></section>
+    <section class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title"><span>Raw SVG Source</span><div id="rawBadge"></div></div>
+          <div class="pane-actions" id="leftActions"></div>
+        </div>
+        <div class="pane-body">
+          <div id="dropzoneWrap"></div>
+          <div id="svgInput" class="code-box" contenteditable="true" spellcheck="false"></div>
+        </div>
+        <div class="pane-footer">
+          <span id="viewBoxInfo">ViewBox: 0 0 24 24</span>
+          <span id="origBytes">0 B</span>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title"><span>Live Preview & Optimized Code</span><div id="optBadge"></div></div>
+          <div class="pane-actions" id="rightActions"></div>
+        </div>
+        <div class="pane-body">
+          <div class="svg-stage" id="svgStage"></div>
+          <div class="stats-row">
+            <div class="stat-pill"><span>Original Size</span><strong id="statOrig">0 B</strong></div>
+            <div class="stat-pill"><span>Optimized Size</span><strong id="statOpt">0 B</strong></div>
+            <div class="stat-pill"><span>Saved</span><strong id="statSaved">0%</strong></div>
+          </div>
+          <pre id="svgOutput" class="code-box"></pre>
+        </div>
+        <div class="pane-footer">
+          <span>SVG Engine</span>
+          <span id="optStatus">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const SAMPLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Sample Icon -->
+  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+</svg>`;
+
+    const state = {
+      strokeColor: '#3b82f6',
+      overrideColor: false,
+      previewSize: 110,
+      strokeWidth: 2,
+      minify: true
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function processSVG() {
+      let raw = $('svgInput').innerText.trim();
+      const origLen = new Blob([raw]).size;
+      $('origBytes').textContent = `${origLen} B`;
+      $('statOrig').textContent = `${origLen} B`;
+
+      if (!raw || !raw.includes('<svg')) {
+        $('svgStage').innerHTML = '<span style="font-size:0.8rem;color:hsl(var(--muted-foreground));">Paste valid SVG markup</span>';
+        $('svgOutput').textContent = '';
+        return;
+      }
+
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(raw, 'image/svg+xml');
+        const svgEl = doc.querySelector('svg');
+        if (!svgEl) throw new Error('No SVG element');
+
+        const vb = svgEl.getAttribute('viewBox') || 'Not defined';
+        $('viewBoxInfo').textContent = `ViewBox: ${vb}`;
+
+        if (state.overrideColor) {
+          svgEl.setAttribute('stroke', state.strokeColor);
+          svgEl.querySelectorAll('[stroke]').forEach(el => {
+            if (el.getAttribute('stroke') !== 'none') el.setAttribute('stroke', state.strokeColor);
+          });
+          svgEl.querySelectorAll('[fill]').forEach(el => {
+            if (el.getAttribute('fill') !== 'none') el.setAttribute('fill', state.strokeColor);
+          });
+        }
+
+        svgEl.setAttribute('stroke-width', String(state.strokeWidth));
+        svgEl.setAttribute('width', String(state.previewSize));
+        svgEl.setAttribute('height', String(state.previewSize));
+
+        let serialized = new XMLSerializer().serializeToString(svgEl);
+        if (state.minify) {
+          serialized = serialized
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .replace(/\s+/g, ' ')
+            .replace(/>\s+</g, '><')
+            .trim();
+        }
+
+        const optLen = new Blob([serialized]).size;
+        const savedPct = origLen > 0 ? Math.max(0, Math.round(((origLen - optLen) / origLen) * 100)) : 0;
+
+        $('statOpt').textContent = `${optLen} B`;
+        $('statSaved').textContent = `${savedPct}%`;
+        $('svgOutput').textContent = serialized;
+        $('svgStage').innerHTML = serialized;
+        $('optStatus').textContent = 'Optimized';
+      } catch (e) {
+        $('optStatus').textContent = 'Invalid SVG';
+      }
+    }
+
+    function buildUI() {
+      $('toolbarControls').innerHTML = '';
+      $('toolbarControls1').innerHTML = '';
+      $('toolbarControls2').innerHTML = '';
+      $('dropzoneWrap').innerHTML = '';
+      $('leftActions').innerHTML = '';
+      $('rightActions').innerHTML = '';
+      $('modeBadge').innerHTML = '';
+
+      UILib.createBadge($('modeBadge'), { text: 'SVG STUDIO', variant: 'primary' });
+
+      UILib.createSwitch($('toolbarControls'), {
+        label: 'Override Color',
+        checked: state.overrideColor,
+        onChange: (val) => {
+          state.overrideColor = val;
+          processSVG();
+        }
+      });
+      UILib.createSwitch($('toolbarControls'), {
+        label: 'Minify Output',
+        checked: state.minify,
+        onChange: (val) => {
+          state.minify = val;
+          processSVG();
+        }
+      });
+      UILib.createColorPicker($('toolbarControls1'), {
+        label: 'Target Color',
+        value: state.strokeColor,
+        format: 'HEX',
+        onChange: (val) => {
+          state.strokeColor = val;
+          if (state.overrideColor) processSVG();
+        }
+      });
+
+      UILib.createSlider($('toolbarControls2'), {
+        label: 'Size (px)',
+        min: 24,
+        max: 220,
+        step: 4,
+        value: state.previewSize,
+        suffix: 'px',
+        onChange: (val) => {
+          state.previewSize = val;
+          processSVG();
+        }
+      });
+
+      UILib.createSlider($('toolbarControls2'), {
+        label: 'Stroke Width',
+        min: 0.5,
+        max: 5,
+        step: 0.5,
+        value: state.strokeWidth,
+        suffix: '',
+        onChange: (val) => {
+          state.strokeWidth = val;
+          processSVG();
+        }
+      });
+
+      UILib.createFileDropzone($('dropzoneWrap'), {
+        label: 'Upload .SVG File',
+        accept: '.svg,image/svg+xml',
+        placeholder: 'Drop SVG icon here',
+        onChange: (file) => {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = e => {
+            $('svgInput').innerText = e.target.result;
+            processSVG();
+          };
+          reader.readAsText(file);
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Copy SVG',
+        variant: 'outline',
+        onClick: async () => {
+          const out = $('svgOutput').textContent;
+          if (!out) return;
+          await navigator.clipboard.writeText(out);
+          UILib.toast({ title: 'Copied', message: 'Optimized SVG copied.', type: 'success', duration: 1500 });
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Download SVG',
+        variant: 'primary',
+        onClick: () => {
+          const out = $('svgOutput').textContent;
+          if (!out) return;
+          UILib.promptDownload({
+            title: 'Save Optimized SVG',
+            defaultName: 'icon-optimized.svg',
+            onConfirm: (fileName) => {
+              const blob = new Blob([out], { type: 'image/svg+xml;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || 'icon-optimized.svg';
+              a.click();
+              URL.revokeObjectURL(url);
+            }
+          });
+        }
+      });
+      UILib.createButton($('rightActions'), {
+        label: 'Reset',
+        variant: 'secondary',
+        onClick: () => {
+          state.strokeColor = '#3b82f6';
+          state.overrideColor = false;
+          state.previewSize = 110;
+          state.strokeWidth = 2;
+          state.minify = true;
+          $('svgInput').innerText = SAMPLE_SVG;
+          buildUI();
+          processSVG();
+        }
+      });
+
+    }
+    $('svgInput').addEventListener('input', processSVG);
+    $('svgInput').innerText = SAMPLE_SVG;
+    buildUI();
+    processSVG();
+  </script>
+</body>
+</html>

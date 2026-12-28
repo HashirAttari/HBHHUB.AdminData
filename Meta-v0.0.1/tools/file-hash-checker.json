@@ -1,0 +1,12 @@
+{
+  "title": "File Hash Checker",
+  "description": "Compute SHA-256, SHA-512, and digest checksums for local files to verify download integrity.",
+  "keywords": [
+    "file hash checker",
+    "file hash checker online",
+    "file utility",
+    "bundle: file-hash-checker",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🔐"
+}

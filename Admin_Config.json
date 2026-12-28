@@ -1,0 +1,24 @@
+{
+  "CDN_Base": "https://cdn.jsdelivr.net/gh/HashirAttari/HBHHUB.AdminData@hbh-v01/",
+  "StaticPaths": {
+    "Docs/*": "$$Docs$$/$",
+    "Blogs/*": "$$Blogs$$/$",
+    "Tools/*": "$$Tools$$/$",
+    "Layouts/*": "$$Layouts$$/$",
+    "Games/*": "$$Games$$/$",
+    "Assets/Eid/*": "https://cdn.jsdelivr.net/gh/HashirAttari/HBHHUB.AdminData@heavy-assets/Assets/Eid/$",
+    "Assets/WEB-Projects/*": "https://cdn.jsdelivr.net/gh/HashirAttari/HBHHUB.AdminData@hbh-cloudflare/Assets/WEB-Projects/$",
+    "Themes/Prism/*": "$$Themes/Prism$$/$",
+    "Themes/Layout/*": "$$Themes/Layout$$/$"
+  },
+  "CDN_Versions": {
+    "Docs": "Apps/Docs",
+    "Meta": "Meta-v0.0.1",
+    "Blogs": "Apps/Blogs",
+    "Tools": "Apps/Tools",
+    "Layouts": "Layouts",
+    "Games": "Apps/Games",
+    "Themes/Prism": "Assets/Themes/Prism-Themes",
+    "Themes/Layout": "Assets/Themes/Layout-Themes"
+  }
+}

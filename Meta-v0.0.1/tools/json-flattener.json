@@ -1,0 +1,12 @@
+{
+  "title": "JSON Flattener (JSON Studio)",
+  "description": "Flatten nested JSON objects into dot-separated key paths and reconstruct nested structures cleanly.",
+  "keywords": [
+    "json flattener",
+    "json flattener online",
+    "json utility",
+    "bundle: json-editor,json-schema-editor,json-flattener,yaml-editor",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

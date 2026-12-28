@@ -1,0 +1,12 @@
+{
+  "title": "Morse Code Generator & Decoder",
+  "description": "Translate text to Morse code and back with adjustable speed and optional audio playback.",
+  "keywords": [
+    "morse code generator",
+    "morse code generator online",
+    "morse utility",
+    "bundle: morse-code-generator",
+    "jwt decoding"
+  ],
+  "emoji_icon": "📡"
+}

@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emoji Panel</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0.75rem;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .header {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .title { margin: 0; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 0.1rem 0 0; font-size: 0.8rem; color: hsl(var(--muted-foreground)); }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: start;
+    }
+    @media (min-width: 880px) {
+      .grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+    }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      display: grid;
+      gap: 0.65rem;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .split-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 0.85rem;
+      display: grid;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+    .split-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: hsl(var(--foreground));
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .one-row-btns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.35rem;
+      width: 100%;
+      min-width: 0;
+    }
+    .one-row-btns.two-cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .one-row-btns > div {
+      min-width: 0;
+    }
+    .one-row-btns button {
+      width: 100%;
+      min-width: 0;
+      padding-left: 0.45rem !important;
+      padding-right: 0.45rem !important;
+      font-size: 0.78rem !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .one-row-btns [class*="select"] {
+      width: 100%;
+      min-width: 0;
+    }
+    .tray-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.7rem 0.85rem;
+      min-height: 3.3rem;
+      max-height: 6.5rem;
+      overflow-y: auto;
+      font-size: 1.5rem;
+      line-height: 1.45;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    .selected-detail {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.55rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .selected-glyph {
+      font-size: 1.85rem;
+      line-height: 1;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
+    .selected-codes {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.76rem;
+      color: hsl(var(--muted-foreground));
+      word-break: break-all;
+    }
+    .emoji-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr));
+      gap: 0.35rem;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.55rem;
+      max-height: 24.5rem;
+      overflow-y: auto;
+    }
+    .emoji-tile {
+      appearance: none;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      border-radius: var(--radius);
+      min-height: 3.45rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.2rem;
+      cursor: pointer;
+      padding: 0.32rem 0.2rem;
+    }
+    .emoji-tile:hover {
+      background: hsl(var(--muted));
+    }
+    .emoji-char {
+      font-size: 1.45rem;
+      line-height: 1.1;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
+    .emoji-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.64rem;
+      line-height: 1.1;
+      color: hsl(var(--muted-foreground));
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div id="avatarSlot"></div>
+        <div>
+          <h1 class="title">😀 Emoji Panel</h1>
+          <p class="subtitle">Full Unicode range scan with valid glyph filtering, synced skin tones, multi-codepoints &amp; live codes.</p>
+        </div>
+      </div>
+      <div id="headerBadgeSlot"></div>
+    </header>
+
+    <main class="grid">
+      <section class="panel" aria-label="Emoji Panel Controls">
+        <h2 class="panel-title"><span>⚙️ Controls</span></h2>
+        <div id="controlsSlot" style="display:grid;gap:0.65rem;"></div>
+        <div id="alertSlot"></div>
+      </section>
+
+      <section class="panel" aria-label="Emoji Grid and Tray">
+        <h2 class="panel-title">
+          <span>🧩 Emoji Grid &amp; Tray</span>
+          <span id="countBadgeSlot"></span>
+        </h2>
+        <div class="one-row-btns" id="trayActionsSlot"></div>
+        <div class="tray-box" id="trayBox" aria-label="Selected Emoji Tray"></div>
+        <div class="selected-detail" id="detailBox" aria-label="Last Selected Emoji Code"></div>
+        <div class="meta-strip" id="metaSlot"></div>
+        <div class="emoji-grid" id="emojiGrid" aria-label="Available Emojis"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const SKIN_TONES = [
+      { code: '\u{1F3FB}', hex: 'U+1F3FB', label: 'Light' },
+      { code: '\u{1F3FC}', hex: 'U+1F3FC', label: 'Medium-Light' },
+      { code: '\u{1F3FD}', hex: 'U+1F3FD', label: 'Medium' },
+      { code: '\u{1F3FE}', hex: 'U+1F3FE', label: 'Medium-Dark' },
+      { code: '\u{1F3FF}', hex: 'U+1F3FF', label: 'Dark' }
+    ];
+    const ZWJ = '\u200D';
+    const VS16 = '\uFE0F';
+
+    const DEFAULTS = {
+      typeFilter: 'all',
+      skinTone: '',
+      includeKeycaps: true,
+      includeZwj: true,
+      includeFlags: true,
+      sortMode: 'codepoint',
+      search: ''
+    };
+    const state = { ...DEFAULTS };
+    let baseCatalog = [];
+    let activeList = [];
+    let tray = [];
+    let lastSelectedItem = null;
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, txt) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    };
+
+    function formatUnicodeHex(str) {
+      return Array.from(str)
+        .map(ch => 'U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'))
+        .join(' ');
+    }
+
+    function formatShortHex(str) {
+      const cps = Array.from(str).map(ch => ch.codePointAt(0).toString(16).toUpperCase());
+      if (cps.length === 1) return `U+${cps[0].padStart(4, '0')}`;
+      return `${cps[0]} +${cps.length - 1}`;
+    }
+
+    function formatJsEscape(str) {
+      return Array.from(str)
+        .map(ch => {
+          const cp = ch.codePointAt(0);
+          return cp > 0xFFFF ? `\\u{${cp.toString(16).toUpperCase()}}` : `\\u${cp.toString(16).toUpperCase().padStart(4, '0')}`;
+        })
+        .join('');
+    }
+
+    function formatHtmlEntity(str) {
+      return Array.from(str)
+        .map(ch => `&#x${ch.codePointAt(0).toString(16).toUpperCase()};`)
+        .join('');
+    }
+
+    // Canvas renderer check to filter out unsupported/missing-glyph boxes (tofu)
+    const glyphValidator = (() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 36;
+      canvas.height = 36;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const font = '24px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+
+      function signature(glyph) {
+        if (!ctx) return null;
+        ctx.clearRect(0, 0, 36, 36);
+        ctx.font = font;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText(glyph, 18, 19);
+        const data = ctx.getImageData(0, 0, 36, 36).data;
+        let nonZero = 0;
+        let hash = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const a = data[i + 3];
+          if (a > 0) {
+            nonZero++;
+            hash = (hash * 31 + data[i] + data[i + 1] + data[i + 2] + a) >>> 0;
+          }
+        }
+        return { nonZero, hash };
+      }
+
+      const missingSig = signature('\uFFFF');
+
+      return function isRenderableEmoji(glyph, isMulti = false) {
+        if (!ctx || !missingSig) return true;
+        const sig = signature(glyph);
+        if (!sig || sig.nonZero === 0) return false;
+        if (sig.nonZero === missingSig.nonZero && sig.hash === missingSig.hash) return false;
+        // For ZWJ multi-codepoint emojis, ensure it didn't collapse into two separate wide glyphs overflowing the single-emoji box
+        if (isMulti && glyph.includes(ZWJ)) {
+          ctx.clearRect(0, 0, 36, 36);
+          ctx.font = font;
+          const w = ctx.measureText(glyph).width;
+          if (w > 34) return false;
+        }
+        return true;
+      };
+    })();
+
+    function classifyGroup(cp, isFlag = false) {
+      if (isFlag) return 'flags';
+      if (cp >= 0x1F600 && cp <= 0x1F64F) return 'faces';
+      if ((cp >= 0x1F910 && cp <= 0x1F92F) || (cp >= 0x1F970 && cp <= 0x1F97A)) return 'faces';
+      if ((cp >= 0x1F466 && cp <= 0x1F487) || (cp >= 0x1F9D1 && cp <= 0x1F9DF) || (cp >= 0x1F440 && cp <= 0x1F450) || (cp >= 0x1F90C && cp <= 0x1F90F) || (cp >= 0x1F9B5 && cp <= 0x1F9BF)) return 'people';
+      if ((cp >= 0x1F400 && cp <= 0x1F43F) || (cp >= 0x1F980 && cp <= 0x1F9AE) || (cp >= 0x1F330 && cp <= 0x1F343)) return 'animals';
+      if ((cp >= 0x1F344 && cp <= 0x1F37F) || (cp >= 0x1F950 && cp <= 0x1F96F) || (cp >= 0x1F9C0 && cp <= 0x1F9CB)) return 'food';
+      if ((cp >= 0x1F680 && cp <= 0x1F6FF) || (cp >= 0x1F30D && cp <= 0x1F320)) return 'travel';
+      if ((cp >= 0x1F380 && cp <= 0x1F3FF) || (cp >= 0x1F488 && cp <= 0x1F5FF) || (cp >= 0x1F9E0 && cp <= 0x1FAFF)) return 'objects';
+      return 'symbols';
+    }
+
+    function buildBaseCatalog() {
+      const items = [];
+      const seen = new Set();
+
+      let rePres = null;
+      let rePict = null;
+      let reToneBase = null;
+      try {
+        rePres = new RegExp('\\p{Emoji_Presentation}', 'u');
+        rePict = new RegExp('\\p{Extended_Pictographic}', 'u');
+        reToneBase = new RegExp('\\p{Emoji_Modifier_Base}', 'u');
+      } catch (_) {}
+
+      const addEntry = (baseGlyph, kind, group, canTone, orderKey, isMulti = false) => {
+        if (!baseGlyph || seen.has(baseGlyph)) return;
+        if (!glyphValidator(baseGlyph, isMulti)) return;
+        seen.add(baseGlyph);
+
+        const tonedMap = {};
+        if (canTone) {
+          for (const t of SKIN_TONES) {
+            const toned = applyToneToGlyph(baseGlyph, t.code);
+            if (toned && toned !== baseGlyph && glyphValidator(toned, true)) {
+              tonedMap[t.code] = toned;
+            }
+          }
+        }
+        items.push({
+          baseGlyph,
+          kind,
+          group,
+          canTone: Object.keys(tonedMap).length > 0,
+          tonedMap,
+          orderKey
+        });
+      };
+
+      // Comprehensive Unicode ranges covering Emoji 1.0 through Emoji 16.0
+      const scanRanges = [
+        [0x2300, 0x23FF],
+        [0x2600, 0x27BF],
+        [0x2B00, 0x2BFF],
+        [0x1F000, 0x1F0FF],
+        [0x1F170, 0x1F19A],
+        [0x1F200, 0x1F251],
+        [0x1F300, 0x1F5FF],
+        [0x1F600, 0x1F64F],
+        [0x1F680, 0x1F6FF],
+        [0x1F7E0, 0x1F7EB],
+        [0x1F900, 0x1F9FF],
+        [0x1FA70, 0x1FAFF]
+      ];
+
+      for (const [start, end] of scanRanges) {
+        for (let cp = start; cp <= end; cp++) {
+          // Skip skin tone modifiers themselves from appearing as standalone blank swatches
+          if (cp >= 0x1F3FB && cp <= 0x1F3FF) continue;
+          const raw = String.fromCodePoint(cp);
+          const isPres = rePres ? rePres.test(raw) : (cp >= 0x1F300);
+          const isPict = rePict ? rePict.test(raw) : false;
+          if (!isPres && !isPict) continue;
+
+          // Ensure text-default pictographs get VS16 so they render as full color emojis instead of monochrome text symbols
+          const glyph = isPres ? raw : `${raw}${VS16}`;
+          const canTone = reToneBase ? reToneBase.test(raw) : false;
+          const group = classifyGroup(cp, false);
+          addEntry(glyph, isPres ? 'single' : 'multi', group, canTone, cp, !isPres);
+        }
+      }
+
+      // Loop 2: Keycap multi-codepoint sequences (0-9, #, *)
+      const keyBases = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '#', '*'];
+      for (let i = 0; i < keyBases.length; i++) {
+        addEntry(`${keyBases[i]}${VS16}\u20E3`, 'keycap', 'symbols', false, 0x200000 + i, true);
+      }
+
+      // Loop 3: Regional Indicator Flag pairs (ISO country codes loop)
+      const isoCodes = [
+        'AE','AR','AT','AU','BD','BE','BR','CA','CH','CL','CN','CO','CZ','DE','DK','EG','ES','FI','FR','GB',
+        'GR','HK','ID','IE','IL','IN','IQ','IR','IT','JP','KE','KR','KW','LK','MA','MX','MY','NG','NL','NO',
+        'NZ','OM','PE','PH','PK','PL','PT','QA','RO','RU','SA','SE','SG','TH','TR','TW','UA','US','VN','ZA'
+      ];
+      for (let i = 0; i < isoCodes.length; i++) {
+        const code = isoCodes[i];
+        const c1 = 0x1F1E6 + (code.charCodeAt(0) - 65);
+        const c2 = 0x1F1E6 + (code.charCodeAt(1) - 65);
+        const flag = String.fromCodePoint(c1, c2);
+        addEntry(flag, 'flag', 'flags', false, 0x300000 + i, true);
+      }
+
+      // Loop 4: Programmatic ZWJ combinations (Roles, Families, Creatures, Pride/Special)
+      const peopleBases = ['\u{1F468}', '\u{1F469}', '\u{1F9D1}'];
+      const roleObjects = [
+        '\u{1F4BB}', '\u{1F52C}', '\u{1F680}', '\u{1F3A8}', '\u{1F373}',
+        '\u{1F3EB}', '\u{1F3ED}', '\u{1F527}', '\u{1F3A4}', '\u{1F692}',
+        '\u2695\uFE0F', '\u2696\uFE0F', '\u2708\uFE0F', '\u{1F33E}'
+      ];
+      let zwjIdx = 0;
+      for (const person of peopleBases) {
+        for (const obj of roleObjects) {
+          addEntry(`${person}${ZWJ}${obj}`, 'zwj', 'people', true, 0x400000 + (zwjIdx++), true);
+        }
+      }
+
+      const extraZwj = [
+        ['\u{1F408}', '\u2B1B', 'animals'],
+        ['\u{1F43B}', '\u2744\uFE0F', 'animals'],
+        ['\u{1F426}', '\u{1F525}', 'animals'],
+        ['\u{1F3F3}\uFE0F', '\u{1F308}', 'flags'],
+        ['\u{1F3F4}', '\u2620\uFE0F', 'flags'],
+        ['\u{1F441}\uFE0F', '\u{1F5E8}\uFE0F', 'symbols'],
+        ['\u2764\uFE0F', '\u{1F525}', 'symbols'],
+        ['\u2764\uFE0F', '\u{1FA79}', 'symbols'],
+        ['\u{1F636}', '\u{1F32B}\uFE0F', 'faces'],
+        ['\u{1F635}', '\u{1F4AB}', 'faces'],
+        ['\u{1F62E}', '\u{1F4A8}', 'faces']
+      ];
+      for (const [a, b, grp] of extraZwj) {
+        addEntry(`${a}${ZWJ}${b}`, 'zwj', grp, false, 0x400000 + (zwjIdx++), true);
+      }
+
+      baseCatalog = items;
+    }
+
+    function applyToneToGlyph(glyph, toneCode) {
+      if (!toneCode) return glyph;
+      // For ZWJ sequences like 👨‍💻, insert tone right after the first human codepoint
+      if (glyph.includes(ZWJ)) {
+        const parts = glyph.split(ZWJ);
+        const firstClean = parts[0].replace(VS16, '');
+        parts[0] = `${firstClean}${toneCode}`;
+        return parts.join(ZWJ);
+      }
+      const clean = glyph.replace(VS16, '');
+      return `${clean}${toneCode}`;
+    }
+
+    function buildActiveList() {
+      const q = String(state.search || '').trim().toLowerCase();
+      const out = [];
+
+      for (const item of baseCatalog) {
+        if (!state.includeKeycaps && item.kind === 'keycap') continue;
+        if (!state.includeZwj && item.kind === 'zwj') continue;
+        if (!state.includeFlags && item.kind === 'flag') continue;
+
+        if (state.typeFilter === 'single' && item.kind !== 'single') continue;
+        if (state.typeFilter === 'multi' && item.kind === 'single') continue;
+        if (state.typeFilter === 'toned_only' && !item.canTone) continue;
+        if (['faces', 'people', 'animals', 'food', 'travel', 'objects', 'symbols', 'flags'].includes(state.typeFilter)) {
+          if (item.group !== state.typeFilter) continue;
+        }
+
+        const displayGlyph = (state.skinTone && item.canTone && item.tonedMap[state.skinTone])
+          ? item.tonedMap[state.skinTone]
+          : item.baseGlyph;
+
+        const fullCode = formatUnicodeHex(displayGlyph);
+        const shortCode = formatShortHex(displayGlyph);
+
+        if (q) {
+          const normQ = q.replace(/^u\+/, '');
+          const rawHex = Array.from(displayGlyph).map(c => c.codePointAt(0).toString(16)).join(' ');
+          if (
+            !displayGlyph.toLowerCase().includes(q) &&
+            !fullCode.toLowerCase().includes(q) &&
+            !rawHex.includes(normQ)
+          ) {
+            continue;
+          }
+        }
+
+        out.push({
+          glyph: displayGlyph,
+          fullCode,
+          shortCode,
+          jsEscape: formatJsEscape(displayGlyph),
+          htmlEntity: formatHtmlEntity(displayGlyph),
+          kind: item.kind,
+          group: item.group,
+          canTone: item.canTone,
+          orderKey: item.orderKey
+        });
+      }
+
+      if (state.sortMode === 'reverse') {
+        out.reverse();
+      } else if (state.sortMode === 'shuffle') {
+        for (let i = out.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [out[i], out[j]] = [out[j], out[i]];
+        }
+      }
+
+      activeList = out;
+    }
+
+    function downloadFile(content, defaultName, mime) {
+      UILib.promptDownload({
+        title: 'Export Emojis',
+        defaultName,
+        onConfirm: name => {
+          const fileName = (name || defaultName).trim() || defaultName;
+          const blob = new Blob([content], { type: mime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          UILib.toast({ title: 'Exported', message: `Saved ${fileName}`, type: 'success', duration: 1800 });
+        }
+      });
+    }
+
+    function triggerExport(format) {
+      const source = tray.length ? tray : activeList;
+      if (!source.length) {
+        UILib.toast({ title: 'Nothing to Export', message: 'No emojis available.', type: 'error', duration: 1800 });
+        return;
+      }
+      if (format === 'json') {
+        downloadFile(JSON.stringify({
+          source: tray.length ? 'tray' : 'filtered',
+          count: source.length,
+          text: source.map(x => x.glyph).join(''),
+          items: source.map(x => ({
+            emoji: x.glyph,
+            unicode: x.fullCode,
+            js: x.jsEscape,
+            html: x.htmlEntity
+          }))
+        }, null, 2), 'emojis-with-codes.json', 'application/json;charset=utf-8');
+      } else {
+        const lines = source.map(x => `${x.glyph}  |  ${x.fullCode}  |  ${x.jsEscape}  |  ${x.htmlEntity}`);
+        downloadFile(lines.join('\n'), 'emojis-with-codes.txt', 'text/plain;charset=utf-8');
+      }
+    }
+
+    function updateSelectedDetail() {
+      const box = $('detailBox');
+      box.innerHTML = '';
+      const item = lastSelectedItem || activeList[0];
+      if (!item) {
+        box.appendChild(el('span', 'selected-codes', 'No emoji selected'));
+        return;
+      }
+      const left = el('div', '');
+      left.style.display = 'flex';
+      left.style.alignItems = 'center';
+      left.style.gap = '0.6rem';
+      left.style.minWidth = '0';
+
+      const glyphEl = el('span', 'selected-glyph', item.glyph);
+      const infoEl = el('div', 'selected-codes', `${item.fullCode}  •  ${item.jsEscape}  •  ${item.htmlEntity}`);
+      left.append(glyphEl, infoEl);
+
+      const copyCodeSlot = el('div');
+      box.append(left, copyCodeSlot);
+
+      UILib.createButton(copyCodeSlot, {
+        label: 'Copy Code',
+        variant: 'outline',
+        onClick: async () => {
+          try {
+            await navigator.clipboard.writeText(`${item.glyph} (${item.fullCode} | ${item.jsEscape})`);
+            UILib.toast({ title: 'Copied Code', message: `${item.fullCode}`, type: 'success', duration: 1400 });
+          } catch (_) {}
+        }
+      });
+    }
+
+    function updateView() {
+      $('alertSlot').innerHTML = '';
+      $('metaSlot').innerHTML = '';
+      $('countBadgeSlot').innerHTML = '';
+      $('headerBadgeSlot').innerHTML = '';
+      $('emojiGrid').innerHTML = '';
+
+      UILib.createBadge($('headerBadgeSlot'), {
+        text: `Catalog: ${baseCatalog.length}`,
+        variant: 'primary'
+      });
+
+      UILib.createBadge($('countBadgeSlot'), {
+        text: `${activeList.length} Shown`,
+        variant: 'success'
+      });
+
+      $('trayBox').textContent = tray.length ? tray.map(x => x.glyph).join('') : 'Click any emoji tile below to add to tray & inspect its code...';
+
+      const toneObj = SKIN_TONES.find(t => t.code === state.skinTone);
+      [
+        { text: `Tray: ${tray.length}`, variant: 'primary' },
+        { text: toneObj ? `Tone: ${toneObj.label}` : 'Tone: Default', variant: 'success' }
+      ].forEach(b => UILib.createBadge($('metaSlot'), b));
+
+      updateSelectedDetail();
+
+      if (!activeList.length) {
+        UILib.createAlert($('alertSlot'), {
+          title: 'No Matches',
+          message: 'Try clearing search or switching category/tone filters.',
+          type: 'warning'
+        });
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      activeList.forEach(item => {
+        const btn = el('button', 'emoji-tile');
+        btn.type = 'button';
+        btn.title = `${item.glyph}  ${item.fullCode}  (${item.jsEscape})`;
+
+        const glyphSpan = el('span', 'emoji-char', item.glyph);
+        const codeSpan = el('span', 'emoji-code', item.shortCode);
+        btn.append(glyphSpan, codeSpan);
+
+        btn.addEventListener('click', () => {
+          tray.push(item);
+          lastSelectedItem = item;
+          updateView();
+        });
+        frag.appendChild(btn);
+      });
+      $('emojiGrid').appendChild(frag);
+    }
+
+    function buildControls() {
+      const root = $('controlsSlot');
+      root.innerHTML = '';
+
+      const filterBox = el('div', 'split-box');
+      filterBox.appendChild(el('div', 'split-head', '🔍 Filter & Skin Tone'));
+
+      const searchSlot = el('div');
+      const catSlot = el('div');
+      const toneSlot = el('div');
+      filterBox.append(searchSlot, catSlot, toneSlot);
+
+      const loopBox = el('div', 'split-box');
+      loopBox.appendChild(el('div', 'split-head', '🔁 Multi-Codepoint & Order'));
+
+      const sortSlot = el('div');
+      const keycapSlot = el('div');
+      const zwjSlot = el('div');
+      const flagSlot = el('div');
+      loopBox.append(sortSlot, keycapSlot, zwjSlot, flagSlot);
+
+      const actionBox = el('div', 'split-box');
+      actionBox.appendChild(el('div', 'split-head', '⚡ Actions'));
+      const btnRow = el('div', 'one-row-btns two-cols');
+      actionBox.append(btnRow);
+
+      root.append(filterBox, loopBox, actionBox);
+
+      UILib.createInput(searchSlot, {
+        label: 'Search Emoji or Hex Code',
+        type: 'text',
+        placeholder: 'e.g. 1F680, 1F468, or 😀',
+        value: state.search,
+        onChange: val => {
+          state.search = String(val ?? '');
+          buildActiveList();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(catSlot, {
+        label: 'Category / Structure',
+        options: [
+          { label: '🌐 All Valid Emojis', value: 'all' },
+          { label: '1️⃣ Single Codepoint Only', value: 'single' },
+          { label: '🧩 Multi-Codepoint Only', value: 'multi' },
+          { label: '🖐️ Skin-Tone Compatible', value: 'toned_only' },
+          { label: '😀 Faces & Smileys', value: 'faces' },
+          { label: '🧑 People & Gestures', value: 'people' },
+          { label: '🐾 Animals & Nature', value: 'animals' },
+          { label: '🍔 Food & Drink', value: 'food' },
+          { label: '🚀 Travel & Places', value: 'travel' },
+          { label: '🎒 Objects & Activities', value: 'objects' },
+          { label: '✨ Symbols & Keycaps', value: 'symbols' },
+          { label: '🏁 Flags', value: 'flags' }
+        ],
+        value: state.typeFilter,
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          state.typeFilter = val || 'all';
+          buildActiveList();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(toneSlot, {
+        label: 'Skin Tone Sync',
+        options: [
+          { label: '🟡 Default Yellow', value: '' },
+          { label: '🏻 Light (U+1F3FB)', value: '\u{1F3FB}' },
+          { label: '🏼 Medium-Light (U+1F3FC)', value: '\u{1F3FC}' },
+          { label: '🏽 Medium (U+1F3FD)', value: '\u{1F3FD}' },
+          { label: '🏾 Medium-Dark (U+1F3FE)', value: '\u{1F3FE}' },
+          { label: '🏿 Dark (U+1F3FF)', value: '\u{1F3FF}' }
+        ],
+        value: state.skinTone,
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          state.skinTone = val ?? '';
+          if (lastSelectedItem) {
+            const match = baseCatalog.find(b =>
+              b.baseGlyph === lastSelectedItem.glyph ||
+              Object.values(b.tonedMap).includes(lastSelectedItem.glyph)
+            );
+            if (match) {
+              const g = (state.skinTone && match.tonedMap[state.skinTone]) ? match.tonedMap[state.skinTone] : match.baseGlyph;
+              lastSelectedItem = {
+                glyph: g,
+                fullCode: formatUnicodeHex(g),
+                shortCode: formatShortHex(g),
+                jsEscape: formatJsEscape(g),
+                htmlEntity: formatHtmlEntity(g)
+              };
+            }
+          }
+          buildActiveList();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(sortSlot, {
+        label: 'Sort Order',
+        options: [
+          { label: '🔢 Unicode Order', value: 'codepoint' },
+          { label: '🔄 Reverse Order', value: 'reverse' },
+          { label: '🎲 Shuffle', value: 'shuffle' }
+        ],
+        value: state.sortMode,
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          state.sortMode = val || 'codepoint';
+          buildActiveList();
+          updateView();
+        }
+      });
+
+      UILib.createSwitch(keycapSlot, {
+        label: 'Include Keycap Combos (#️⃣, 0️⃣–9️⃣)',
+        checked: state.includeKeycaps,
+        onChange: checked => {
+          state.includeKeycaps = Boolean(checked);
+          buildActiveList();
+          updateView();
+        }
+      });
+
+      UILib.createSwitch(zwjSlot, {
+        label: 'Include ZWJ Multi-Sequences (👨‍💻, 🐦‍🔥)',
+        checked: state.includeZwj,
+        onChange: checked => {
+          state.includeZwj = Boolean(checked);
+          buildActiveList();
+          updateView();
+        }
+      });
+
+      UILib.createSwitch(flagSlot, {
+        label: 'Include Regional Flag Pairs (🇵🇰, 🇺🇸)',
+        checked: state.includeFlags,
+        onChange: checked => {
+          state.includeFlags = Boolean(checked);
+          buildActiveList();
+          updateView();
+        }
+      });
+
+      const [shuffleWrap, resetWrap] = [el('div'), el('div')];
+      btnRow.append(shuffleWrap, resetWrap);
+
+      UILib.createButton(shuffleWrap, {
+        label: '🎲 Shuffle',
+        variant: 'primary',
+        onClick: () => {
+          state.sortMode = 'shuffle';
+          buildActiveList();
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: '🔄 Reset',
+        variant: 'secondary',
+        onClick: () => {
+          Object.assign(state, DEFAULTS);
+          tray = [];
+          lastSelectedItem = null;
+          buildActiveList();
+          buildControls();
+          updateView();
+        }
+      });
+    }
+
+    function buildTrayActions() {
+      const slot = $('trayActionsSlot');
+      slot.innerHTML = '';
+      const [copyWrap, clearWrap, exportWrap] = [el('div'), el('div'), el('div')];
+      slot.append(copyWrap, clearWrap, exportWrap);
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy Tray',
+        variant: 'primary',
+        onClick: async () => {
+          const text = tray.length ? tray.map(x => x.glyph).join('') : activeList.map(x => x.glyph).join('');
+          if (!text) return;
+          try {
+            await navigator.clipboard.writeText(text);
+            UILib.toast({
+              title: 'Copied',
+              message: tray.length ? 'Tray emojis copied.' : 'All shown emojis copied.',
+              type: 'success',
+              duration: 1500
+            });
+          } catch (_) {}
+        }
+      });
+
+      UILib.createButton(clearWrap, {
+        label: '🧹 Clear Tray',
+        variant: 'outline',
+        onClick: () => {
+          tray = [];
+          updateView();
+        }
+      });
+
+      UILib.createSelect(exportWrap, {
+        label: '',
+        options: [
+          { label: 'Export TXT + Codes', value: 'txt' },
+          { label: 'Export JSON + Codes', value: 'json' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          if (!val) return;
+          triggerExport(val);
+          buildTrayActions();
+        }
+      });
+    }
+
+    UILib.createAvatar($('avatarSlot'), { name: 'EP', size: '2.2rem' });
+    buildBaseCatalog();
+    buildActiveList();
+    buildControls();
+    buildTrayActions();
+    updateView();
+  </script>
+</body>
+</html>
+

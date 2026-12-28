@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Cleaner Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .header-actions {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .header-actions > * { flex-shrink: 0; white-space: nowrap; }
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      flex: 1;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .header-inner { justify-content: center; } }
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 540px;
+      max-height: 540px;
+    }
+    .pane-header {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .pane-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+    .pane-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.4rem; }
+    .editor-surface {
+      flex: 1;
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: hsl(var(--foreground));
+      background: hsl(var(--background) / 0.4);
+      outline: none;
+      overflow-y: auto;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      tab-size: 2;
+      min-height: 0;
+    }
+    .editor-surface:empty::before {
+      content: attr(data-placeholder);
+      color: hsl(var(--muted-foreground));
+      pointer-events: none;
+    }
+    .pane-footer {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .quick-transforms {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.2);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    #alertBox:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Text Cleaner Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="settingsControls1"></section>
+    <section class="toolbar-card" id="settingsControls2"></section>
+
+    <section class="workspace">
+      <!-- Input Pane -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Raw Text Input</span>
+            <span id="inputBadge"></span>
+          </div>
+          <div class="pane-actions" id="inputActions"></div>
+        </div>
+        <div id="sourceEditor" class="editor-surface" contenteditable="true" spellcheck="false"
+             data-placeholder="Paste messy text, code snippets with extra whitespace, HTML tags, or duplicate lines here..."></div>
+        <div class="pane-footer">
+          <span id="sourceStats">0 chars · 0 lines</span>
+          <span id="sourceTypeHint">UTF-8 String</span>
+        </div>
+      </div>
+
+      <!-- Output Pane -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="outputLabel">Cleaned Output</span>
+            <span id="outputBadge"></span>
+          </div>
+          <div class="pane-actions" id="outputActions"></div>
+        </div>
+        <div class="quick-transforms" id="quickTransformToolbar"></div>
+        <div id="outputEditor" class="editor-surface" contenteditable="false"
+             data-placeholder="Cleaned text will appear here instantly..."></div>
+        <div class="pane-footer">
+          <span id="outputStats">0 chars · 0 lines</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLE_TEXT = `   Hello   World!    \n\n\nThis is a messy text snippet with   extra spaces, duplicate lines, and HTML tags like <p><span>embedded</span></p>.\nDuplicate Line\nDuplicate Line\n\nhttp://example.com/path?query=1`;
+
+    const state = {
+      trimSpaces: true,
+      removeEmptyLines: true,
+      removeHtmlTags: false,
+      removeDuplicates: false,
+      stripAccents: false,
+      outputText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function showError(msg) {
+      const box = $('alertBox');
+      box.innerHTML = '';
+      if (!msg) return;
+      UILib.createAlert(box, { title: 'Notice', message: msg, type: 'danger' });
+    }
+
+    function countLines(str) {
+      if (!str) return 0;
+      return str.split(/\r\n|\r|\n/).length;
+    }
+
+    function cleanText(text) {
+      if (!text) return '';
+      let res = text;
+
+      if (state.removeHtmlTags) {
+        res = res.replace(/<\/?[^>]+(>|$)/g, '');
+      }
+
+      let lines = res.split(/\r\n|\r|\n/);
+
+      if (state.trimSpaces) {
+        lines = lines.map(line => line.replace(/\s+/g, ' ').trim());
+      }
+
+      if (state.removeEmptyLines) {
+        lines = lines.filter(line => line.trim() !== '');
+      }
+
+      if (state.removeDuplicates) {
+        const seen = new Set();
+        lines = lines.filter(line => {
+          const key = line.trim();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      }
+
+      res = lines.join('\n');
+
+      if (state.stripAccents) {
+        res = res.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      }
+
+      return res;
+    }
+
+    function processCleaning() {
+      const src = $('sourceEditor').innerText;
+      $('sourceStats').textContent = `${src.length.toLocaleString()} chars · ${countLines(src)} lines`;
+      showError('');
+
+      if (!src.trim()) {
+        state.outputText = '';
+        $('outputEditor').innerText = '';
+        $('outputStats').textContent = '0 chars · 0 lines';
+        $('statusText').textContent = 'Ready';
+        return;
+      }
+
+      const res = cleanText(src);
+      state.outputText = res;
+      $('outputEditor').innerText = res;
+
+      $('outputStats').textContent = `${res.length.toLocaleString()} chars · ${countLines(res)} lines`;
+      $('statusText').textContent = 'Cleaned successfully';
+    }
+
+    function syncBadges() {
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: 'CLEANER STUDIO', variant: 'primary' });
+
+      $('inputBadge').innerHTML = '';
+      UILib.createBadge($('inputBadge'), { text: 'Raw', variant: 'secondary' });
+
+      $('outputBadge').innerHTML = '';
+      UILib.createBadge($('outputBadge'), { text: 'Sanitized', variant: 'success' });
+    }
+
+    function buildControls() {
+      $('headerControls').innerHTML = '';
+      $('settingsControls1').innerHTML = '';
+      $('settingsControls2').innerHTML = '';
+      $('inputActions').innerHTML = '';
+      $('outputActions').innerHTML = '';
+      $('quickTransformToolbar').innerHTML = '';
+
+      // Header Actions
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample',
+        variant: 'outline',
+        onClick: () => {
+          $('sourceEditor').innerText = SAMPLE_TEXT;
+          processCleaning();
+          UILib.toast({ title: 'Sample Loaded', message: 'Messy sample text ready for cleaning.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Studio',
+            message: 'Clear input and restore default cleaning settings?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, {
+                trimSpaces: true,
+                removeEmptyLines: true,
+                removeHtmlTags: false,
+                removeDuplicates: false,
+                stripAccents: false,
+                outputText: ''
+              });
+              $('sourceEditor').innerText = '';
+              showError('');
+              buildControls();
+              processCleaning();
+            }
+          });
+        }
+      });
+
+      // Settings Toolbar Switches
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Collapse Multiple Spaces & Trim',
+        checked: state.trimSpaces,
+        onChange: (v) => { state.trimSpaces = v; processCleaning(); }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Remove Empty Lines',
+        checked: state.removeEmptyLines,
+        onChange: (v) => { state.removeEmptyLines = v; processCleaning(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'Strip HTML Tags',
+        checked: state.removeHtmlTags,
+        onChange: (v) => { state.removeHtmlTags = v; processCleaning(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'Remove Duplicate Lines',
+        checked: state.removeDuplicates,
+        onChange: (v) => { state.removeDuplicates = v; processCleaning(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'Strip Diacritics / Accents',
+        checked: state.stripAccents,
+        onChange: (v) => { state.stripAccents = v; processCleaning(); }
+      });
+
+      // Quick Action Buttons
+      UILib.createButton($('quickTransformToolbar'), {
+        label: 'Quick Clean All',
+        variant: 'primary',
+        size: 'sm',
+        onClick: () => {
+          state.trimSpaces = true;
+          state.removeEmptyLines = true;
+          state.removeHtmlTags = true;
+          buildControls();
+          processCleaning();
+          UILib.toast({ title: 'Cleaned', message: 'Applied standard whitespace and HTML cleanup.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('quickTransformToolbar'), {
+        label: 'Deduplicate Lines',
+        variant: 'outline',
+        size: 'sm',
+        onClick: () => {
+          state.removeDuplicates = true;
+          buildControls();
+          processCleaning();
+          UILib.toast({ title: 'Deduplicated', message: 'Removed duplicate lines.', type: 'success', duration: 1500 });
+        }
+      });
+
+      // Input Actions
+      UILib.createButton($('inputActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => {
+          $('sourceEditor').innerText = '';
+          showError('');
+          processCleaning();
+        }
+      });
+
+      // Output Actions
+      UILib.createButton($('outputActions'), {
+        label: 'Use as Input',
+        variant: 'secondary',
+        onClick: () => {
+          if (!state.outputText) return;
+          $('sourceEditor').innerText = state.outputText;
+          processCleaning();
+          UILib.toast({ title: 'Swapped', message: 'Cleaned output moved to source input.', type: 'info', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to copy yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          await navigator.clipboard.writeText(state.outputText);
+          UILib.toast({ title: 'Copied', message: 'Cleaned text copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to download yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          UILib.promptDownload({
+            title: 'Download Cleaned Text',
+            defaultName: 'cleaned-text.txt',
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.outputText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || 'cleaned-text.txt';
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 2000 });
+            }
+          });
+        }
+      });
+
+      syncBadges();
+    }
+
+    $('sourceEditor').addEventListener('input', processCleaning);
+    $('sourceEditor').addEventListener('paste', () => setTimeout(processCleaning, 0));
+
+    $('sourceEditor').innerText = SAMPLE_TEXT;
+    buildControls();
+    processCleaning();
+  </script>
+</body>
+</html>

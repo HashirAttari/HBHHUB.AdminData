@@ -1,0 +1,12 @@
+{
+  "title": "Dice Roller",
+  "description": "Roll polyhedral RPG dice (d4 through d100) and custom pools with modifiers, totals, and roll history.",
+  "keywords": [
+    "dice roller",
+    "dice roller online",
+    "dice utility",
+    "bundle: dice-roller",
+    "css gradients/shadows"
+  ],
+  "emoji_icon": "🎲"
+}

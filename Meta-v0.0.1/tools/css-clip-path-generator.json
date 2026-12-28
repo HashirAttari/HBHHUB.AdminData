@@ -1,0 +1,12 @@
+{
+  "title": "Clip-path Generator",
+  "description": "Create polygon, circle, and inset CSS clip-path masks interactively with copyable coordinates.",
+  "keywords": [
+    "css clip path generator",
+    "css clip path generator online",
+    "css utility",
+    "bundle: css-clip-path-generator",
+    "svg export"
+  ],
+  "emoji_icon": "🛠️"
+}

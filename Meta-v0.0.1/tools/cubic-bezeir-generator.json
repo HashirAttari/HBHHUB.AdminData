@@ -1,0 +1,12 @@
+{
+  "title": "Bezier & Easing Curve Editor",
+  "description": "Edit cubic-bezier easing curves on an interactive graph and compare motion speeds side by side.",
+  "keywords": [
+    "cubic bezeir generator",
+    "cubic bezier generator online",
+    "cubic utility",
+    "bundle: cubic-bezeir-generator",
+    "svg export"
+  ],
+  "emoji_icon": "📈"
+}

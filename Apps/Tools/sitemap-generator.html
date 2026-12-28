@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XML Sitemap Generator</title>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.15rem 1.35rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+    }
+    .brand-group { display: flex; align-items: center; gap: 0.85rem; }
+    .brand-title { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { margin: 0.2rem 0 0; font-size: 0.875rem; color: hsl(var(--muted-foreground)); }
+    .header-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .header-actions > div {
+      flex: 0 0 auto;
+      flex-shrink: 0;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .main-grid { grid-template-columns: minmax(0, 1fr); } }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .form-stack { display: flex; flex-direction: column; gap: 0.9rem; }
+    .row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
+    @media (max-width: 600px) { .row-2 { grid-template-columns: minmax(0, 1fr); } }
+    .box-card {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+    .section-label { font-size: 0.875rem; font-weight: 600; }
+    .preview-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 460px;
+      overflow-y: auto;
+      color: hsl(var(--foreground));
+    }
+    .preview-actions, .stats-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    .empty-state {
+      text-align: center;
+      padding: 1.25rem;
+      border: 1px dashed hsl(var(--border));
+      border-radius: var(--radius);
+      color: hsl(var(--muted-foreground));
+      font-size: 0.875rem;
+    }
+    #urlsAccordionSlot .ui-acc-h { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; }
+    #urlsAccordionSlot .ui-acc-h > span:first-child { flex: 1 1 auto; min-width: 0; display: flex; }
+    .acc-head-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex: 1 1 auto; min-width: 0; }
+    .acc-head-title { font-weight: 600; font-size: 0.84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .acc-del { flex: 0 0 auto; }
+    .acc-del button { background: transparent !important; border-color: transparent !important; box-shadow: none !important; padding: 0.15rem 0.35rem; min-height: auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <div id="brandAvatar"></div>
+        <div>
+          <h1 class="brand-title">🗺️ XML Sitemap Generator</h1>
+          <p class="brand-sub">Build SEO-ready XML sitemaps with custom priorities, change frequencies &amp; lastmod dates.</p>
+        </div>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel" aria-label="Sitemap Configuration">
+        <h2 class="panel-title"><span>⚙️ Sitemap &amp; URL Settings</span></h2>
+        <div id="controlsRoot"></div>
+      </section>
+
+      <aside class="panel" aria-label="Generated XML Preview">
+        <h2 class="panel-title">
+          <span>📄 Generated sitemap.xml</span>
+          <span id="statusBadgeSlot"></span>
+        </h2>
+        <div class="stats-row" id="statsSlot"></div>
+        <div class="preview-box" id="previewBox"></div>
+        <div class="preview-actions" id="previewActions"></div>
+        <div id="validationSlot"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const CHANGEFREQ_OPTIONS = [
+      { label: 'Always', value: 'always' },
+      { label: 'Hourly', value: 'hourly' },
+      { label: 'Daily', value: 'daily' },
+      { label: 'Weekly', value: 'weekly' },
+      { label: 'Monthly', value: 'monthly' },
+      { label: 'Yearly', value: 'yearly' },
+      { label: 'Never', value: 'never' }
+    ];
+
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+
+    const PRESETS = {
+      website: {
+        baseUrl: 'https://example.com',
+        includeLastmod: true,
+        includeChangefreq: true,
+        includePriority: true,
+        defaultChangefreq: 'weekly',
+        defaultPriority: 0.7,
+        entries: [
+          { id: 1, path: '/', lastmod: todayStr(), changefreq: 'daily', priority: 1.0 },
+          { id: 2, path: '/about', lastmod: todayStr(), changefreq: 'monthly', priority: 0.8 },
+          { id: 3, path: '/services', lastmod: todayStr(), changefreq: 'weekly', priority: 0.8 },
+          { id: 4, path: '/contact', lastmod: todayStr(), changefreq: 'monthly', priority: 0.6 }
+        ]
+      },
+      blog: {
+        baseUrl: 'https://blog.example.com',
+        includeLastmod: true,
+        includeChangefreq: true,
+        includePriority: true,
+        defaultChangefreq: 'weekly',
+        defaultPriority: 0.7,
+        entries: [
+          { id: 1, path: '/', lastmod: todayStr(), changefreq: 'daily', priority: 1.0 },
+          { id: 2, path: '/posts/getting-started', lastmod: todayStr(), changefreq: 'weekly', priority: 0.8 },
+          { id: 3, path: '/categories/guides', lastmod: todayStr(), changefreq: 'weekly', priority: 0.7 }
+        ]
+      },
+      store: {
+        baseUrl: 'https://shop.example.com',
+        includeLastmod: true,
+        includeChangefreq: true,
+        includePriority: true,
+        defaultChangefreq: 'daily',
+        defaultPriority: 0.8,
+        entries: [
+          { id: 1, path: '/', lastmod: todayStr(), changefreq: 'daily', priority: 1.0 },
+          { id: 2, path: '/collections/featured', lastmod: todayStr(), changefreq: 'daily', priority: 0.9 },
+          { id: 3, path: '/products/wireless-headphones', lastmod: todayStr(), changefreq: 'weekly', priority: 0.8 }
+        ]
+      }
+    };
+
+    let state = structuredClone(PRESETS.website);
+    let nextEntryId = 5;
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+
+    const escapeXml = str => String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+
+    const normalizeBaseUrl = raw => {
+      const s = String(raw || '').trim();
+      if (!s) return 'https://example.com';
+      const withProto = /^https?:\/\//i.test(s) ? s : 'https://' + s.replace(/^\/+/, '');
+      return withProto.replace(/\/+$/, '');
+    };
+
+    const buildFullLoc = (base, rawEntry) => {
+      const trimmed = String(rawEntry || '').trim();
+      if (!trimmed) return normalizeBaseUrl(base) + '/';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      const cleanPath = trimmed.startsWith('/') ? trimmed : '/' + trimmed;
+      return normalizeBaseUrl(base) + cleanPath;
+    };
+
+    function generateSitemapXml() {
+      const base = normalizeBaseUrl(state.baseUrl);
+      const entries = (state.entries || []).filter(e => String(e.path || '').trim() !== '');
+      const locs = entries.length ? entries : [{ path: '/', lastmod: todayStr(), changefreq: state.defaultChangefreq, priority: state.defaultPriority }];
+
+      const urlBlocks = locs.map(item => {
+        const loc = escapeXml(buildFullLoc(base, item.path));
+        const lines = ['  <url>', `    <loc>${loc}</loc>`];
+        if (state.includeLastmod && item.lastmod) lines.push(`    <lastmod>${escapeXml(item.lastmod)}</lastmod>`);
+        if (state.includeChangefreq && (item.changefreq || state.defaultChangefreq)) {
+          lines.push(`    <changefreq>${escapeXml(item.changefreq || state.defaultChangefreq)}</changefreq>`);
+        }
+        if (state.includePriority) {
+          const pri = Number(item.priority ?? state.defaultPriority ?? 0.5);
+          lines.push(`    <priority>${Math.max(0, Math.min(1, pri)).toFixed(1)}</priority>`);
+        }
+        lines.push('  </url>');
+        return lines.join('\n');
+      });
+
+      return [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        ...urlBlocks,
+        '</urlset>'
+      ].join('\n') + '\n';
+    }
+
+    function validateSitemap() {
+      const issues = [];
+      try {
+        const u = new URL(normalizeBaseUrl(state.baseUrl));
+        if (!/^https?:$/i.test(u.protocol)) issues.push('Base URL must use HTTP or HTTPS.');
+      } catch (_) {
+        issues.push('Base URL is not a valid URL.');
+      }
+
+      const seen = new Set();
+      (state.entries || []).forEach((item, idx) => {
+        const full = buildFullLoc(state.baseUrl, item.path);
+        const key = full.toLowerCase();
+        if (seen.has(key)) issues.push(`Duplicate URL "${full}" in Entry #${idx + 1}.`);
+        seen.add(key);
+        try {
+          new URL(full);
+        } catch (_) {
+          issues.push(`Invalid URL "${full}" in Entry #${idx + 1}.`);
+        }
+      });
+
+      if ((state.entries || []).length > 50000) {
+        issues.push('XML sitemaps should contain at most 50,000 URLs.');
+      }
+      return issues;
+    }
+
+    function updatePreview() {
+      $('previewBox').textContent = generateSitemapXml();
+      const issues = validateSitemap();
+      const validCount = (state.entries || []).filter(e => String(e.path || '').trim() !== '').length;
+
+      $('statusBadgeSlot').innerHTML = '';
+      UILib.createBadge($('statusBadgeSlot'), {
+        text: issues.length ? `${issues.length} Warning${issues.length > 1 ? 's' : ''}` : 'Valid XML',
+        variant: issues.length ? 'danger' : 'success'
+      });
+
+      $('statsSlot').innerHTML = '';
+      [
+        { text: `URLs: ${validCount}`, variant: 'primary' },
+        { text: `Base: ${normalizeBaseUrl(state.baseUrl).replace(/^https?:\/\//i, '')}`, variant: 'success' },
+        { text: `Tags: ${[state.includeLastmod && 'lastmod', state.includeChangefreq && 'changefreq', state.includePriority && 'priority'].filter(Boolean).join(', ') || 'loc only'}`, variant: 'primary' }
+      ].forEach(b => UILib.createBadge($('statsSlot'), b));
+
+      $('validationSlot').innerHTML = '';
+      UILib.createAlert($('validationSlot'), issues.length
+        ? { title: 'Sitemap Check', message: issues.join(' • '), type: 'warning' }
+        : { title: 'Ready to Submit', message: 'Upload sitemap.xml to your domain root and submit it in Google Search Console.', type: 'success' });
+    }
+
+    function buildEntryContent(item, idx, titleNode) {
+      const body = el('div', 'form-stack');
+      const syncTitle = () => {
+        titleNode.textContent = `#${idx + 1} — ${item.path || '/'}`;
+      };
+
+      UILib.createInput(body, {
+        label: 'Path or Full URL',
+        type: 'text',
+        placeholder: '/blog/post-title',
+        value: item.path,
+        onChange: val => { item.path = val; syncTitle(); updatePreview(); }
+      });
+
+      const row = el('div', 'row-2');
+      const [freqCol, dateCol] = [el('div'), el('div')];
+      row.append(freqCol, dateCol);
+
+      UILib.createSelect(freqCol, {
+        label: 'Change Frequency',
+        options: CHANGEFREQ_OPTIONS,
+        value: item.changefreq || state.defaultChangefreq,
+        searchable: false,
+        showClear: false,
+        onChange: val => { item.changefreq = val || state.defaultChangefreq; updatePreview(); }
+      });
+
+      UILib.createDateTimePicker(dateCol, {
+        label: 'Last Modified',
+        mode: 'date',
+        value: item.lastmod || todayStr(),
+        onChange: val => { if (val) { item.lastmod = val; updatePreview(); } }
+      });
+
+      const priCol = el('div');
+      UILib.createSlider(priCol, {
+        label: 'Priority',
+        min: 0,
+        max: 1,
+        step: 0.1,
+        value: Number(item.priority ?? state.defaultPriority ?? 0.5),
+        onChange: val => { item.priority = Number(val); updatePreview(); }
+      });
+
+      body.append(row, priCol);
+      return body;
+    }
+
+    function buildControls() {
+      const root = $('controlsRoot');
+      root.innerHTML = '';
+      const stack = el('div', 'form-stack');
+
+      // Site & Defaults Card
+      const siteCard = el('div', 'box-card');
+      siteCard.appendChild(el('span', 'section-label', '🌐 Site & Default Directives'));
+
+      UILib.createInput(siteCard, {
+        label: 'Website Base URL',
+        type: 'text',
+        placeholder: 'https://example.com',
+        value: state.baseUrl,
+        onChange: val => { state.baseUrl = val; updatePreview(); }
+      });
+
+      UILib.createTagInput(siteCard, {
+        label: 'Bulk Add Paths (Press Enter to append URLs)',
+        tags: [],
+        placeholder: '/pricing, /faq, /blog...',
+        onChange: tags => {
+          if (!tags.length) return;
+          tags.forEach(t => {
+            const clean = String(t || '').trim();
+            if (clean) state.entries.push({ id: nextEntryId++, path: clean, lastmod: todayStr(), changefreq: state.defaultChangefreq, priority: state.defaultPriority });
+          });
+          buildControls();
+          updatePreview();
+        }
+      });
+
+      const togglesRow = el('div', 'row-2');
+      const [lastmodSlot, freqSlot, priSlot] = [el('div'), el('div'), el('div')];
+      const toggleWrap = el('div', 'form-stack');
+      toggleWrap.append(lastmodSlot, freqSlot, priSlot);
+      siteCard.appendChild(toggleWrap);
+
+      UILib.createCheckbox(lastmodSlot, {
+        label: 'Include <lastmod>',
+        checked: state.includeLastmod,
+        onChange: chk => { state.includeLastmod = chk; updatePreview(); }
+      });
+      UILib.createCheckbox(freqSlot, {
+        label: 'Include <changefreq>',
+        checked: state.includeChangefreq,
+        onChange: chk => { state.includeChangefreq = chk; updatePreview(); }
+      });
+      UILib.createCheckbox(priSlot, {
+        label: 'Include <priority>',
+        checked: state.includePriority,
+        onChange: chk => { state.includePriority = chk; updatePreview(); }
+      });
+
+      const defRow = el('div', 'row-2');
+      const [defFreqSlot, defPriSlot] = [el('div'), el('div')];
+      defRow.append(defFreqSlot, defPriSlot);
+      siteCard.appendChild(defRow);
+
+      UILib.createSelect(defFreqSlot, {
+        label: 'Default Frequency',
+        options: CHANGEFREQ_OPTIONS,
+        value: state.defaultChangefreq,
+        searchable: false,
+        showClear: false,
+        onChange: val => { state.defaultChangefreq = val || 'weekly'; updatePreview(); }
+      });
+
+      UILib.createSlider(defPriSlot, {
+        label: 'Default Priority',
+        min: 0,
+        max: 1,
+        step: 0.1,
+        value: Number(state.defaultPriority ?? 0.7),
+        onChange: val => { state.defaultPriority = Number(val); updatePreview(); }
+      });
+
+      stack.appendChild(siteCard);
+
+      // URL Entries wrapped in Accordion
+      const listHead = el('div', 'section-head');
+      const addBtnWrap = el('div');
+      listHead.append(el('span', 'section-label', '🔗 Sitemap URL Entries'), addBtnWrap);
+      stack.appendChild(listHead);
+
+      UILib.createButton(addBtnWrap, {
+        label: '+ Add URL',
+        variant: 'primary',
+        onClick: () => {
+          state.entries.push({
+            id: nextEntryId++,
+            path: `/page-${nextEntryId - 1}`,
+            lastmod: todayStr(),
+            changefreq: state.defaultChangefreq,
+            priority: state.defaultPriority
+          });
+          buildControls();
+          updatePreview();
+        }
+      });
+
+      const accSlot = el('div');
+      accSlot.id = 'urlsAccordionSlot';
+
+      if (!state.entries.length) {
+        accSlot.appendChild(el('div', 'empty-state', 'No URLs added yet. Click "+ Add URL" or enter paths above.'));
+      } else {
+        const items = state.entries.map((item, idx) => {
+          const headRow = el('div', 'acc-head-row');
+          const titleNode = el('span', 'acc-head-title', `#${idx + 1} — ${item.path || '/'}`);
+          const delWrap = el('div', 'acc-del');
+          delWrap.addEventListener('click', e => e.stopPropagation());
+          UILib.createButton(delWrap, {
+            label: '🗑️',
+            variant: 'outline',
+            onClick: () => {
+              state.entries.splice(idx, 1);
+              buildControls();
+              updatePreview();
+            }
+          });
+          headRow.append(titleNode, delWrap);
+          return { title: headRow, content: buildEntryContent(item, idx, titleNode) };
+        });
+        UILib.createAccordion(accSlot, items);
+      }
+
+      stack.appendChild(accSlot);
+      root.appendChild(stack);
+    }
+
+    function buildHeaderAndActions() {
+      $('brandAvatar').innerHTML = '';
+      UILib.createAvatar($('brandAvatar'), { name: 'XML Sitemap', size: '2.5rem' });
+
+      const headerActions = $('headerActions');
+      headerActions.innerHTML = '';
+      const [tplWrap, resetWrap] = [el('div'), el('div')];
+      headerActions.append(tplWrap, resetWrap);
+
+      UILib.createSelect(tplWrap, {
+        label: '',
+        options: [
+          { label: 'Load Template…', value: '' },
+          { label: '🌐 Standard Website', value: 'website' },
+          { label: '✍️ Blog / Editorial', value: 'blog' },
+          { label: '🛒 E-Commerce Store', value: 'store' }
+        ],
+        value: '',
+        searchable: false,
+        showClear: false,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          state = structuredClone(PRESETS[val]);
+          nextEntryId = state.entries.length + 1;
+          buildControls();
+          updatePreview();
+          UILib.toast({ title: 'Template Loaded', message: `Applied "${val}" preset.`, type: 'info', duration: 2500 });
+          buildHeaderAndActions();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: 'Reset',
+        variant: 'outline',
+        onClick: () => UILib.modal({
+          title: 'Reset Sitemap Generator?',
+          message: 'Restore default website URLs and sitemap settings?',
+          confirmText: 'Reset',
+          cancelText: 'Cancel',
+          onConfirm: () => {
+            state = structuredClone(PRESETS.website);
+            nextEntryId = state.entries.length + 1;
+            buildControls();
+            updatePreview();
+            UILib.toast({ title: 'Reset Complete', message: 'Restored default sitemap.', type: 'success', duration: 2500 });
+          }
+        })
+      });
+
+      const previewActions = $('previewActions');
+      previewActions.innerHTML = '';
+      const copyBtn = UILib.createButton(previewActions, {
+        label: '📋 Copy',
+        variant: 'primary',
+        onClick: async () => {
+          try {
+            await navigator.clipboard.writeText(generateSitemapXml());
+            UILib.toast({ title: 'Copied', message: 'sitemap.xml copied to clipboard.', type: 'success', duration: 2500 });
+          } catch (_) {
+            UILib.toast({ title: 'Copy Failed', message: 'Copy manually from the preview box.', type: 'error', duration: 3000 });
+          }
+        }
+      });
+      if (copyBtn) UILib.addTooltip(copyBtn, 'Copy complete sitemap.xml');
+
+      UILib.createButton(previewActions, {
+        label: '💾 Download',
+        variant: 'secondary',
+        onClick: () => UILib.promptDownload({
+          title: 'Save Sitemap',
+          defaultName: 'sitemap.xml',
+          onConfirm: fileName => {
+            const name = (fileName || 'sitemap.xml').trim() || 'sitemap.xml';
+            const url = URL.createObjectURL(new Blob([generateSitemapXml()], { type: 'application/xml;charset=utf-8' }));
+            const a = Object.assign(document.createElement('a'), { href: url, download: name });
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            UILib.toast({ title: 'Downloaded', message: `Saved ${name}`, type: 'success', duration: 2500 });
+          }
+        })
+      });
+    }
+
+    buildHeaderAndActions();
+    buildControls();
+    updatePreview();
+  </script>
+</body>
+</html>
+

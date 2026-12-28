@@ -1,0 +1,12 @@
+{
+  "title": "Text Case Converter (Text Analyzer & Processor Studio)",
+  "description": "Transform text across camelCase, snake_case, kebab-case, Title Case, and UPPER/lower casing.",
+  "keywords": [
+    "text case converter",
+    "text case converter online",
+    "text utility",
+    "bundle: text-analyzer,text-case-converter",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

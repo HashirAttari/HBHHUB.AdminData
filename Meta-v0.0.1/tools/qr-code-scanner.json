@@ -1,0 +1,12 @@
+{
+  "title": "QR Code Scanner (QR Code Generator & Scanner)",
+  "description": "Scan QR codes from images or camera input to extract links and structured payloads.",
+  "keywords": [
+    "qr code scanner",
+    "qr code scanner online",
+    "qr utility",
+    "bundle: qr-code-generator,qr-code-scanner",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🛠️"
+}

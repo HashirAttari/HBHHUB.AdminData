@@ -1,0 +1,12 @@
+{
+  "title": "Loan Calculator Studio",
+  "description": "Calculate monthly loan installments, total interest, and amortization schedules from principal and rate.",
+  "keywords": [
+    "loan calculator",
+    "loan calculator online",
+    "loan utility",
+    "bundle: loan-calculator",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

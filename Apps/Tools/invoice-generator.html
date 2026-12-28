@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invoice Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box}
+    body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.45;overflow-x:hidden}
+    .topbar{position:sticky;top:0;z-index:20;background:hsl(var(--card)/0.92);backdrop-filter:blur(8px);border-bottom:1px solid hsl(var(--border));padding:0.7rem 1.1rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.6rem}
+    .brand{display:flex;align-items:center;gap:0.6rem;min-width:0}
+    .brand-mark{width:2.1rem;height:2.1rem;border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground,var(--background)));display:grid;place-items:center;font-weight:800;flex-shrink:0}
+    .brand-title{margin:0;font-size:1rem;font-weight:800}
+    .brand-sub{margin:0;font-size:0.72rem;color:hsl(var(--foreground)/0.65)}
+    .row-flex{display:flex;flex-wrap:wrap;align-items:center;gap:0.45rem}
+    .shell{max-width:1380px;margin:0 auto;padding:0.9rem 1.1rem 2rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:1rem;align-items:start}
+    @media(max-width:960px){.shell{grid-template-columns:1fr;padding:0.75rem 0.85rem 1.8rem}}
+    .card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:0.9rem;display:flex;flex-direction:column;gap:0.75rem;min-width:0}
+    .card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding-bottom:0.5rem;border-bottom:1px solid hsl(var(--border))}
+    .card-title{margin:0;font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em}
+    .stack{display:flex;flex-direction:column;gap:0.65rem;width:100%}
+    .slot{width:100%;min-width:0}
+    .acc-header-custom{display:flex;align-items:center;justify-content:space-between;width:100%;gap:0.5rem;padding-right:0.5rem}
+    .acc-header-title{font-weight:600;font-size:0.84rem;word-break:break-word;min-width:0;flex:1}
+    .acc-del-btn{background:transparent;border:1px solid hsl(0 84% 60% / 0.3);border-radius:4px;padding:0.15rem 0.45rem;color:hsl(0 84% 60%);cursor:pointer;font-size:0.7rem;font-weight:600;white-space:nowrap;flex-shrink:0;z-index:5}
+    .acc-del-btn:hover{background:hsl(0 84% 60% / 0.1)}
+    .sheet{background:hsl(var(--background));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:1.25rem;display:flex;flex-direction:column;gap:1rem}
+    @media(max-width:560px){.sheet{padding:0.85rem}}
+    .inv-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0.75rem;padding-bottom:0.8rem;border-bottom:1px solid hsl(var(--border))}
+    .inv-parties{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.8rem}
+    .tbl-wrap{width:100%;overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:0.82rem}
+    th,td{padding:0.5rem 0.45rem;border-bottom:1px solid hsl(var(--border));text-align:left}
+    th{font-size:0.72rem;text-transform:uppercase;letter-spacing:0.04em;color:hsl(var(--foreground)/0.65)}
+    .num{text-align:right;font-variant-numeric:tabular-nums}
+    .totals{margin-left:auto;width:100%;max-width:290px;display:flex;flex-direction:column;gap:0.35rem;font-size:0.84rem}
+    .tot-row{display:flex;justify-content:space-between;gap:0.5rem}
+    .tot-grand{font-weight:800;font-size:0.98rem;padding-top:0.45rem;border-top:1px solid hsl(var(--border))}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .muted{font-size:0.75rem;color:hsl(var(--foreground)/0.65)}
+    @media print{
+      .topbar,.shell>section:first-child,#topbar-actions,.no-print{display:none!important}
+      body{background:#fff;color:#000}
+      .shell{display:block;padding:0;max-width:none}
+      .card,.sheet{border:none;padding:0}
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">IN</div>
+      <div>
+        <h1 class="brand-title">Invoice Generator</h1>
+        <p class="brand-sub">Itemized Billing, Tax &amp; Discount Calculator</p>
+      </div>
+    </div>
+    <div id="topbar-actions" class="row-flex"></div>
+  </header>
+
+  <main class="shell">
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Invoice Builder</h2>
+        <div id="status-badges" class="row-flex"></div>
+      </div>
+      <div id="alert-slot"></div>
+      <div id="builder-tabs"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Live Invoice Preview</h2>
+        <span class="muted mono" id="preview-code"></span>
+      </div>
+      <div id="invoice-preview-slot"></div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULTS = () => ({
+      invoiceNo: 'INV-2026-014',
+      issueDate: '2026-11-20',
+      dueDate: '2026-12-05',
+      currency: 'USD',
+      currencySymbol: '$',
+      accentColor: '#2563eb',
+      senderName: 'Northstar Studio LLC',
+      senderContact: 'billing@northstar.dev • Karachi, PK',
+      clientName: 'Acme Digital Corp',
+      clientContact: 'ap@acmedigital.io • Austin, TX',
+      taxPct: 10,
+      discountPct: 5,
+      paid: false,
+      notes: 'Payment due within 15 days. Thank you for your business.',
+      tags: ['web-dev', 'q4'],
+      items: [
+        { desc: 'UI Component System & Design Tokens', qty: 1, rate: 850, isOpen: true },
+        { desc: 'Frontend Integration & QA (Hours)', qty: 6, rate: 75, isOpen: false }
+      ]
+    });
+
+    let state = DEFAULTS();
+    const itemHeaderNodes = [];
+    const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const sym = () => (state.currencySymbol || '').trim() || (state.currency || '').trim() || '$';
+    const fmt = n => `${sym()}${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    function calcTotals() {
+      const subtotal = state.items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.rate) || 0), 0);
+      const discount = subtotal * ((Number(state.discountPct) || 0) / 100);
+      const taxable = Math.max(0, subtotal - discount);
+      const tax = taxable * ((Number(state.taxPct) || 0) / 100);
+      return { subtotal, discount, tax, total: taxable + tax };
+    }
+
+    function setAlert(title, message, type = 'warning') {
+      const slot = document.getElementById('alert-slot');
+      slot.innerHTML = '';
+      if (message) UILib.createAlert(slot, { title, message, type });
+    }
+
+    function syncItemLabels() {
+      state.items.forEach((it, idx) => {
+        if (itemHeaderNodes[idx]) {
+          itemHeaderNodes[idx].textContent = `Item #${idx + 1}: ${(it.desc || '').trim() || 'Untitled'} (${fmt((Number(it.qty) || 0) * (Number(it.rate) || 0))})`;
+        }
+      });
+    }
+
+    function downloadText(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 800);
+    }
+
+    function buildInvoiceText() {
+      const t = calcTotals();
+      return [
+        `${state.senderName} — ${state.invoiceNo}`,
+        `Issue: ${state.issueDate} | Due: ${state.dueDate} | Status: ${state.paid ? 'PAID' : 'UNPAID'}`,
+        `Bill To: ${state.clientName} (${state.clientContact})`,
+        '----------------------------------------',
+        ...state.items.map((it, i) => `${i + 1}. ${it.desc || 'Item'} — ${it.qty} x ${fmt(it.rate)} = ${fmt(it.qty * it.rate)}`),
+        '----------------------------------------',
+        `Subtotal: ${fmt(t.subtotal)}`,
+        `Discount (${state.discountPct}%): -${fmt(t.discount)}`,
+        `Tax (${state.taxPct}%): +${fmt(t.tax)}`,
+        `Total: ${fmt(t.total)}`,
+        state.notes ? `\nNotes: ${state.notes}` : ''
+      ].join('\n');
+    }
+
+    function renderPreview() {
+      syncItemLabels();
+      const t = calcTotals();
+      document.getElementById('preview-code').textContent = `${state.invoiceNo} • ${state.currency || sym()}`;
+
+      const badges = document.getElementById('status-badges');
+      badges.innerHTML = '';
+      UILib.createBadge(badges, { text: state.paid ? 'Paid' : 'Unpaid', variant: state.paid ? 'success' : 'primary' });
+      UILib.createBadge(badges, { text: `${state.items.length} Items`, variant: 'primary' });
+
+      const slot = document.getElementById('invoice-preview-slot');
+      slot.innerHTML = '';
+      const sheet = document.createElement('div');
+      sheet.className = 'sheet';
+      sheet.style.borderTop = `4px solid ${state.accentColor}`;
+
+      const rowsHtml = state.items.map((it, idx) => {
+        const line = (Number(it.qty) || 0) * (Number(it.rate) || 0);
+        return `<tr><td>${idx + 1}</td><td>${esc(it.desc || 'Untitled item')}</td><td class="num">${Number(it.qty) || 0}</td><td class="num">${fmt(it.rate)}</td><td class="num"><strong>${fmt(line)}</strong></td></tr>`;
+      }).join('');
+
+      sheet.innerHTML = `
+        <div class="inv-head">
+          <div>
+            <div style="font-size:1.15rem;font-weight:800;color:${esc(state.accentColor)}">${esc(state.senderName || 'Your Business')}</div>
+            <div class="muted">${esc(state.senderContact)}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:1.05rem;font-weight:800" class="mono">${esc(state.invoiceNo || 'INV-000')}</div>
+            <div class="muted">Issued: ${esc(state.issueDate || '-')} • Due: ${esc(state.dueDate || '-')}</div>
+          </div>
+        </div>
+        <div class="inv-parties">
+          <div>
+            <div class="muted" style="font-weight:700;text-transform:uppercase">Bill To</div>
+            <div style="font-weight:700">${esc(state.clientName || 'Client Name')}</div>
+            <div class="muted">${esc(state.clientContact)}</div>
+          </div>
+          <div>
+            <div class="muted" style="font-weight:700;text-transform:uppercase">Status &amp; Tags</div>
+            <div class="mono" style="font-weight:700">${state.paid ? 'PAID IN FULL' : 'BALANCE DUE'}</div>
+            <div class="muted">${esc(state.tags.join(', ') || 'none')}</div>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+            <tbody>${rowsHtml || '<tr><td colspan="5" class="muted">No line items</td></tr>'}</tbody>
+          </table>
+        </div>
+        <div class="totals">
+          <div class="tot-row"><span class="muted">Subtotal</span><span class="mono">${fmt(t.subtotal)}</span></div>
+          <div class="tot-row"><span class="muted">Discount (${state.discountPct}%)</span><span class="mono">-${fmt(t.discount)}</span></div>
+          <div class="tot-row"><span class="muted">Tax (${state.taxPct}%)</span><span class="mono">+${fmt(t.tax)}</span></div>
+          <div class="tot-row tot-grand"><span>Total (${esc(state.currency || sym())})</span><span class="mono" style="color:${esc(state.accentColor)}">${fmt(t.total)}</span></div>
+        </div>
+        ${state.notes ? `<div class="muted" style="padding-top:0.5rem;border-top:1px solid hsl(var(--border))">${esc(state.notes)}</div>` : ''}
+      `;
+      slot.appendChild(sheet);
+    }
+
+    function buildTopbar() {
+      const top = document.getElementById('topbar-actions');
+      top.innerHTML = '';
+
+      UILib.createButton(top, { label: 'Print / PDF', variant: 'primary', onClick: () => window.print() });
+
+      const expSpan = document.createElement('span');
+      top.appendChild(expSpan);
+      function mountExport() {
+        expSpan.innerHTML = '';
+        UILib.createSelect(expSpan, {
+          label: '',
+          options: [{ label: 'Export JSON', value: 'json' }, { label: 'Export Text (.txt)', value: 'txt' }],
+          value: '', searchable: false, showClear: false,
+          onChange: (v) => {
+            if (!v) return;
+            UILib.promptDownload({
+              title: 'Export Invoice',
+              defaultName: `${state.invoiceNo || 'invoice'}.${v}`,
+              onConfirm: (fn) => {
+                const name = (fn || `${state.invoiceNo || 'invoice'}.${v}`).trim();
+                if (v === 'json') downloadText(JSON.stringify({ ...state, totals: calcTotals() }, null, 2), name.endsWith('.json') ? name : name + '.json', 'application/json');
+                else downloadText(buildInvoiceText(), name.endsWith('.txt') ? name : name + '.txt', 'text/plain');
+                UILib.toast({ title: 'Exported', message: name, type: 'success' });
+              }
+            });
+            mountExport();
+          }
+        });
+      }
+      mountExport();
+
+      UILib.createButton(top, {
+        label: 'Reset', variant: 'outline',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Invoice?',
+            message: 'Discard current changes and restore sample invoice data.',
+            confirmText: 'Reset', cancelText: 'Cancel',
+            onConfirm: () => {
+              state = DEFAULTS();
+              setAlert('', '');
+              buildControls();
+              renderPreview();
+              UILib.toast({ title: 'Reset', message: 'Sample invoice restored.', type: 'info' });
+            }
+          });
+        }
+      });
+    }
+
+    function buildControls() {
+      const host = document.getElementById('builder-tabs');
+      host.innerHTML = '';
+
+      const tabDetails = document.createElement('div');
+      tabDetails.className = 'stack';
+      [
+        ['Invoice Number', 'invoiceNo', 'INV-2026-001', v => (!v || !v.trim() ? 'Invoice number required' : '')],
+        ['From (Business / Name)', 'senderName', 'Your Studio', () => ''],
+        ['From Contact / Address', 'senderContact', 'email • city', () => ''],
+        ['Bill To (Client Name)', 'clientName', 'Client Company', v => (!v || !v.trim() ? 'Client name required' : '')],
+        ['Bill To Contact / Address', 'clientContact', 'ap@client.com', () => ''],
+        ['Notes / Terms', 'notes', 'Payment terms...', () => '']
+      ].forEach(([label, key, placeholder, validate]) => {
+        const s = document.createElement('div'); s.className = 'slot';
+        tabDetails.appendChild(s);
+        UILib.createInput(s, { label, type: 'text', placeholder, value: state[key], validate, onChange: val => { state[key] = val; renderPreview(); } });
+      });
+
+      const dIssueSlot = document.createElement('div'); dIssueSlot.className = 'slot';
+      const dDueSlot = document.createElement('div'); dDueSlot.className = 'slot';
+      tabDetails.append(dIssueSlot, dDueSlot);
+      UILib.createDateTimePicker(dIssueSlot, { label: 'Issue Date', mode: 'date', empty: false, onChange: val => { if (val) { state.issueDate = String(val).slice(0, 10); renderPreview(); } } });
+      UILib.createDateTimePicker(dDueSlot, { label: 'Due Date', mode: 'date', empty: false, onChange: val => { if (val) { state.dueDate = String(val).slice(0, 10); renderPreview(); } } });
+
+      const tabItems = document.createElement('div');
+      tabItems.className = 'stack';
+      const addBtnSlot = document.createElement('div'); addBtnSlot.className = 'slot';
+      const accSlot = document.createElement('div'); accSlot.className = 'slot';
+      tabItems.append(addBtnSlot, accSlot);
+
+      UILib.createButton(addBtnSlot, {
+        label: '+ Add Line Item', variant: 'primary',
+        onClick: () => {
+          state.items.push({ desc: 'New Service Item', qty: 1, rate: 100, isOpen: true });
+          setAlert('', '');
+          renderItemsAccordion();
+          renderPreview();
+        }
+      });
+
+      function renderItemsAccordion() {
+        accSlot.innerHTML = '';
+        itemHeaderNodes.length = 0;
+
+        const sections = state.items.map((item, idx) => {
+          const hdr = document.createElement('div');
+          hdr.className = 'acc-header-custom';
+
+          const lbl = document.createElement('span');
+          lbl.className = 'acc-header-title';
+          lbl.textContent = `Item #${idx + 1}: ${(item.desc || '').trim() || 'Untitled'} (${fmt((Number(item.qty) || 0) * (Number(item.rate) || 0))})`;
+          itemHeaderNodes[idx] = lbl;
+
+          const removeBtn = document.createElement('button');
+          removeBtn.className = 'acc-del-btn';
+          removeBtn.type = 'button';
+          removeBtn.textContent = '✕ Remove';
+          removeBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (state.items.length <= 1) {
+              setAlert('Keep One Item', 'An invoice needs at least one line item.', 'warning');
+              return;
+            }
+            state.items.splice(idx, 1);
+            setAlert('', '');
+            renderItemsAccordion();
+            renderPreview();
+          };
+          hdr.append(lbl, removeBtn);
+
+          const body = document.createElement('div');
+          body.className = 'stack';
+          const descSlot = document.createElement('div'); descSlot.className = 'slot';
+          const qtySlot = document.createElement('div'); qtySlot.className = 'slot';
+          const rateSlot = document.createElement('div'); rateSlot.className = 'slot';
+          body.append(descSlot, qtySlot, rateSlot);
+
+          UILib.createInput(descSlot, {
+            label: 'Description', type: 'text', placeholder: 'Service or product', value: item.desc,
+            onChange: v => { item.desc = v; renderPreview(); }
+          });
+          UILib.createNumberStepper(qtySlot, {
+            label: "Quantity",
+            min: 1, max: 9999, step: 1, value: item.qty,
+            onChange: v => { item.qty = Math.max(1, Number(v) || 1); renderPreview(); }
+          });
+          UILib.createNumberStepper(rateSlot, {
+            label: "Rate",
+            min: 0, max: 1000000, step: 5, value: item.rate,
+            onChange: v => { item.rate = Math.max(0, Number(v) || 0); renderPreview(); }
+          });
+
+          return { title: hdr, content: body, open: !!item.isOpen };
+        });
+
+        UILib.createAccordion(accSlot, sections, {
+          multiple: true,
+          onChange: (openIndices) => {
+            state.items.forEach((it, idx) => {
+              it.isOpen = openIndices.includes(idx);
+            });
+          }
+        });
+      }
+      renderItemsAccordion();
+
+      const tabRates = document.createElement('div');
+      tabRates.className = 'stack';
+      const curCodeSlot = document.createElement('div'); curCodeSlot.className = 'slot';
+      const curSymSlot = document.createElement('div'); curSymSlot.className = 'slot';
+      const taxSlot = document.createElement('div'); taxSlot.className = 'slot';
+      const discSlot = document.createElement('div'); discSlot.className = 'slot';
+      const colSlot = document.createElement('div'); colSlot.className = 'slot';
+      const paidSlot = document.createElement('div'); paidSlot.className = 'slot';
+      const tagSlot = document.createElement('div'); tagSlot.className = 'slot';
+      tabRates.append(curCodeSlot, curSymSlot, taxSlot, discSlot, colSlot, paidSlot, tagSlot);
+
+      UILib.createInput(curCodeSlot, {
+        label: 'Currency Code', type: 'text', placeholder: 'USD, PKR, EUR, AED...', value: state.currency,
+        onChange: v => { state.currency = v; renderPreview(); }
+      });
+
+      UILib.createInput(curSymSlot, {
+        label: 'Currency Symbol', type: 'text', placeholder: '$, ₨, €, £, ₹...', value: state.currencySymbol,
+        onChange: v => { state.currencySymbol = v; renderPreview(); }
+      });
+
+      UILib.createSlider(taxSlot, {
+        label: 'Tax Rate', min: 0, max: 40, step: 0.5, value: state.taxPct, suffix: '%',
+        onChange: v => { state.taxPct = Number(v); renderPreview(); }
+      });
+
+      UILib.createSlider(discSlot, {
+        label: 'Discount', min: 0, max: 60, step: 1, value: state.discountPct, suffix: '%',
+        onChange: v => { state.discountPct = Number(v); renderPreview(); }
+      });
+
+      UILib.createColorPicker(colSlot, {
+        label: 'Accent Color', value: state.accentColor, format: 'HEX',
+        onChange: v => { if (v) { state.accentColor = v; renderPreview(); } }
+      });
+
+      UILib.createSwitch(paidSlot, {
+        label: 'Mark Invoice as Paid', checked: state.paid,
+        onChange: chk => { state.paid = Boolean(chk); renderPreview(); }
+      });
+
+      UILib.createTagInput(tagSlot, {
+        label: 'Reference Tags', tags: state.tags.slice(), placeholder: 'Add tag & press Enter...',
+        onChange: t => { state.tags = Array.isArray(t) ? t : []; renderPreview(); }
+      });
+
+      UILib.createTabs(host, {
+        tabs: [
+          { title: 'Details', content: tabDetails },
+          { title: 'Line Items', content: tabItems },
+          { title: 'Rates & Style', content: tabRates }
+        ]
+      });
+    }
+
+    buildTopbar();
+    buildControls();
+    renderPreview();
+  </script>
+</body>
+</html>
+

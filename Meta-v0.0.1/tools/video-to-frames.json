@@ -1,0 +1,12 @@
+{
+  "title": "Video To Frames (Video ↔ GIF & Frames Studio)",
+  "description": "Extract still image frames from videos at intervals or timestamps for inspection.",
+  "keywords": [
+    "video to frames",
+    "video to frames online",
+    "video utility",
+    "bundle: video-to-gif,video-to-frames,frames-to-video,frames-to-gif,gif-to-video,gif-to-frames",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🎞"
+}

@@ -1,0 +1,12 @@
+{
+  "title": "JSON to CSV (JSON ⇄ CSV Converter)",
+  "description": "Convert JSON arrays of objects into CSV rows with custom delimiters and header mapping.",
+  "keywords": [
+    "json2csv",
+    "json to csv online",
+    "json to csv utility",
+    "bundle: json2csv,csv2json",
+    "csv/tsv conversion"
+  ],
+  "emoji_icon": "🛠️"
+}

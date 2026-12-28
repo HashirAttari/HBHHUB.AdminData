@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tip & Bill Split Calculator Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); display: flex; flex-direction: column; }
+    .app-header { border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 0.9rem 1.5rem; display: flex; justify-content: center; }
+    .header-inner { width: 100%; max-width: 1440px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+    .header-actions > * { flex-shrink: 0; white-space: nowrap; }
+    .container { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem; flex: 1; display: flex; flex-direction: column; gap: 1.25rem; }
+    .toolbar-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 1rem 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; align-items: end; }
+    .workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; flex: 1; align-items: stretch; }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .header-inner { justify-content: center; } }
+    .pane { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; min-height: 520px; }
+    .pane-header { padding: 0.75rem 1rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.35); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; flex-shrink: 0; }
+    .pane-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+    .pane-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .pane-body { flex: 1; padding: 1.2rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; background: hsl(var(--background) / 0.35); }
+    .pane-footer { padding: 0.55rem 1rem; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.25); font-size: 0.78rem; color: hsl(var(--muted-foreground)); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; flex-shrink: 0; }
+    .preset-strip { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+
+    /* Summary KPI Cards */
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; }
+    .stat-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+    .stat-card.highlight { border-color: hsl(var(--primary) / 0.6); background: hsl(var(--primary) / 0.07); }
+    .stat-lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: hsl(var(--muted-foreground)); font-weight: 600; white-space: nowrap; }
+    .stat-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 1.2rem; font-weight: 700; color: hsl(var(--foreground)); word-break: break-all; overflow-wrap: anywhere; line-height: 1.25; }
+    .stat-card.highlight .stat-val { color: hsl(var(--primary)); }
+
+    /* Polished Thermal Receipt Design */
+    .receipt-sheet {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      box-shadow: 0 4px 16px -4px hsl(var(--foreground) / 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .receipt-head {
+      background: hsl(var(--muted) / 0.45);
+      border-bottom: 1px dashed hsl(var(--border));
+      padding: 0.85rem 1.1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .receipt-head-title { font-weight: 700; font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; color: hsl(var(--foreground)); }
+    .receipt-head-meta { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
+    .receipt-body {
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      font-size: 0.85rem;
+    }
+    .receipt-lbl {
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: hsl(var(--muted-foreground));
+      font-weight: 500;
+    }
+    .receipt-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+      color: hsl(var(--foreground));
+      text-align: right;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .receipt-divider {
+      border-top: 1px dashed hsl(var(--border));
+      margin: 0.25rem 0;
+    }
+    .receipt-row.receipt-total .receipt-lbl {
+      color: hsl(var(--foreground));
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .receipt-row.receipt-total .receipt-num {
+      color: hsl(var(--primary));
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .receipt-foot {
+      border-top: 1px dashed hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      padding: 0.6rem 1.1rem;
+      text-align: center;
+      font-size: 0.74rem;
+      color: hsl(var(--muted-foreground));
+      letter-spacing: 0.03em;
+    }
+    #alertBox:empty { display: none; }
+
+    /* Print Styling */
+    @media print {
+      /* Page setup */
+      @page {
+        size: auto;
+        margin: 10mm;
+      }
+
+      /* Hide page background & non-receipt elements */
+      body {
+        background: #fff !important;
+        color: #000 !important;
+      }
+      header, .app-header, .container > *:not(.workspace), .pane:first-child, .pane-header, .pane-footer, #alertBox {
+        display: none !important;
+      }
+
+      /* Isolate the right workspace pane and receipt sheet */
+      .workspace {
+        display: block !important;
+      }
+      .workspace > .pane:last-child {
+        border: none !important;
+        background: #fff !important;
+        height: auto !important;
+        max-height: none !important;
+        box-shadow: none !important;
+      }
+      .workspace > .pane:last-child .pane-body > .summary-grid {
+        display: none !important;
+      }
+
+      /* Printable receipt styling */
+      #printableReceipt {
+        display: flex !important;
+        position: relative !important;
+        width: 100% !important;
+        max-width: 400px !important;
+        margin: 0 auto !important;
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        color: #000 !important;
+      }
+
+      #printableReceipt .receipt-head {
+        background: #f4f4f4 !important;
+        border-bottom: 1px dashed #999 !important;
+      }
+      #printableReceipt .receipt-head-title,
+      #printableReceipt .receipt-head-meta,
+      #printableReceipt .receipt-lbl,
+      #printableReceipt .receipt-num,
+      #printableReceipt .receipt-foot {
+        color: #000 !important;
+        visibility: visible !important;
+      }
+      #printableReceipt .receipt-divider {
+        border-top: 1px dashed #999 !important;
+      }
+      #printableReceipt .receipt-row.receipt-total .receipt-num {
+        color: #000 !important;
+        font-weight: 800 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Tip & Split Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="toolbarControls"></section>
+
+    <section class="workspace">
+      <!-- Left Pane: Bill & Split Configuration -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Bill & Gratuity Setup</span>
+            <span id="calcBadge"></span>
+          </div>
+          <div class="pane-actions" id="leftActions"></div>
+        </div>
+        <div class="pane-body" id="configBody"></div>
+        <div class="pane-footer">
+          <span id="leftFooterInfo">Tip calculated on pre-tax subtotal</span>
+          <span id="effectiveRateText">Effective Tip: 15.0%</span>
+        </div>
+      </div>
+
+      <!-- Right Pane: Breakdown & Receipt Summary -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Split Breakdown & Receipt</span>
+            <span id="splitBadge"></span>
+          </div>
+          <div class="pane-actions" id="rightActions"></div>
+        </div>
+        <div class="pane-body">
+          <div class="summary-grid">
+            <div class="stat-card highlight">
+              <span class="stat-lbl">Total Per Person</span>
+              <span id="valPerPerson" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card highlight">
+              <span class="stat-lbl">Tip Per Person</span>
+              <span id="valTipPerPerson" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-lbl">Total Tip Amount</span>
+              <span id="valTotalTip" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-lbl">Grand Total Bill</span>
+              <span id="valGrandTotal" class="stat-val">0.00</span>
+            </div>
+          </div>
+
+          <div class="receipt-sheet" id="printableReceipt">
+            <div class="receipt-head">
+              <span class="receipt-head-title">Bill Split Receipt</span>
+              <span class="receipt-head-meta" id="receiptMeta">1 GUEST</span>
+            </div>
+            <div class="receipt-body" id="receiptPreview"></div>
+            <div class="receipt-foot" id="receiptFooterNote">Exact Split · Thank You</div>
+          </div>
+        </div>
+        <div class="pane-footer">
+          <span id="rightFooterStats">1 person · 0% tax</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      billAmount: 84.50,
+      tipPercent: 18,
+      taxPercent: 0,
+      peopleCount: 2,
+      tipBeforeTax: true,
+      roundMode: 'none',
+      receiptPlainText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function fmt(num) {
+      const safe = Number.isFinite(num) ? num : 0;
+      return safe.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function applyRounding(val) {
+      if (state.roundMode === 'up') return Math.ceil(val);
+      if (state.roundMode === 'nearest') return Math.round(val);
+      return val;
+    }
+
+    function calculate() {
+      const bill = Math.max(0, parseFloat(state.billAmount) || 0);
+      const tipPct = Math.max(0, parseFloat(state.tipPercent) || 0);
+      const taxPct = Math.max(0, parseFloat(state.taxPercent) || 0);
+      const people = Math.max(1, parseInt(state.peopleCount, 10) || 1);
+
+      const taxAmount = bill * (taxPct / 100);
+      const tipBase = state.tipBeforeTax ? bill : (bill + taxAmount);
+      const rawTip = tipBase * (tipPct / 100);
+      const rawGrandTotal = bill + taxAmount + rawTip;
+
+      const perPersonRaw = rawGrandTotal / people;
+      const perPersonFinal = applyRounding(perPersonRaw);
+      const grandTotalFinal = state.roundMode === 'none' ? rawGrandTotal : perPersonFinal * people;
+      const totalTipFinal = Math.max(0, grandTotalFinal - bill - taxAmount);
+      const tipPerPersonFinal = totalTipFinal / people;
+      const effectiveTipPct = bill > 0 ? (totalTipFinal / bill) * 100 : tipPct;
+
+      $('valPerPerson').textContent = fmt(perPersonFinal);
+      $('valTipPerPerson').textContent = fmt(tipPerPersonFinal);
+      $('valTotalTip').textContent = fmt(totalTipFinal);
+      $('valGrandTotal').textContent = fmt(grandTotalFinal);
+
+      $('calcBadge').innerHTML = '';
+      UILib.createBadge($('calcBadge'), { text: 'Active', variant: 'secondary' });
+
+      $('splitBadge').innerHTML = '';
+      UILib.createBadge($('splitBadge'), { text: `${people} ${people === 1 ? 'Person' : 'People'}`, variant: 'success' });
+
+      $('receiptMeta').textContent = `${people} ${people === 1 ? 'GUEST' : 'GUESTS'}`;
+      $('receiptFooterNote').textContent = `${state.roundMode === 'none' ? 'Exact Calculation' : `Rounded (${state.roundMode})`} · ${state.tipBeforeTax ? 'Pre-Tax Tip' : 'Post-Tax Tip'}`;
+
+      $('leftFooterInfo').textContent = state.tipBeforeTax ? 'Tip calculated on pre-tax subtotal' : 'Tip calculated on post-tax total';
+      $('effectiveRateText').textContent = `Effective Tip: ${effectiveTipPct.toFixed(1)}%`;
+      $('rightFooterStats').textContent = `${people} ${people === 1 ? 'person' : 'people'} · ${taxPct.toFixed(1)}% tax`;
+      $('statusText').textContent = state.roundMode === 'none' ? 'Exact split' : `Rounded (${state.roundMode})`;
+
+      const rows = [
+        ['Subtotal Bill', fmt(bill)],
+        [`Tax (${taxPct.toFixed(1)}%)`, fmt(taxAmount)],
+        [`Gratuity (${tipPct.toFixed(1)}%)`, fmt(totalTipFinal)],
+        ['---'],
+        ['Grand Total', fmt(grandTotalFinal), true],
+        [`Per Person (${people}x)`, fmt(perPersonFinal), true],
+        ['Tip Per Person', fmt(tipPerPersonFinal)]
+      ];
+
+      $('receiptPreview').innerHTML = rows.map(r => {
+        if (r[0] === '---') return `<div class="receipt-divider"></div>`;
+        return `<div class="receipt-row ${r[2] ? 'receipt-total' : ''}"><span class="receipt-lbl">${r[0]}</span><span class="receipt-num">${r[1]}</span></div>`;
+      }).join('');
+
+      state.receiptPlainText = [
+        '=== BILL SPLIT RECEIPT ===',
+        `Subtotal Bill:   ${fmt(bill)}`,
+        `Tax (${taxPct.toFixed(1)}%):      ${fmt(taxAmount)}`,
+        `Gratuity (${tipPct.toFixed(1)}%): ${fmt(totalTipFinal)}`,
+        '--------------------------',
+        `Grand Total:     ${fmt(grandTotalFinal)}`,
+        `Per Person (${people}x): ${fmt(perPersonFinal)}`,
+        `Tip Per Person:  ${fmt(tipPerPersonFinal)}`
+      ].join('\n');
+    }
+
+    function buildUI() {
+      $('headerControls').innerHTML = '';
+      $('toolbarControls').innerHTML = '';
+      $('configBody').innerHTML = '';
+      $('leftActions').innerHTML = '';
+      $('rightActions').innerHTML = '';
+
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: 'CALCULATOR', variant: 'primary' });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample Bill',
+        variant: 'outline',
+        onClick: () => {
+          Object.assign(state, { billAmount: 142.80, tipPercent: 20, taxPercent: 8.5, peopleCount: 4, roundMode: 'none' });
+          buildUI();
+          calculate();
+          UILib.toast({ title: 'Sample Loaded', message: 'Dinner group bill loaded.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Calculator',
+            message: 'Reset bill amount, tip percentage, and split count to defaults?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, { billAmount: 0, tipPercent: 15, taxPercent: 0, peopleCount: 1, tipBeforeTax: true, roundMode: 'none' });
+              buildUI();
+              calculate();
+            }
+          });
+        }
+      });
+
+      UILib.createSelect($('toolbarControls'), {
+        label: 'Per-Person Rounding',
+        options: [
+          { label: 'Exact Amount (No Rounding)', value: 'none' },
+          { label: 'Round Up to Whole Unit', value: 'up' },
+          { label: 'Round to Nearest Whole Unit', value: 'nearest' }
+        ],
+        value: state.roundMode,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => { state.roundMode = val || 'none'; calculate(); }
+      });
+
+      UILib.createSwitch($('toolbarControls'), {
+        label: 'Calculate Tip Before Tax',
+        checked: state.tipBeforeTax,
+        onChange: (v) => { state.tipBeforeTax = v; calculate(); }
+      });
+
+      const body = $('configBody');
+
+      UILib.createInput(body, {
+        label: 'Bill Subtotal',
+        type: 'number',
+        value: String(state.billAmount),
+        placeholder: '0.00',
+        onChange: (val) => { state.billAmount = parseFloat(val) || 0; calculate(); }
+      });
+
+      const presetWrap = document.createElement('div');
+      presetWrap.style.display = 'flex';
+      presetWrap.style.flexDirection = 'column';
+      presetWrap.style.gap = '0.4rem';
+      const presetLbl = document.createElement('span');
+      presetLbl.style.fontSize = '0.82rem';
+      presetLbl.style.fontWeight = '600';
+      presetLbl.textContent = 'Quick Tip Presets';
+      const presetRow = document.createElement('div');
+      presetRow.className = 'preset-strip';
+      [10, 15, 18, 20, 25, 30].forEach(pct => {
+        UILib.createButton(presetRow, {
+          label: `${pct}%`,
+          variant: Number(state.tipPercent) === pct ? 'primary' : 'outline',
+          size: 'sm',
+          onClick: () => {
+            state.tipPercent = pct;
+            buildUI();
+            calculate();
+          }
+        });
+      });
+      presetWrap.appendChild(presetLbl);
+      presetWrap.appendChild(presetRow);
+      body.appendChild(presetWrap);
+
+      UILib.createInput(body, {
+        label: 'Custom Tip Percentage (%)',
+        type: 'number',
+        value: String(state.tipPercent),
+        placeholder: '15',
+        onChange: (val) => { state.tipPercent = parseFloat(val) || 0; calculate(); }
+      });
+
+      UILib.createInput(body, {
+        label: 'Split Between (Number of People)',
+        type: 'number',
+        value: String(state.peopleCount),
+        placeholder: '1',
+        onChange: (val) => { state.peopleCount = Math.max(1, parseInt(val, 10) || 1); calculate(); }
+      });
+
+      UILib.createInput(body, {
+        label: 'Sales Tax / VAT (%)',
+        type: 'number',
+        value: String(state.taxPercent),
+        placeholder: '0',
+        onChange: (val) => { state.taxPercent = parseFloat(val) || 0; calculate(); }
+      });
+
+      UILib.createButton($('leftActions'), {
+        label: 'Clear Bill',
+        variant: 'secondary',
+        onClick: () => {
+          state.billAmount = 0;
+          buildUI();
+          calculate();
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          await navigator.clipboard.writeText(state.receiptPlainText);
+          UILib.toast({ title: 'Copied', message: 'Split summary copied to clipboard.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Print',
+        variant: 'outline',
+        onClick: () => {
+          window.print();
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          UILib.promptDownload({
+            title: 'Download Split Receipt',
+            defaultName: 'tip-split-receipt.txt',
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.receiptPlainText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || 'tip-split-receipt.txt';
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 1800 });
+            }
+          });
+        }
+      });
+    }
+
+    buildUI();
+    calculate();
+  </script>
+</body>
+</html>
+

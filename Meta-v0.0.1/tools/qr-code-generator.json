@@ -1,0 +1,12 @@
+{
+  "title": "QR Code Generator & Scanner",
+  "description": "Generate scannable QR codes for URLs, Wi-Fi credentials, and text with error-correction options.",
+  "keywords": [
+    "qr code generator",
+    "qr code generator online",
+    "qr utility",
+    "bundle: qr-code-generator,qr-code-scanner",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🛠️"
+}

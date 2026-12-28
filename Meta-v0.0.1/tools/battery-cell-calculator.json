@@ -1,0 +1,12 @@
+{
+  "title": "Battery Cell Calculator",
+  "description": "Calculate series and parallel battery pack voltage, Ah/Wh capacity, C-rate current limits, and runtime estimates.",
+  "keywords": [
+    "battery cell calculator",
+    "battery cell calculator online",
+    "battery utility",
+    "bundle: battery-cell-calculator",
+    "json schema validation"
+  ],
+  "emoji_icon": "🔋"
+}

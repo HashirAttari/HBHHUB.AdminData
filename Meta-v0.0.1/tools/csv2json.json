@@ -1,0 +1,12 @@
+{
+  "title": "CSV to JSON (JSON ⇄ CSV Converter)",
+  "description": "Parse CSV tables into structured JSON records with header detection and type conversion.",
+  "keywords": [
+    "csv2json",
+    "csv to json online",
+    "csv to json utility",
+    "bundle: json2csv,csv2json",
+    "csv/tsv conversion"
+  ],
+  "emoji_icon": "🛠️"
+}

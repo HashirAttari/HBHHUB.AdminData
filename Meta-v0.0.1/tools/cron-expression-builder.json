@@ -1,0 +1,12 @@
+{
+  "title": "Cron Expression Builder & Schedule Inspector",
+  "description": "Build and parse Unix cron expressions visually with plain-English schedule summaries and upcoming run previews.",
+  "keywords": [
+    "cron expression builder",
+    "cron expression builder online",
+    "cron utility",
+    "bundle: cron-expression-builder",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

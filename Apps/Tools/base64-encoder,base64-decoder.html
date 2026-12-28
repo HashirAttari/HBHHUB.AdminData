@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Base64 Encoder & Decoder Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .header-actions {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .header-actions > * { flex-shrink: 0; white-space: nowrap; }
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      flex: 1;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .header-inner { justify-content: center; } }
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 540px;
+      max-height: 540px;
+    }
+    .pane-header {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .pane-title { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; font-size: 0.85rem; }
+    .pane-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.4rem; }
+    .editor-surface {
+      flex: 1;
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: hsl(var(--foreground));
+      background: hsl(var(--background) / 0.4);
+      outline: none;
+      overflow-y: auto;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      tab-size: 2;
+      min-height: 0;
+    }
+    .editor-surface:empty::before {
+      content: attr(data-placeholder);
+      color: hsl(var(--muted-foreground));
+      pointer-events: none;
+    }
+    .pane-footer {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .drop-wrap { padding: 0.75rem 1rem; border-bottom: 1px solid hsl(var(--border)); flex-shrink: 0; }
+    #outputTabsContainer {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    #outputTabsContainer > div:last-child {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .preview-container {
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      text-align: center;
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
+    .preview-container img, .preview-container iframe {
+      max-width: 100%;
+      max-height: 290px;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      object-fit: contain;
+    }
+    #alertBox:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Base64 Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="settingsControls"></section>
+    <section class="toolbar-card" id="settingsControls1"></section>
+    <section class="toolbar-card" id="settingsControls2"></section>
+
+    <section class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="inputLabel">Plain Text / Source Input</span>
+            <span id="inputBadge"></span>
+          </div>
+          <div class="pane-actions" id="inputActions"></div>
+        </div>
+        <div class="drop-wrap" id="dropzoneContainer"></div>
+        <div id="sourceEditor" class="editor-surface" contenteditable="true" spellcheck="false"
+             data-placeholder="Type text, paste base64, or drop any file here..."></div>
+        <div class="pane-footer">
+          <span id="sourceStats">0 chars · 0 bytes</span>
+          <span id="sourceTypeHint">UTF-8 String</span>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="outputLabel">Base64 Output</span>
+            <span id="outputBadge"></span>
+          </div>
+          <div class="pane-actions" id="outputActions"></div>
+        </div>
+        <div id="outputTabsContainer"></div>
+        <div class="pane-footer">
+          <span id="outputStats">0 chars · 0 bytes</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLE_TEXT = "Hello, Base64 Studio! 🚀 Welcome to secure encoding & decoding.";
+    const SAMPLE_BASE64 = b58Encode(SAMPLE_TEXT);
+
+    function b58Encode(str) {
+      try {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      } catch (e) {
+        return btoa(unescape(encodeURIComponent(str)));
+      }
+    }
+
+    function b58Decode(b64) {
+      try {
+        const stripped = b64.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+        const normalized = stripped.replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(normalized);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      } catch (e) {
+        const stripped = b64.replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+        return decodeURIComponent(escape(atob(stripped)));
+      }
+    }
+
+    const Modes = {'base64-encoder': 'encode', 'base64-decoder': 'decode'};
+    const initialMode = Modes?.['{{params._slug}}'] || 'encode';
+    const slugBasedControls = true;
+    const state = {
+      mode: initialMode,
+      urlSafe: false,
+      padding: true,
+      lineWrap: false,
+      outputText: '',
+      uploadedDataUri: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    const rawOutputEl = document.createElement('div');
+    rawOutputEl.className = 'editor-surface';
+    rawOutputEl.setAttribute('data-placeholder', 'Result will appear here automatically...');
+
+    const previewEl = document.createElement('div');
+    previewEl.className = 'preview-container';
+
+    function showError(msg) {
+      const box = $('alertBox');
+      box.innerHTML = '';
+      if (!msg) return;
+      UILib.createAlert(box, { title: 'Operation Notice', message: msg, type: 'danger' });
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1048576) return `${(bytes / 1024).toFixed(2)} KB`;
+      return `${(bytes / 1048576).toFixed(2)} MB`;
+    }
+
+    function processTransform() {
+      const src = $('sourceEditor').innerText;
+      const srcBytes = new TextEncoder().encode(src).length;
+      $('sourceStats').textContent = `${src.length.toLocaleString()} chars · ${formatBytes(srcBytes)}`;
+      showError('');
+
+      if (!src.trim()) {
+        state.outputText = '';
+        state.uploadedDataUri = '';
+        rawOutputEl.textContent = '';
+        previewEl.innerHTML = `<div style="color:hsl(var(--muted-foreground));font-size:0.85rem;">Data preview will render here when available.</div>`;
+        $('outputStats').textContent = '0 chars · 0 bytes';
+        $('statusText').textContent = 'Ready';
+        return;
+      }
+
+      // If input is already a Data URI (from file upload or pasted data URI)
+      const isDataUri = /^data:[^;]+;base64,/i.test(src.trim());
+
+      try {
+        let res = '';
+        if (state.mode === 'encode') {
+          if (isDataUri) {
+            // Keep full Data URI or pure base64 cleanly without double-encoding
+            res = src.trim();
+          } else {
+            res = b58Encode(src);
+          }
+        } else {
+          res = b58Decode(src);
+        }
+
+        if (state.urlSafe) {
+          if (state.mode === 'encode' && !isDataUri) {
+            res = res.replace(/\+/g, '-').replace(/\//g, '_');
+          } else if (state.mode === 'decode') {
+            res = res.replace(/-/g, '+').replace(/_/g, '/');
+          }
+        }
+
+        if (!state.padding && state.mode === 'encode' && !isDataUri) {
+          res = res.replace(/=+$/, '');
+        }
+
+        if (state.lineWrap && state.mode === 'encode' && !isDataUri) {
+          res = res.match(/.{1,76}/g)?.join('\n') || res;
+        }
+
+        state.outputText = res;
+        rawOutputEl.textContent = res;
+
+        const outBytes = new TextEncoder().encode(res).length;
+        $('outputStats').textContent = `${res.length.toLocaleString()} chars · ${formatBytes(outBytes)}`;
+        $('statusText').textContent = state.mode === 'encode' ? 'Successfully Encoded' : 'Successfully Decoded';
+
+        // Always inspect both source and output for media preview
+        if (isDataUri) {
+          updatePreview(src.trim());
+        } else {
+          updatePreview(state.mode === 'decode' ? src : res);
+        }
+      } catch (err) {
+        showError('Invalid input format for Base64 decoding.');
+        state.outputText = '';
+        rawOutputEl.textContent = '';
+        $('statusText').textContent = 'Decoding Error';
+      }
+    }
+
+    function updatePreview(b64Str) {
+      const clean = (b64Str || '').trim();
+      if (/^data:/i.test(clean)) {
+        renderDataUriPreview(clean);
+        return;
+      }
+      const stripped = clean.replace(/\s+/g, '');
+      if (stripped.length > 20 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(stripped)) {
+        try {
+          const normalized = stripped.replace(/-/g, '+').replace(/_/g, '/');
+          const bin = atob(normalized);
+          const header = Array.from(bin.slice(0, 16)).map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').toUpperCase();
+          let mime = '';
+          if (header.startsWith('FFD8FF')) mime = 'image/jpeg';
+          else if (header.startsWith('89504E47')) mime = 'image/png';
+          else if (header.startsWith('47494638')) mime = 'image/gif';
+          else if (header.startsWith('25504446')) mime = 'application/pdf';
+          else if (header.startsWith('52494646') && header.slice(16, 24) === '57454250') mime = 'image/webp';
+          else if (bin.slice(0, 100).toLowerCase().includes('<svg')) mime = 'image/svg+xml';
+
+          if (mime) {
+            renderDataUriPreview(`data:${mime};base64,${normalized}`);
+            return;
+          }
+        } catch (_) {}
+      }
+      previewEl.innerHTML = `<div style="color:hsl(var(--muted-foreground));font-size:0.85rem;padding:2rem;">Plain text or non-media payload. Switch to <strong>Raw Output</strong> tab to view text results.</div>`;
+    }
+
+    function renderDataUriPreview(uri) {
+      if (uri.startsWith('data:image/')) {
+        previewEl.innerHTML = `
+          <img src="${uri}" alt="Media Preview" />
+          <div style="font-size:0.78rem;color:hsl(var(--muted-foreground));font-weight:500;">Image Preview Rendered</div>`;
+      } else if (uri.startsWith('data:application/pdf')) {
+        previewEl.innerHTML = `
+          <iframe src="${uri}" style="width:100%;height:280px;border:1px solid hsl(var(--border));border-radius:var(--radius);"></iframe>
+          <div style="font-size:0.78rem;color:hsl(var(--muted-foreground));font-weight:500;">PDF Document Preview</div>`;
+      } else if (uri.startsWith('data:audio/')) {
+        previewEl.innerHTML = `
+          <audio controls src="${uri}" style="width:100%;max-width:360px;"></audio>
+          <div style="font-size:0.78rem;color:hsl(var(--muted-foreground));font-weight:500;">Audio Media Preview</div>`;
+      } else if (uri.startsWith('data:video/')) {
+        previewEl.innerHTML = `
+          <video controls src="${uri}" style="max-width:100%;max-height:280px;border-radius:var(--radius);"></video>
+          <div style="font-size:0.78rem;color:hsl(var(--muted-foreground));font-weight:500;">Video Media Preview</div>`;
+      } else {
+        const mimeMatch = uri.match(/^data:([^;]+);/);
+        const mimeName = mimeMatch ? mimeMatch[1] : 'Binary File';
+        previewEl.innerHTML = `
+          <div style="font-size:0.9rem;font-weight:600;">File Loaded (${mimeName})</div>
+          <div style="font-size:0.8rem;color:hsl(var(--muted-foreground));">Base64 Data URI is ready in Raw Output.</div>`;
+      }
+    }
+
+    function syncBadges() {
+      const isEnc = state.mode === 'encode';
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: isEnc ? 'ENCODER' : 'DECODER', variant: isEnc ? 'success' : 'primary' });
+
+      $('inputLabel').textContent = isEnc ? 'Plain Text / File Input' : 'Base64 Input';
+      $('outputLabel').textContent = isEnc ? 'Base64 Output' : 'Plain Text Output';
+
+      $('inputBadge').innerHTML = '';
+      UILib.createBadge($('inputBadge'), { text: isEnc ? 'UTF-8 / File' : 'Base64', variant: 'primary' });
+
+      $('outputBadge').innerHTML = '';
+      UILib.createBadge($('outputBadge'), { text: isEnc ? 'Base64' : 'UTF-8', variant: 'success' });
+    }
+
+    function buildControls() {
+      $('headerControls').innerHTML = '';
+      $('settingsControls').innerHTML = '';
+      $('settingsControls1').innerHTML = '';
+      $('settingsControls2').innerHTML = '';
+      $('inputActions').innerHTML = '';
+      $('outputActions').innerHTML = '';
+      $('dropzoneContainer').innerHTML = '';
+      $('outputTabsContainer').innerHTML = '';
+
+      if (!slugBasedControls) UILib.createButton($('headerControls'), {
+        label: state.mode === 'encode' ? '⚡ Switch to Decode' : '✨ Switch to Encode',
+        variant: 'primary',
+        onClick: () => {
+          state.mode = state.mode === 'encode' ? 'decode' : 'encode';
+          if (state.outputText) $('sourceEditor').innerText = state.outputText;
+          buildControls();
+          processTransform();
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample',
+        variant: 'outline',
+        onClick: () => {
+          $('sourceEditor').innerText = state.mode === 'encode' ? SAMPLE_TEXT : SAMPLE_BASE64;
+          processTransform();
+          UILib.toast({ title: 'Sample Loaded', message: 'Sample dataset ready.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Studio',
+            message: 'Clear inputs and restore default Base64 settings?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, { mode: initialMode, urlSafe: false, padding: true, lineWrap: false, outputText: '', uploadedDataUri: '' });
+              $('sourceEditor').innerText = '';
+              showError('');
+              buildControls();
+              processTransform();
+            }
+          });
+        }
+      });
+
+      if (!slugBasedControls) UILib.createSelect($('settingsControls'), {
+        label: 'Operation Mode',
+        options: [
+          { label: 'Encode', value: 'encode' },
+          { label: 'Decode', value: 'decode' }
+        ],
+        value: state.mode,
+        onChange: (val) => {
+          state.mode = val;
+          syncBadges();
+          processTransform();
+          buildControls();
+        }
+      });
+      if (slugBasedControls) { $('settingsControls').style.display = "none" }; 
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'URL & Filename Safe (- and _)',
+        checked: state.urlSafe,
+        onChange: (v) => { state.urlSafe = v; processTransform(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'Include Padding (=)',
+        checked: state.padding,
+        onChange: (v) => { state.padding = v; processTransform(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'Line Wrap (76 chars)',
+        checked: state.lineWrap,
+        onChange: (v) => { state.lineWrap = v; processTransform(); }
+      });
+
+      UILib.createButton($('inputActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => {
+          $('sourceEditor').innerText = '';
+          state.uploadedDataUri = '';
+          showError('');
+          processTransform();
+        }
+      });
+
+      UILib.createFileDropzone($('dropzoneContainer'), {
+        label: 'Upload File for Base64 Encoding & Preview',
+        accept: '*/*',
+        placeholder: 'Drop any image, PDF, or text file here to convert to Base64',
+        onChange: (file) => {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const result = String(e.target.result || '');
+            state.mode = 'encode';
+            state.uploadedDataUri = result;
+            $('sourceEditor').innerText = result;
+            buildControls();
+            processTransform();
+            UILib.toast({ title: 'File Converted', message: `${file.name} encoded to Data URI.`, type: 'success', duration: 2200 });
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
+      if (!slugBasedControls) UILib.createButton($('outputActions'), {
+        label: 'Use as Input',
+        variant: 'secondary',
+        onClick: () => {
+          if (!state.outputText) return;
+          $('sourceEditor').innerText = state.outputText;
+          state.mode = state.mode === 'encode' ? 'decode' : 'encode';
+          buildControls();
+          processTransform();
+          UILib.toast({ title: 'Swapped', message: 'Output moved to input and mode toggled.', type: 'info', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to copy yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          await navigator.clipboard.writeText(state.outputText);
+          UILib.toast({ title: 'Copied', message: 'Output copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to download yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          const defaultName = state.mode === 'encode' ? 'encoded.b64' : 'decoded.txt';
+          UILib.promptDownload({
+            title: 'Download Result File',
+            defaultName,
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.outputText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || defaultName;
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 2000 });
+            }
+          });
+        }
+      });
+
+      UILib.createTabs($('outputTabsContainer'), {
+        tabs: [
+          { title: 'Raw Output', content: rawOutputEl },
+          { title: 'Media Preview', content: previewEl }
+        ]
+      });
+
+      syncBadges();
+    }
+
+    $('sourceEditor').addEventListener('input', processTransform);
+    $('sourceEditor').addEventListener('paste', () => setTimeout(processTransform, 0));
+
+    $('sourceEditor').innerText = state.mode === 'decode' ? SAMPLE_BASE64 : SAMPLE_TEXT;
+    buildControls();
+    processTransform();
+  </script>
+</body>
+</html>
+

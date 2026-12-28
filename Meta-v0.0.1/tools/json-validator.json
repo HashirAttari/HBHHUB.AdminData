@@ -1,0 +1,12 @@
+{
+  "title": "JSON Validator (Env / Config Validator & Formatter)",
+  "description": "Verify JSON syntax with line/column error reporting, trailing-comma checks, and structural validation.",
+  "keywords": [
+    "json validator",
+    "json validator online",
+    "json utility",
+    "bundle: env-validator,json-validator",
+    "yaml support"
+  ],
+  "emoji_icon": "⚙"
+}

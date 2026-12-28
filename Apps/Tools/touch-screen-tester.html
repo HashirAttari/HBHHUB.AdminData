@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Touch Screen Tester</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+
+  .app{width:min(100% - 24px,1380px);margin:0 auto;padding:24px 0}
+  .head{margin:0 0 20px}
+  .eyebrow{color:hsl(var(--primary));font-size:.75rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;margin:0}
+  .head h1{font-size:clamp(1.6rem,3.4vw,2.2rem);line-height:1.15;margin:4px 0}
+  .head p{color:hsl(var(--muted-foreground));margin:4px 0 0;font-size:.92rem}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+  .card{min-width:0;background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:20px;box-shadow:0 6px 24px hsl(var(--foreground)/.035)}
+  .card-title{font-size:1rem;font-weight:700;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid hsl(var(--border))}
+
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .field{min-width:0;margin:0}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid hsl(var(--border))}
+  .actions>*{flex:1 1 130px;min-width:0}
+
+  .top-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:10px 12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border))}
+  .badge-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .menu-slot{min-width:170px}
+
+  .field [role="radiogroup"],
+  .field .uilib-radio-group,
+  .field .radio-group{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important}
+
+  .pad-box{position:relative;width:100%;min-height:300px;border-radius:var(--radius);border:2px dashed hsl(var(--border));background:hsl(var(--background));touch-action:none;user-select:none;overflow:hidden}
+  .pad-box.active-touch{border-color:hsl(var(--primary));background:hsl(var(--primary) / 0.08)}
+  .pad-canvas{display:block;width:100%;height:300px}
+  .pad-hint{position:absolute;inset:12px;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;color:hsl(var(--muted-foreground))}
+  .pad-hint strong{color:hsl(var(--foreground))}
+
+  .kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kv{padding:12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));min-width:0}
+  .kv-label{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:hsl(var(--muted-foreground));margin-bottom:4px}
+  .kv-val{font-size:.88rem;font-weight:650;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+
+  .crud-list{display:flex;flex-direction:column;gap:10px}
+  .acc-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-right:4px}
+  .acc-title{min-width:0;flex:1;font-weight:600;font-size:.86rem;overflow-wrap:anywhere}
+  .acc-del{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;padding:3px 8px;font-size:.74rem;font-weight:600;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));cursor:pointer}
+  .acc-del:hover{background:hsl(var(--primary) / 0.1);border-color:hsl(var(--primary));color:hsl(var(--primary))}
+
+  .acc-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:4px;font-size:.82rem}
+  .acc-cell{padding:8px 10px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));min-width:0}
+  .acc-cell span{display:block;font-size:.7rem;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+  .acc-cell strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+
+  .empty-box{border:1px dashed hsl(var(--border));border-radius:var(--radius);padding:16px;text-align:center;color:hsl(var(--muted-foreground));font-size:.86rem}
+
+  .pure-touch-panel{position:fixed;inset:0;z-index:9999;display:none;width:100vw;height:100vh;margin:0;padding:0;overflow:hidden;touch-action:none;user-select:none;background:hsl(var(--background))}
+  .pure-touch-panel.active{display:block}
+  .pure-touch-canvas{display:block;width:100%;height:100%}
+
+  .pure-top-bar{position:fixed;top:12px;left:12px;right:12px;z-index:10001;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
+  .pure-switch-card{padding:8px 12px;border-radius:var(--radius);background:hsl(var(--card) / .92);color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));box-shadow:0 4px 16px hsl(var(--foreground) / .12);backdrop-filter:blur(6px);pointer-events:auto}
+  #pureExitMount{pointer-events:auto}
+  .pure-finger-list{position:fixed;top:75px;left:12px;z-index:10001;display:flex;flex-direction:column;gap:4px;padding:8px 12px;border-radius:var(--radius);background:hsl(var(--card) / .92);color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;box-shadow:0 4px 16px hsl(var(--foreground) / .12);backdrop-filter:blur(6px)}
+  .pure-finger-list.hidden{display:none}
+  .pure-finger-row{display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .pure-finger-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+  @media(max-width:960px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+  }
+  @media(max-width:560px){
+    .app{width:min(100% - 16px,1380px);padding:16px 0}
+    .card{padding:14px}
+    .kv-grid,.acc-body{grid-template-columns:minmax(0,1fr)}
+    .menu-slot{width:100%}
+  }
+</style>
+</head>
+<body>
+<main class="app" id="mainShell">
+  <header class="head">
+    <p class="eyebrow">Input &amp; Digitizer Diagnostics</p>
+    <h1>Touch Screen Tester</h1>
+    <p>Test single-touch, multi-touch points, pointer pressure, swipe trails, and log touch sessions.</p>
+  </header>
+
+  <div class="layout">
+    <section class="card">
+      <h2 class="card-title">Touch Surface &amp; Options</h2>
+      <div id="alertMount" class="field"></div>
+      <div id="controlsMount"></div>
+      <div class="actions" id="leftActionsMount"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Telemetry &amp; Session Log</h2>
+      <div class="top-bar">
+        <div id="badgesMount" class="badge-row"></div>
+        <div id="menuMount" class="menu-slot"></div>
+      </div>
+      <div id="tabsMount"></div>
+      <div class="actions" id="rightActionsMount"></div>
+    </section>
+  </div>
+</main>
+
+<div id="pureTouchPanel" class="pure-touch-panel" aria-hidden="true">  
+  <div class="pure-top-bar" id="pureTopBar">
+    <div class="pure-switch-card" id="pureSwitchMount"></div>
+    <div id="pureExitMount"></div>
+  </div>
+  <div class="pure-finger-list" id="pureFingerList"></div>
+  <canvas id="pureTouchCanvas" class="pure-touch-canvas"></canvas>
+</div>
+
+<script>
+  UILib.init();
+
+  const POINTER_PALETTE = ['#2563eb', '#16a34a', '#dc2626', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4f46e5'];
+
+  const DEFAULTS = () => ({
+    sessionName: 'Digitizer Check',
+    showTrails: true,
+    showCoords: true,
+    showPureFingers: true,
+    pureActive: false,
+    activePointers: {},
+    pointerOrder: [],
+    maxSimultaneous: 0,
+    totalEvents: 0,
+    lastPoint: { x: 0, y: 0, pressure: 0, type: 'none' },
+    strokes: [],
+    activeStrokes: {},
+    logs: []
+  });
+
+  let state = DEFAULTS();
+  const mounts = {};
+  let padCanvas = null;
+
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function colorForSlot(slotIdx) {
+    return POINTER_PALETTE[Math.abs(slotIdx) % POINTER_PALETTE.length];
+  }
+
+  function getOrderedActiveFingers() {
+    const ordered = [];
+    state.pointerOrder.forEach((pid, idx) => {
+      if (state.activePointers[pid]) {
+        ordered.push({ pid, fingerNum: idx + 1, color: colorForSlot(idx), ...state.activePointers[pid] });
+      }
+    });
+    return ordered;
+  }
+
+  function setAlert(title, message, type = 'info') {
+    const slot = document.getElementById('alertMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    if (message) UILib.createAlert(slot, { title, message, type });
+  }
+
+  function renderBadges() {
+    const slot = document.getElementById('badgesMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    const activeCount = Object.keys(state.activePointers).length;
+    UILib.createBadge(slot, { text: `Active: ${activeCount}`, variant: activeCount > 0 ? 'success' : 'primary' });
+    UILib.createBadge(slot, { text: `Peak: ${state.maxSimultaneous} pts`, variant: 'primary' });
+  }
+
+  function renderPureFingerOverlay() {
+    const listEl = document.getElementById('pureFingerList');
+    if (!listEl) return;
+    listEl.classList.toggle('hidden', !state.showPureFingers);
+    if (!state.showPureFingers) {
+      listEl.innerHTML = '';
+      return;
+    }
+
+    const fingers = getOrderedActiveFingers();
+    if (!fingers.length) {
+      listEl.innerHTML = `<div class="pure-finger-row"><span class="pure-finger-dot" style="background:currentColor;opacity:.4"></span><span>No active fingers · Peak: ${state.maxSimultaneous}</span></div>`;
+      return;
+    }
+
+    listEl.innerHTML = fingers.map((f) => `
+      <div class="pure-finger-row">
+        <span class="pure-finger-dot" style="background:${esc(f.color)}"></span>
+        <span>Finger ${f.fingerNum}: (${Math.round(f.x)}, ${Math.round(f.y)})</span>
+      </div>
+    `).join('');
+  }
+  function buildPureSwitch() {
+    const slot = document.getElementById('pureSwitchMount');
+    const exitSlot = document.getElementById('pureExitMount');
+    if (!slot || !exitSlot) return;
+    slot.innerHTML = ''; exitSlot.innerHTML = '';
+    UILib.createSwitch(slot, { label: 'Finger Stats', checked: state.showPureFingers, onChange: (chk) => { state.showPureFingers = Boolean(chk); renderPureFingerOverlay(); } });
+    UILib.createButton(exitSlot, { label: '✕ Exit Fullscreen', variant: 'destructive', onClick: exitPureTouch });
+  }
+  function drawSceneOnCanvas(canvasEl, isPureFull) {
+    if (!canvasEl) return;
+    const ctx = canvasEl.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvasEl.width / dpr;
+    const h = canvasEl.height / dpr;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const style = getComputedStyle(document.body);
+    const primary = `hsl(${style.getPropertyValue('--primary').trim() || '220 90% 56%'})`;
+    const fg = `hsl(${style.getPropertyValue('--foreground').trim() || '222 47% 11%'})`;
+    const border = `hsl(${style.getPropertyValue('--border').trim() || '214 32% 91%'})`;
+
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    const step = isPureFull ? 48 : 40;
+    for (let x = step; x < w; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = step; y < h; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    if (isPureFull) {
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, w - 4, h - 4);
+    }
+
+    if (state.showTrails) {
+      const liveStrokes = Object.values(state.activeStrokes);
+      const allStrokes = [...state.strokes, ...liveStrokes];
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const st of allStrokes) {
+        if (!st.pts || st.pts.length < 2) continue;
+        ctx.strokeStyle = st.color || primary;
+        ctx.lineWidth = isPureFull ? 4 : 3;
+        ctx.beginPath();
+        ctx.moveTo(st.pts[0].x, st.pts[0].y);
+        for (let i = 1; i < st.pts.length; i++) ctx.lineTo(st.pts[i].x, st.pts[i].y);
+        ctx.stroke();
+      }
+    }
+
+    const fingers = getOrderedActiveFingers();
+    fingers.forEach((pt) => {
+      const r = 18 + (pt.pressure || 0.5) * 14;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = pt.color + '33';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = pt.color;
+      ctx.stroke();
+
+      if (state.showCoords) {
+        ctx.fillStyle = fg;
+        ctx.font = 'bold 12px ui-monospace, monospace';
+        ctx.fillText(`F${pt.fingerNum} (${Math.round(pt.x)}, ${Math.round(pt.y)})`, pt.x + r + 6, pt.y + 4);
+      }
+    });
+
+    ctx.restore();
+  }
+
+  function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    if (padCanvas) {
+      const rect = padCanvas.getBoundingClientRect();
+      const w = Math.max(100, Math.round(rect.width));
+      const h = Math.max(160, Math.round(rect.height));
+      if (padCanvas.width !== w * dpr || padCanvas.height !== h * dpr) {
+        padCanvas.width = w * dpr;
+        padCanvas.height = h * dpr;
+      }
+    }
+    const pureCanvas = document.getElementById('pureTouchCanvas');
+    if (pureCanvas && state.pureActive) {
+      const w = Math.max(100, window.innerWidth);
+      const h = Math.max(100, window.innerHeight);
+      if (pureCanvas.width !== w * dpr || pureCanvas.height !== h * dpr) {
+        pureCanvas.width = w * dpr;
+        pureCanvas.height = h * dpr;
+      }
+    }
+    drawPad();
+  }
+
+  function drawPad() {
+    drawSceneOnCanvas(padCanvas, false);
+    if (state.pureActive) drawSceneOnCanvas(document.getElementById('pureTouchCanvas'), true);
+    renderPureFingerOverlay();
+  }
+
+  function attachPointerHandlers(targetEl, boxEl) {
+    const getPos = (e) => {
+      const rect = targetEl.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    };
+
+    const onDown = (e) => {
+      e.preventDefault();
+      targetEl.setPointerCapture?.(e.pointerId);
+      const pos = getPos(e);
+      const pressure = typeof e.pressure === 'number' && e.pressure > 0 ? e.pressure : 0.5;
+
+      if (!state.pointerOrder.includes(e.pointerId)) {
+        state.pointerOrder.push(e.pointerId);
+      }
+      const slotIdx = state.pointerOrder.indexOf(e.pointerId);
+      const color = colorForSlot(slotIdx);
+
+      state.activePointers[e.pointerId] = { x: pos.x, y: pos.y, pressure, type: e.pointerType || 'touch' };
+      const count = Object.keys(state.activePointers).length;
+      if (count > state.maxSimultaneous) state.maxSimultaneous = count;
+      state.totalEvents++;
+      state.lastPoint = { x: pos.x, y: pos.y, pressure, type: e.pointerType || 'touch' };
+      state.activeStrokes[e.pointerId] = { id: e.pointerId, color, pts: [{ x: pos.x, y: pos.y }] };
+
+      if (boxEl) boxEl.classList.add('active-touch');
+      renderBadges();
+      renderTelemetryTab();
+      drawPad();
+    };
+
+    const onMove = (e) => {
+      if (!state.activePointers[e.pointerId]) return;
+      const pos = getPos(e);
+      const pressure = typeof e.pressure === 'number' && e.pressure > 0 ? e.pressure : 0.5;
+      state.activePointers[e.pointerId] = { x: pos.x, y: pos.y, pressure, type: e.pointerType || 'touch' };
+      state.totalEvents++;
+      state.lastPoint = { x: pos.x, y: pos.y, pressure, type: e.pointerType || 'touch' };
+      const st = state.activeStrokes[e.pointerId];
+      if (st) st.pts.push({ x: pos.x, y: pos.y });
+
+      renderTelemetryTab();
+      drawPad();
+    };
+
+    const onEnd = (e) => {
+      delete state.activePointers[e.pointerId];
+      const st = state.activeStrokes[e.pointerId];
+      if (st) {
+        if (st.pts.length > 1) state.strokes.push(st);
+        delete state.activeStrokes[e.pointerId];
+      }
+      if (!Object.keys(state.activePointers).length) {
+        state.pointerOrder = [];
+        if (boxEl) boxEl.classList.remove('active-touch');
+      }
+      state.totalEvents++;
+      renderBadges();
+      renderTelemetryTab();
+      drawPad();
+    };
+
+    targetEl.addEventListener('pointerdown', onDown);
+    targetEl.addEventListener('pointermove', onMove);
+    targetEl.addEventListener('pointerup', onEnd);
+    targetEl.addEventListener('pointercancel', onEnd);
+  }
+
+  function renderPadControl() {
+    const host = mounts.padSlot;
+    if (!host) return;
+    host.innerHTML = '';
+
+    const box = document.createElement('div');
+    box.className = 'pad-box' + (Object.keys(state.activePointers).length ? ' active-touch' : '');
+
+    padCanvas = document.createElement('canvas');
+    padCanvas.className = 'pad-canvas';
+
+    const hint = document.createElement('div');
+    hint.className = 'pad-hint';
+    const activeCount = Object.keys(state.activePointers).length;
+    hint.innerHTML = `
+      <div><strong>Touch / Pointer Area</strong> — Drag or tap with 1+ fingers</div>
+      <div>${state.showCoords ? `Last: (${Math.round(state.lastPoint.x)}, ${Math.round(state.lastPoint.y)}) · P:${(state.lastPoint.pressure || 0).toFixed(2)}` : `Active pointers: ${activeCount}`}</div>
+    `;
+
+    attachPointerHandlers(padCanvas, box);
+    box.append(padCanvas, hint);
+    host.append(box);
+    requestAnimationFrame(resizeCanvas);
+  }
+
+  function syncPureTouchPanel() {
+    const panel = document.getElementById('pureTouchPanel');
+    const shell = document.getElementById('mainShell');
+    if (!panel) return;
+    panel.classList.toggle('active', Boolean(state.pureActive));
+    panel.setAttribute('aria-hidden', state.pureActive ? 'false' : 'true');
+    if (shell) shell.style.display = state.pureActive ? 'none' : '';
+    if (state.pureActive) {
+      buildPureSwitch();
+      renderPureFingerOverlay();
+      requestAnimationFrame(resizeCanvas);
+    }
+  }
+
+  function enterPureTouch() {
+    state.pureActive = true;
+    syncPureTouchPanel();
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  function exitPureTouch() {
+    state.pureActive = false;
+    syncPureTouchPanel();
+    renderPadControl();
+    renderPreview();
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }
+
+  function renderTelemetryTab() {
+    const host = mounts.telemetry;
+    if (!host) return;
+    host.innerHTML = '';
+
+    const activeCount = Object.keys(state.activePointers).length;
+    const maxTouchPoints = navigator.maxTouchPoints ?? 0;
+    const rows = [
+      ['Active Touch Points', `${activeCount}`],
+      ['Peak Simultaneous', `${state.maxSimultaneous} points`],
+      ['Total Events', `${state.totalEvents}`],
+      ['Device Max Touch', `${maxTouchPoints} points`],
+      ['Last Coordinates', `${Math.round(state.lastPoint.x)}, ${Math.round(state.lastPoint.y)} px`],
+      ['Pointer Type & Force', `${state.lastPoint.type} · ${(state.lastPoint.pressure || 0).toFixed(2)}`]
+    ];
+
+    const grid = document.createElement('div');
+    grid.className = 'kv-grid';
+    grid.innerHTML = rows.map(([k, v]) => `<div class="kv"><div class="kv-label">${esc(k)}</div><div class="kv-val">${esc(v)}</div></div>`).join('');
+    host.append(grid);
+  }
+
+  function renderLogsAccordion() {
+    const host = mounts.logs;
+    if (!host) return;
+    host.innerHTML = '';
+
+    if (!state.logs.length) {
+      const box = document.createElement('div');
+      box.className = 'empty-box';
+      box.textContent = 'No logged touch sessions yet. Click "Log Session" to save current touch metrics.';
+      host.append(box);
+      return;
+    }
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'crud-list';
+    host.append(listWrap);
+
+    const headerNodes = [];
+    const syncHeaders = () => {
+      state.logs.forEach((item, idx) => {
+        if (headerNodes[idx]) {
+          headerNodes[idx].textContent = `#${idx + 1}: ${(item.name || 'Session').trim()} (Peak ${item.peak} pts)`;
+        }
+      });
+    };
+
+    const accItems = state.logs.map((item, idx) => {
+      const hdr = document.createElement('div');
+      hdr.className = 'acc-hdr';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'acc-title';
+      lbl.textContent = `#${idx + 1}: ${(item.name || 'Session').trim()} (Peak ${item.peak} pts)`;
+      headerNodes[idx] = lbl;
+
+      const delBtn = document.createElement('span');
+      delBtn.className = 'acc-del';
+      delBtn.textContent = 'Remove';
+      delBtn.setAttribute('role', 'button');
+      delBtn.setAttribute('tabindex', '0');
+      const onRemove = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        state.logs.splice(idx, 1);
+        renderLogsAccordion();
+        UILib.toast({ title: 'Removed', message: 'Session log deleted.', type: 'info', duration: 1800 });
+      };
+      delBtn.addEventListener('click', onRemove);
+      delBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') onRemove(e);
+      });
+
+      hdr.append(lbl, delBtn);
+
+      const body = document.createElement('div');
+      body.className = 'acc-body';
+      body.innerHTML = `
+        <div class="acc-cell"><span>Peak Points</span><strong>${item.peak}</strong></div>
+        <div class="acc-cell"><span>Total Events</span><strong>${item.events}</strong></div>
+        <div class="acc-cell"><span>Strokes</span><strong>${item.strokes}</strong></div>
+        <div class="acc-cell"><span>Timestamp</span><strong>${esc(item.time)}</strong></div>
+      `;
+
+      return { title: hdr, content: body };
+    });
+
+    UILib.createAccordion(listWrap, accItems);
+    syncHeaders();
+  }
+
+  function renderPreview() {
+    renderBadges();
+    if ((navigator.maxTouchPoints ?? 0) === 0) {
+      setAlert('No Hardware Touch Reported', 'This device reports 0 max touch points; mouse or trackpad pointer events will still work.', 'info');
+    } else {
+      setAlert('', '');
+    }
+    renderTelemetryTab();
+  }
+
+  function buildControls() {
+    const host = document.getElementById('controlsMount');
+    host.innerHTML = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'stack';
+    host.append(wrap);
+
+    const nameSlot = document.createElement('div'); nameSlot.className = 'field'; wrap.append(nameSlot);
+    UILib.createInput(nameSlot, {
+      label: 'Session Label',
+      type: 'text',
+      placeholder: 'e.g. Multi-Finger Edge Test',
+      value: state.sessionName,
+      onChange: (v) => { state.sessionName = v ?? ''; }
+    });
+
+    const trailSlot = document.createElement('div'); trailSlot.className = 'field'; wrap.append(trailSlot);
+    UILib.createSwitch(trailSlot, {
+      label: 'Draw Touch Trails',
+      checked: state.showTrails,
+      onChange: (chk) => { state.showTrails = Boolean(chk); drawPad(); }
+    });
+
+    const coordSlot = document.createElement('div'); coordSlot.className = 'field'; wrap.append(coordSlot);
+    UILib.createSwitch(coordSlot, {
+      label: 'Show Live Coordinates & Pressure',
+      checked: state.showCoords,
+      onChange: (chk) => { state.showCoords = Boolean(chk); drawPad(); }
+    });
+
+    mounts.padSlot = document.createElement('div');
+    mounts.padSlot.className = 'field';
+    wrap.append(mounts.padSlot);
+    renderPadControl();
+  }
+
+  function buildTabs() {
+    const host = document.getElementById('tabsMount');
+    host.innerHTML = '';
+
+    mounts.telemetry = document.createElement('div');
+    mounts.telemetry.className = 'stack';
+
+    mounts.logs = document.createElement('div');
+    mounts.logs.className = 'stack';
+
+    UILib.createTabs(host, {
+      tabs: [
+        { title: 'Live Telemetry', content: mounts.telemetry },
+        { title: 'Session Logs', content: mounts.logs }
+      ]
+    });
+
+    renderLogsAccordion();
+  }
+
+  function buildMenu() {
+    const slot = document.getElementById('menuMount');
+    slot.innerHTML = '';
+    UILib.createSelect(slot, {
+      label: /*'Quick Actions'*/'',
+      value: '',
+      placeholder: 'Choose action…',
+      showClear: false,
+      options: [
+        { label: 'Clear Trails & Counters', value: 'clear_pad' },
+        { label: 'Export JSON Report', value: 'json' }
+      ],
+      onChange: (val) => {
+        if (!val) return;
+        if (val === 'clear_pad') {
+          state.strokes = [];
+          state.activeStrokes = {};
+          state.activePointers = {};
+          state.pointerOrder = [];
+          state.maxSimultaneous = 0;
+          state.totalEvents = 0;
+          renderPadControl();
+          renderPreview();
+          UILib.toast({ title: 'Cleared', message: 'Touch trails and counters reset.', type: 'info', duration: 1800 });
+        } else if (val === 'json') {
+          UILib.promptDownload({
+            title: 'Export Touch Test Report',
+            defaultName: 'touch_screen_test.json',
+            onConfirm: (fname) => {
+              const name = (fname || 'touch_screen_test.json').trim();
+              const payload = {
+                sessionName: state.sessionName,
+                maxSimultaneous: state.maxSimultaneous,
+                totalEvents: state.totalEvents,
+                maxTouchPoints: navigator.maxTouchPoints ?? 0,
+                logs: state.logs
+              };
+              const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = name;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 800);
+              UILib.toast({ title: 'Exported', message: name, type: 'success', duration: 2000 });
+            }
+          });
+        }
+        buildMenu();
+      }
+    });
+  }
+
+  function logSession() {
+    state.logs.unshift({
+      id: 'log_' + Date.now(),
+      name: (state.sessionName || '').trim() || 'Touch Session',
+      peak: state.maxSimultaneous,
+      events: state.totalEvents,
+      strokes: state.strokes.length,
+      time: new Date().toLocaleTimeString()
+    });
+    renderLogsAccordion();
+    UILib.toast({ title: 'Logged', message: 'Touch session saved to log.', type: 'success', duration: 2000 });
+  }
+
+  function resetAll() {
+    UILib.modal({
+      title: 'Reset Touch Screen Tester',
+      message: 'Clear touch trails, counters, and session logs?',
+      confirmText: 'Reset',
+      cancelText: 'Cancel',
+      onConfirm: () => {
+        state = DEFAULTS();
+        buildControls();
+        buildTabs();
+        buildMenu();
+        renderPreview();
+        UILib.toast({ title: 'Reset', message: 'Touch tester reset.', type: 'info', duration: 2000 });
+      }
+    });
+  }
+
+  buildControls();
+  buildTabs();
+  buildMenu();
+
+  const leftActions = document.getElementById('leftActionsMount');
+  UILib.createButton(leftActions, { label: 'Fullscreen Test', variant: 'primary', onClick: enterPureTouch });
+  UILib.createButton(leftActions, { label: 'Log Session', variant: 'secondary', onClick: logSession });
+  UILib.createButton(leftActions, { label: 'Reset', variant: 'outline', onClick: resetAll });
+
+  const rightActions = document.getElementById('rightActionsMount');
+  UILib.createButton(rightActions, {
+    label: 'Clear Trails',
+    variant: 'secondary',
+    onClick: () => {
+      state.strokes = [];
+      state.activeStrokes = {};
+      drawPad();
+      UILib.toast({ title: 'Cleared', message: 'Trails cleared.', type: 'info', duration: 1600 });
+    }
+  });
+
+  const pureCanvas = document.getElementById('pureTouchCanvas');
+  attachPointerHandlers(pureCanvas, null);
+
+  const holdPointers = new Set();
+  let holdExitTimer = null;
+
+  pureCanvas.addEventListener('pointerdown', (e) => {
+    if (!state.pureActive) return;
+    holdPointers.add(e.pointerId);
+  });
+  pureCanvas.addEventListener('pointerup', (e) => { holdPointers.delete(e.pointerId); });
+  pureCanvas.addEventListener('pointercancel', (e) => { holdPointers.delete(e.pointerId); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.pureActive) {
+      clearTimeout(holdExitTimer);
+      holdPointers.clear();
+      exitPureTouch();
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && state.pureActive) {
+      clearTimeout(holdExitTimer);
+      holdPointers.clear();
+      state.pureActive = false;
+      syncPureTouchPanel();
+      renderPadControl();
+      renderPreview();
+    }
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+  renderPreview();
+</script>
+</body>
+</html>

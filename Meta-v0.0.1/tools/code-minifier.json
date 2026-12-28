@@ -1,0 +1,12 @@
+{
+  "title": "Code Minifier (Code Formatter & Minifier)",
+  "description": "Strip redundant whitespace, comments, and formatting overhead from code to shrink transfer sizes.",
+  "keywords": [
+    "code minifier",
+    "code minifier online",
+    "code utility",
+    "bundle: code-formatter,code-minifier,json-formatter,json-minifier,xml-formatter,xml-minifier,css-formatter,css-minifier",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spacing, Type Scale &amp; Layout Rhythm Tester</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 var(--font-body,system-ui,-apple-system,Segoe UI,sans-serif);overflow-x:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px clamp(12px,2.5vw,24px);background:hsl(var(--card));border-bottom:1px solid hsl(var(--border));flex-wrap:wrap;z-index:4}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));display:grid;place-items:center;font-weight:800;font-size:.9rem;flex:none}
+.brand-title{font-weight:750;font-size:.96rem;letter-spacing:-.02em}
+.brand-sub{font-size:.74rem;color:hsl(var(--muted-foreground))}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace{display:grid;grid-template-columns:300px minmax(0,1fr);flex:1;overflow:hidden}
+.sidebar{padding:14px;background:hsl(var(--card));border-right:1px solid hsl(var(--border));overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.section{display:flex;flex-direction:column;gap:10px}
+.section-title{margin:0;font-size:.7rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+.btn-row{display:flex;gap:6px;flex-wrap:wrap}
+.btn-row>*{flex:1}
+.readout{display:flex;justify-content:space-between;align-items:center;font-size:.76rem;color:hsl(var(--muted-foreground));padding:6px 9px;border-radius:var(--radius);background:hsl(var(--muted)/0.45);border:1px solid hsl(var(--border))}
+.readout strong{color:hsl(var(--foreground));font-variant-numeric:tabular-nums}
+.stage{flex:1;overflow:auto;padding:20px;background-color:hsl(var(--background));background-image:radial-gradient(hsl(var(--border)/0.75) 1px,transparent 1px);background-size:16px 16px}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.pills{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:.75rem;color:hsl(var(--muted-foreground));background:hsl(var(--card));border:1px solid hsl(var(--border));padding:5px 10px;border-radius:var(--radius);font-variant-numeric:tabular-nums}
+.swatch{height:var(--space-unit,8px);width:calc(var(--space-unit,8px)*4);background:hsl(var(--primary));border-radius:2px}
+.frame{margin:0 auto;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);box-shadow:0 10px 28px hsl(var(--foreground)/0.06);position:relative;overflow:hidden;transition:width .2s ease}
+.frame.grid::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background-image:linear-gradient(to right,hsl(var(--primary)/0.14) 1px,transparent 1px),linear-gradient(to bottom,hsl(var(--primary)/0.14) 1px,transparent 1px);background-size:var(--space-unit,8px) var(--space-unit,8px)}
+.content{position:relative;z-index:1;padding:var(--pad-box,24px)}
+.stack{display:flex;flex-direction:column;gap:var(--gap-stack,16px)}
+.eyebrow{font-size:var(--fs-xs,12px);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:hsl(var(--primary));margin:0}
+.h1{font-size:var(--fs-h1,36px);line-height:var(--lh-heading,1.2);letter-spacing:-.025em;font-weight:800;margin:0}
+.h2{font-size:var(--fs-h2,24px);line-height:var(--lh-heading,1.2);letter-spacing:-.015em;font-weight:700;margin:0}
+.h3{font-size:var(--fs-h3,18px);line-height:var(--lh-heading,1.2);font-weight:650;margin:0}
+.lead{font-size:calc(var(--fs-body,16px)*1.12);line-height:var(--lh-body,1.55);color:hsl(var(--muted-foreground));margin:0;max-width:62ch}
+.body{font-size:var(--fs-body,16px);line-height:var(--lh-body,1.55);margin:0;max-width:65ch}
+.cards{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:var(--gap-grid,16px)}
+.card{padding:var(--pad-card,16px);border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--background)/0.65);display:flex;flex-direction:column;gap:var(--gap-card,8px)}
+.card-text{font-size:var(--fs-sm,14px);line-height:var(--lh-body,1.55);color:hsl(var(--muted-foreground));margin:0}
+.meta{font-size:var(--fs-xs,12px);color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+.tbl{width:100%;border-collapse:collapse;font-size:.82rem;border:1px solid hsl(var(--border));border-radius:var(--radius);overflow:hidden}
+.tbl th,.tbl td{padding:7px 10px;text-align:left;border-bottom:1px solid hsl(var(--border));font-variant-numeric:tabular-nums}
+.tbl th{background:hsl(var(--muted)/0.5);font-weight:700;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
+.tbl tr:last-child td{border-bottom:0}
+.drawer{margin-top:14px;padding:12px 14px;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius)}
+.drawer pre{margin:8px 0 0;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+.hidden{display:none}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.anim{animation:fadeSlide .2s ease both}
+@media(max-width:860px){
+  .app{height:auto}
+  .workspace{grid-template-columns:1fr;overflow:visible}
+  .sidebar{border-right:0;border-bottom:1px solid hsl(var(--border));overflow:visible}
+  .cards{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">📐</div>
+      <div>
+        <div class="brand-title">Spacing, Type Scale &amp; Layout Rhythm Tester</div>
+        <div class="brand-sub">Modular scale, baseline unit &amp; layout cadence inspector</div>
+      </div>
+    </div>
+    <div class="toolbar" id="top-slot"></div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+    <main class="stage">
+      <div class="stage-bar">
+        <div class="pills">
+          <span class="pill" id="vp-pill">920px · 3 cols</span>
+          <span class="pill" id="type-pill">16px · Major Third (1.25)</span>
+          <span class="swatch" id="swatch-el"></span>
+        </div>
+        <div class="btn-row" id="stage-slot"></div>
+      </div>
+
+      <div class="frame grid anim" id="frame">
+        <div class="content">
+          <div class="stack">
+            <p class="eyebrow">📏 Rhythm Specimen</p>
+            <h1 class="h1">Calibrating typographic hierarchy and spatial cadence</h1>
+            <p class="lead">Predictable spacing increments and clear type steps keep layouts balanced across compact and wide viewports.</p>
+            <p class="body">When body line-height and section gaps stay anchored to a single base unit, dense screens read cleanly without ad-hoc margin patches.</p>
+
+            <h2 class="h2">🧱 Component &amp; Card Rhythm</h2>
+            <div class="cards" id="cards-slot"></div>
+
+            <h2 class="h2">📊 Computed Scale &amp; Spacing Table</h2>
+            <table class="tbl">
+              <thead><tr><th>Token</th><th>Formula</th><th>Computed</th></tr></thead>
+              <tbody id="rows-slot"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <section class="drawer hidden" id="drawer-slot">
+        <strong style="font-size:.82rem">🎨 Generated CSS Custom Properties</strong>
+        <pre id="css-out"></pre>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(()=>{"use strict";
+const $ = s => document.querySelector(s);
+
+const RATIOS = [
+  {label:"Minor Second (1.067)",value:"1.067"},
+  {label:"Major Second (1.125)",value:"1.125"},
+  {label:"Minor Third (1.2)",value:"1.2"},
+  {label:"Major Third (1.25)",value:"1.25"},
+  {label:"Perfect Fourth (1.333)",value:"1.333"},
+  {label:"Augmented Fourth (1.414)",value:"1.414"},
+  {label:"Golden Ratio (1.618)",value:"1.618"}
+];
+
+const VIEWPORTS = [
+  {label:"Desktop (920px)",value:"920"},
+  {label:"Tablet (720px)",value:"720"},
+  {label:"Mobile (390px)",value:"390"}
+];
+
+const CARDS = [
+  {meta:"STEP 01 · SPACING",title:"Tokenized Gutters",text:"Tie card padding, column gaps, and stack intervals to your base spacing unit."},
+  {meta:"STEP 02 · SCALE",title:"Clear Contrast",text:"Step headings up decisively from body copy while keeping comfortable measure."},
+  {meta:"STEP 03 · RHYTHM",title:"Steady Flow",text:"Toggle the grid overlay to catch awkward vertical jumps or tight rows."}
+];
+
+const DEFAULTS = {
+  vpWidth:920,baseUnit:8,columns:3,showGrid:true,
+  bodySize:16,ratio:1.25,bodyLh:1.55,headLh:1.2,spaceMult:2
+};
+let state = {...DEFAULTS};
+let showCss = false;
+
+function renderCards(){
+  const box = $("#cards-slot");
+  box.replaceChildren();
+  CARDS.forEach(item=>{
+    const art = document.createElement("article");
+    art.className = "card";
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = item.meta;
+    const h = document.createElement("h3");
+    h.className = "h3";
+    h.textContent = item.title;
+    const p = document.createElement("p");
+    p.className = "card-text";
+    p.textContent = item.text;
+    art.append(meta,h,p);
+    box.append(art);
+  });
+}
+
+function tokens(){
+  const {baseUnit:u,ratio:r,bodySize:b,spaceMult:m} = state;
+  const r1 = n => Math.round(n*10)/10;
+  return {
+    u,b,r,
+    xs: r1(b/r),
+    sm: r1(b/Math.pow(r,0.35)),
+    h3: r1(b*r),
+    h2: r1(b*Math.pow(r,2)),
+    h1: r1(b*Math.pow(r,3)),
+    padBox: u*(m+1),
+    padCard: u*m,
+    gapStack: u*m,
+    gapGrid: u*m,
+    gapCard: Math.max(4,Math.round(u*m*0.5))
+  };
+}
+
+function applyAll(){
+  const t = tokens();
+  const s = document.documentElement.style;
+  s.setProperty("--space-unit",`${t.u}px`);
+  s.setProperty("--fs-xs",`${t.xs}px`);
+  s.setProperty("--fs-sm",`${t.sm}px`);
+  s.setProperty("--fs-body",`${t.b}px`);
+  s.setProperty("--fs-h3",`${t.h3}px`);
+  s.setProperty("--fs-h2",`${t.h2}px`);
+  s.setProperty("--fs-h1",`${t.h1}px`);
+  s.setProperty("--lh-body",`${state.bodyLh}`);
+  s.setProperty("--lh-heading",`${state.headLh}`);
+  s.setProperty("--pad-box",`${t.padBox}px`);
+  s.setProperty("--pad-card",`${t.padCard}px`);
+  s.setProperty("--gap-stack",`${t.gapStack}px`);
+  s.setProperty("--gap-grid",`${t.gapGrid}px`);
+  s.setProperty("--gap-card",`${t.gapCard}px`);
+  s.setProperty("--cols",`${state.columns}`);
+
+  const frame = $("#frame");
+  frame.style.width = `${state.vpWidth}px`;
+  frame.classList.toggle("grid",state.showGrid);
+
+  $("#out-step").textContent = `${t.u}px`;
+  $("#out-h1").textContent = `${(t.h1/t.b).toFixed(2)}x`;
+  $("#vp-pill").textContent = `📐 ${state.vpWidth}px · ${state.columns} cols`;
+  const found = RATIOS.find(x=>Number(x.value)===state.ratio);
+  $("#type-pill").textContent = `🔤 ${t.b}px · ${found?found.label:state.ratio}`;
+
+  const rows = [
+    ["--text-h1","body × ratio³",`${t.h1}px`],
+    ["--text-h2","body × ratio²",`${t.h2}px`],
+    ["--text-h3","body × ratio¹",`${t.h3}px`],
+    ["--text-body","base body size",`${t.b}px`],
+    ["--text-sm","body / ratio^0.35",`${t.sm}px`],
+    ["--space-container",`unit × ${state.spaceMult+1}`,`${t.padBox}px`],
+    ["--space-stack",`unit × ${state.spaceMult}`,`${t.gapStack}px`],
+    ["--space-card",`unit × ${state.spaceMult}`,`${t.padCard}px`]
+  ];
+
+  const tbody = $("#rows-slot");
+  tbody.replaceChildren();
+  rows.forEach(([tok,form,val])=>{
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td"); td1.textContent = tok;
+    const td2 = document.createElement("td"); td2.textContent = form;
+    const td3 = document.createElement("td");
+    const b = document.createElement("strong"); b.textContent = val;
+    td3.append(b);
+    tr.append(td1,td2,td3);
+    tbody.append(tr);
+  });
+
+  $("#css-out").textContent = `:root {\n  --space-unit: ${t.u}px;\n  --text-xs: ${t.xs}px;\n  --text-sm: ${t.sm}px;\n  --text-body: ${t.b}px;\n  --text-h3: ${t.h3}px;\n  --text-h2: ${t.h2}px;\n  --text-h1: ${t.h1}px;\n  --leading-body: ${state.bodyLh};\n  --leading-heading: ${state.headLh};\n  --space-container: ${t.padBox}px;\n  --space-stack: ${t.gapStack}px;\n  --space-card: ${t.padCard}px;\n}`;
+  $("#drawer-slot").classList.toggle("hidden",!showCss);
+}
+
+const mkSec = title => {
+  const sec = document.createElement("section");
+  sec.className = "section";
+  const h = document.createElement("h2");
+  h.className = "section-title";
+  h.textContent = title;
+  sec.append(h);
+  return sec;
+};
+
+const mkBtnRow = () => {
+  const d = document.createElement("div");
+  d.className = "btn-row";
+  return d;
+};
+
+const mkReadout = (lbl,id,init) => {
+  const r = document.createElement("div");
+  r.className = "readout";
+  const s = document.createElement("span"); s.textContent = lbl;
+  const v = document.createElement("strong"); v.id = id; v.textContent = init;
+  r.append(s,v);
+  return r;
+};
+
+const mkSlider = (parent, cfg, key, clamp) => {
+  const slot = document.createElement("div");
+  parent.append(slot);
+  UILib.createSlider(slot, {
+    ...cfg,
+    value: state[key],
+    onChange: v => {
+      const num = Number(v);
+      state[key] = clamp ? clamp(num) : (Number.isFinite(num) ? num : state[key]);
+      applyAll();
+    }
+  });
+};
+
+function buildControls(){
+  const side = $("#sidebar-slot");
+  const top = $("#top-slot");
+  const stage = $("#stage-slot");
+  side.replaceChildren();
+  top.replaceChildren();
+  stage.replaceChildren();
+
+  UILib.createButton(top,{
+    label:"↺ Reset",variant:"outline",
+    onClick:()=>{
+      state = {...DEFAULTS};
+      showCss = false;
+      buildControls();
+      applyAll();
+      UILib.toast({title:"Reset",message:"Restored default scale and rhythm.",type:"info"});
+    }
+  });
+
+  UILib.createButton(stage,{
+    label:showCss?"Hide CSS":"CSS Vars",variant:"outline",
+    onClick:()=>{ showCss=!showCss; buildControls(); applyAll(); }
+  });
+  UILib.createButton(stage,{
+    label:"📋 Copy CSS",variant:"primary",
+    onClick:()=>{
+      navigator.clipboard?.writeText($("#css-out").textContent);
+      UILib.toast({title:"Copied",message:"CSS custom properties copied.",type:"success"});
+    }
+  });
+
+  const s1 = mkSec("Viewport & Grid");
+  const vpBox = document.createElement("div"); s1.append(vpBox);
+  UILib.createSelect(vpBox,{
+    label:"Preview Width",value:String(state.vpWidth),options:VIEWPORTS,searchable:false,showClear:false,
+    onChange:v=>{ state.vpWidth = Number(v)||920; applyAll(); }
+  });
+
+  const vpRow = mkBtnRow(); s1.append(vpRow);
+  [["390px",390],["720px",720],["920px",920]].forEach(([lbl,w])=>{
+    UILib.createButton(vpRow,{label:lbl,variant:"outline",onClick:()=>{ state.vpWidth=w; applyAll(); }});
+  });
+
+  mkSlider(s1,{label:"Base unit",min:4,max:16,step:2,suffix:"px"},"baseUnit",n=>Math.max(4,Math.min(16,n||8)));
+  mkSlider(s1,{label:"Card cols",min:1,max:4,step:1,suffix:""},"columns",n=>Math.max(1,Math.min(4,n||3)));
+
+  const swSlot = document.createElement("div"); s1.append(swSlot);
+  UILib.createSwitch(swSlot,{
+    label:"Show baseline grid",checked:state.showGrid,
+    onChange:v=>{ state.showGrid=!!v; applyAll(); }
+  });
+
+  const s2 = mkSec("Type Scale");
+  mkSlider(s2,{label:"Body size",min:12,max:24,step:1,suffix:"px"},"bodySize",n=>Math.max(12,Math.min(24,n||16)));
+  const rSlot = document.createElement("div"); s2.append(rSlot);
+  UILib.createSelect(rSlot,{
+    label:"Ratio",value:String(state.ratio),options:RATIOS,searchable:false,showClear:false,
+    onChange:v=>{ state.ratio=Number(v)||1.25; applyAll(); }
+  });
+  mkSlider(s2,{label:"Body LH",min:1.2,max:2,step:0.05,suffix:""},"bodyLh",n=>Math.max(1.2,Math.min(2,Math.round((n||1.55)*100)/100)));
+  mkSlider(s2,{label:"Head LH",min:1,max:1.6,step:0.05,suffix:""},"headLh",n=>Math.max(1,Math.min(1.6,Math.round((n||1.2)*100)/100)));
+
+  const s3 = mkSec("Spacing & Rhythm");
+  mkSlider(s3,{label:"Rhythm multiplier",min:1,max:6,step:1,suffix:"x"},"spaceMult",n=>Math.max(1,Math.min(6,n||2)));
+  s3.append(mkReadout("Base increment","out-step","8px"),mkReadout("H1 / Body","out-h1","2.25x"));
+
+  const pRow = mkBtnRow(); s3.append(pRow);
+  [
+    ["Compact",{baseUnit:6,spaceMult:1,bodyLh:1.4}],
+    ["Balanced",{baseUnit:8,spaceMult:2,bodyLh:1.55}],
+    ["Airy",{baseUnit:8,spaceMult:4,bodyLh:1.7}]
+  ].forEach(([lbl,patch])=>{
+    UILib.createButton(pRow,{
+      label:lbl,variant:"outline",
+      onClick:()=>{ Object.assign(state,patch); buildControls(); applyAll(); }
+    });
+  });
+
+  side.append(s1,s2,s3);
+}
+
+renderCards();
+buildControls();
+applyAll();
+})();
+</script>
+</body>
+</html>
+

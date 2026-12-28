@@ -1,0 +1,12 @@
+{
+  "title": "SQL Query Builder",
+  "description": "Construct SQL SELECT, filter, join, and sort queries visually with instant statement output.",
+  "keywords": [
+    "sql query builder",
+    "sql query builder online",
+    "sql utility",
+    "bundle: sql-query-builder",
+    "json schema validation"
+  ],
+  "emoji_icon": "🗄"
+}

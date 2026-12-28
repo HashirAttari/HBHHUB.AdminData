@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal Base Converter</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: .5rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    .app-header {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .app-title-group {
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .app-title {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: hsl(var(--foreground));
+    }
+
+    .app-subtitle {
+      margin: 0;
+      font-size: 0.9rem;
+      color: hsl(var(--muted-foreground, var(--foreground) / 0.7));
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (min-width: 860px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.08fr);
+      }
+    }
+
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: grid;
+      gap: 1rem;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: hsl(var(--foreground));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .controls-stack {
+      display: grid;
+      gap: 0.95rem;
+    }
+
+    .row-2col {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.85rem;
+    }
+
+    @media (min-width: 540px) {
+      .row-2col {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      padding-top: 0.25rem;
+    }
+
+    .output-list {
+      display: grid;
+      gap: 0.75rem;
+      max-height: 36rem;
+      overflow-y: auto;
+      padding-right: 0.2rem;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .result-card {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      display: grid;
+      gap: 0.5rem;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .result-card.is-primary {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.05);
+    }
+
+    .result-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .result-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: hsl(var(--foreground));
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .result-value-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.6rem 0.75rem;
+    }
+
+    .result-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 0.92rem;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      color: hsl(var(--foreground));
+      flex: 1 1 auto;
+    }
+
+    .result-meta {
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground, var(--foreground) / 0.68));
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      color: hsl(var(--muted-foreground, var(--foreground) / 0.7));
+      font-size: 0.9rem;
+      background: hsl(var(--background));
+      border: 1px dashed hsl(var(--border));
+      border-radius: var(--radius);
+    }
+
+    .table-scroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      background: hsl(var(--background));
+    }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      white-space: nowrap;
+    }
+
+    .ref-table th {
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border-bottom: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground));
+      background: hsl(var(--card));
+    }
+
+    .ref-table td {
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground));
+    }
+
+    .ref-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .ref-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .badge-slot,
+    .alert-slot,
+    .copy-btn-slot,
+    .action-select-slot,
+    .custom-base-slot,
+    .select-output-slot {
+      display: contents;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="app-title-group">
+        <h1 class="app-title">🔢 Universal Base Converter</h1>
+        <p class="app-subtitle">Every positional radix from Base 2 to Base 36 plus Base32, Base58, Base62, Base64URL, Unicode, Morse, Roman, BCD, Base64, and ASCII/UTF-8</p>
+      </div>
+      <div id="headerBadge" class="badge-slot"></div>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel" aria-label="Converter Input Controls">
+        <h2 class="panel-title">
+          <span>⚙️ Input &amp; Mode</span>
+        </h2>
+        <div id="controlsMount" class="controls-stack"></div>
+        <div id="alertMount" class="alert-slot"></div>
+      </section>
+
+      <section class="panel" aria-label="Converted Output">
+        <h2 class="panel-title">
+          <span id="outputHeading">📤 All Output Formats</span>
+          <span id="outputCountBadge" class="badge-slot"></span>
+        </h2>
+        <div id="outputMount" class="output-list"></div>
+      </section>
+    </main>
+
+    <section class="panel" aria-label="Complete Base & Encoding Reference">
+      <h2 class="panel-title">
+        <span>📘 Complete Base &amp; Encoding Reference (Bases 2–36 + Special Systems)</span>
+      </h2>
+      <div id="referenceMount" class="controls-stack"></div>
+    </section>
+  </div>
+
+  <script>
+    const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    const BASE62_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+    const MORSE_DIGIT_MAP = {
+      '0': '-----',
+      '1': '.----',
+      '2': '..---',
+      '3': '...--',
+      '4': '....-',
+      '5': '.....',
+      '6': '-....',
+      '7': '--...',
+      '8': '---..',
+      '9': '----.'
+    };
+    const MORSE_TO_DIGIT = Object.fromEntries(
+      Object.entries(MORSE_DIGIT_MAP).map(([k, v]) => [v, k])
+    );
+
+    const SPECIAL_NAMES = {
+      morse: 'Morse Code',
+      bcd: 'BCD (8421)',
+      base32: 'Base32 (RFC 4648)',
+      base58: 'Base58 (Bitcoin)',
+      base62: 'Base62',
+      base64: 'Base64',
+      base64url: 'Base64URL',
+      unicode: 'Unicode Code Points',
+      ascii: 'ASCII / UTF-8 Text',
+      roman: 'Roman Numerals'
+    };
+
+    const RADIX_NAMES = {
+      2: 'Binary', 3: 'Ternary', 4: 'Quaternary', 5: 'Quinary', 6: 'Senary',
+      7: 'Septenary', 8: 'Octal', 9: 'Nonary', 10: 'Decimal', 11: 'Undenary',
+      12: 'Duodecimal', 13: 'Tridecimal', 14: 'Tetradecimal', 15: 'Pentadecimal',
+      16: 'Hexadecimal', 17: 'Heptadecimal', 18: 'Octodecimal', 19: 'Enneadecimal',
+      20: 'Vigesimal', 21: 'Base 21', 22: 'Base 22', 23: 'Base 23', 24: 'Base 24',
+      25: 'Base 25', 26: 'Base 26', 27: 'Base 27', 28: 'Base 28', 29: 'Base 29',
+      30: 'Base 30', 31: 'Base 31', 32: 'Base32hex', 33: 'Base 33', 34: 'Base 34',
+      35: 'Base 35', 36: 'Base36'
+    };
+
+    const ALL_RADIX_BASES = Array.from({ length: 35 }, (_, i) => i + 2);
+    const ALL_SPECIAL_MODES = ['morse', 'bcd', 'base32', 'base58', 'base62', 'base64', 'base64url', 'unicode', 'ascii', 'roman'];
+
+    const DEFAULT_STATE = {
+      rawInput: '255',
+      fromMode: '10',
+      customFromBase: 7,
+      selectOutputFormat: false,
+      toMode: '16',
+      customToBase: 12,
+      uppercase: true,
+      grouping: true,
+      showPrefixes: false
+    };
+
+    function getRadixName(b) {
+      return RADIX_NAMES[b] || `Base ${b}`;
+    }
+
+    function getFormatLabel(key) {
+      if (SPECIAL_NAMES[key]) return SPECIAL_NAMES[key];
+      const b = Number(key);
+      return `${getRadixName(b)} (Base ${b})`;
+    }
+
+    function getAlphabetHint(b) {
+      if (b <= 10) return `0–${b - 1}`;
+      return `0–9, A–${DIGITS[b - 1]}`;
+    }
+
+    function buildFormatOptions() {
+      const opts = [
+        { label: 'Custom Radix Slider (2–36)...', value: 'custom' }
+      ];
+      for (let b = 2; b <= 36; b++) {
+        opts.push({
+          label: `Base ${b} — ${getRadixName(b)} (${getAlphabetHint(b)})`,
+          value: String(b)
+        });
+      }
+      opts.push(
+        { label: 'Special — Morse Code (digits & minus)', value: 'morse' },
+        { label: 'Special — BCD (8421 packed nibbles)', value: 'bcd' },
+        { label: 'Special — Base32 (RFC 4648)', value: 'base32' },
+        { label: 'Special — Base58 (Bitcoin alphabet)', value: 'base58' },
+        { label: 'Special — Base62 (0–9, A–Z, a–z)', value: 'base62' },
+        { label: 'Special — Base64 (UTF-8 big-endian bytes)', value: 'base64' },
+        { label: 'Special — Base64URL (URL-safe)', value: 'base64url' },
+        { label: 'Special — Unicode Code Points (U+XXXX)', value: 'unicode' },
+        { label: 'Special — ASCII / UTF-8 Text', value: 'ascii' },
+        { label: 'Special — Roman Numerals (1–3999)', value: 'roman' }
+      );
+      return opts;
+    }
+
+    const FORMAT_OPTIONS = buildFormatOptions();
+    const state = { ...DEFAULT_STATE };
+
+    const controlsMount = document.getElementById('controlsMount');
+    const alertMount = document.getElementById('alertMount');
+    const outputMount = document.getElementById('outputMount');
+    const outputHeading = document.getElementById('outputHeading');
+    const outputCountBadge = document.getElementById('outputCountBadge');
+    const headerBadge = document.getElementById('headerBadge');
+    const referenceMount = document.getElementById('referenceMount');
+
+    let selectOutputSlot = null;
+    let customFromSlot = null;
+    let customToSlot = null;
+    let lastRenderedEntries = [];
+
+    function resolveFormat(mode, customVal) {
+      if (mode === 'custom') {
+        const n = Number(customVal);
+        return Number.isInteger(n) && n >= 2 && n <= 36 ? String(n) : null;
+      }
+      if (SPECIAL_NAMES[mode]) return mode;
+      const n = Number(mode);
+      return Number.isInteger(n) && n >= 2 && n <= 36 ? String(n) : '10';
+    }
+
+    function toMorse(val) {
+      const str = val.toString(10);
+      const parts = [];
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        if (ch === '-') parts.push('-....-');
+        else if (MORSE_DIGIT_MAP[ch]) parts.push(MORSE_DIGIT_MAP[ch]);
+      }
+      return parts.join(' / ');
+    }
+
+    function fromMorse(str) {
+      const s = str.trim();
+      if (!s) return { error: 'Enter Morse code separated by spaces or "/" (e.g. ..--- ..... .....).' };
+      const tokens = s.split(/\s*(?:\/|\s+)\s*/).filter(Boolean);
+      if (!tokens.length) return { error: 'No valid Morse symbols found.' };
+
+      let neg = false;
+      let digits = '';
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        if (tok === '-....-') {
+          if (i === 0 && !neg) neg = true;
+          else return { error: 'Misplaced minus sign in Morse sequence.' };
+        } else if (MORSE_TO_DIGIT[tok] !== undefined) {
+          digits += MORSE_TO_DIGIT[tok];
+        } else {
+          return { error: `Unknown Morse digit token "${tok}". Use dot/dash patterns for 0–9 or "-....-" for minus.` };
+        }
+      }
+      if (!digits) return { error: 'Morse input has no digits.' };
+      const parsed = BigInt(digits);
+      return { value: neg && parsed !== 0n ? -parsed : parsed };
+    }
+
+    function bigIntToBytes(val) {
+      if (val < 0n) return { error: 'Negative numbers cannot be converted to raw byte encodings.' };
+      if (val === 0n) return { bytes: new Uint8Array([0]) };
+      const hex = val.toString(16);
+      const padded = hex.length % 2 === 1 ? '0' + hex : hex;
+      const bytes = new Uint8Array(padded.length / 2);
+      for (let i = 0; i < bytes.length; i++) {
+        bytes[i] = parseInt(padded.slice(i * 2, i * 2 + 2), 16);
+      }
+      return { bytes };
+    }
+
+    function bytesToBigInt(bytes) {
+      let acc = 0n;
+      for (let i = 0; i < bytes.length; i++) {
+        acc = (acc << 8n) + BigInt(bytes[i]);
+      }
+      return acc;
+    }
+
+    function toRoman(val) {
+      if (val < 0n) return 'N/A (Negative)';
+      const num = Number(val);
+      if (!Number.isSafeInteger(num) || num < 1 || num > 3999) {
+        return 'Out of range (1–3999)';
+      }
+      const map = [
+        [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
+        [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
+        [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
+      ];
+      let n = num;
+      let out = '';
+      for (const [v, sym] of map) {
+        while (n >= v) {
+          out += sym;
+          n -= v;
+        }
+      }
+      return out;
+    }
+
+    function fromRoman(str) {
+      const s = str.trim().toUpperCase().replace(/\s+/g, '');
+      if (!s) return { error: 'Enter Roman numerals (I, V, X, L, C, D, M).' };
+      if (!/^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(s)) {
+        return { error: 'Invalid Roman numeral syntax or out of standard range (1–3999).' };
+      }
+      const vals = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+      let total = 0;
+      for (let i = 0; i < s.length; i++) {
+        const cur = vals[s[i]];
+        const nxt = vals[s[i + 1]] || 0;
+        total += cur < nxt ? -cur : cur;
+      }
+      if (total <= 0) return { error: 'Roman numeral must represent a positive integer (1–3999).' };
+      return { value: BigInt(total) };
+    }
+
+    function toBCD(val) {
+      if (val < 0n) return 'N/A (Negative)';
+      const digits = val.toString(10);
+      const nibbles = [];
+      for (let i = 0; i < digits.length; i++) {
+        nibbles.push(Number(digits[i]).toString(2).padStart(4, '0'));
+      }
+      return state.grouping ? nibbles.join(' ') : nibbles.join('');
+    }
+
+    function fromBCD(str) {
+      const cleaned = str.trim().replace(/[_\s]+/g, '');
+      if (!cleaned) return { error: 'Enter 4-bit BCD nibbles (each 0000–1001).' };
+      if (!/^[01]+$/.test(cleaned) || cleaned.length % 4 !== 0) {
+        return { error: 'BCD input must consist of 4-bit binary nibbles (total bits divisible by 4).' };
+      }
+      let decDigits = '';
+      for (let i = 0; i < cleaned.length; i += 4) {
+        const nibbleVal = parseInt(cleaned.slice(i, i + 4), 2);
+        if (nibbleVal > 9) {
+          return { error: `Invalid BCD nibble "${cleaned.slice(i, i + 4)}" (${nibbleVal} > 9). Each nibble must be 0000–1001.` };
+        }
+        decDigits += String(nibbleVal);
+      }
+      return { value: BigInt(decDigits) };
+    }
+
+    function toBase32(val) {
+      const bRes = bigIntToBytes(val);
+      if (bRes.error) return bRes.error;
+      let bits = '';
+      for (let i = 0; i < bRes.bytes.length; i++) {
+        bits += bRes.bytes[i].toString(2).padStart(8, '0');
+      }
+      let out = '';
+      for (let i = 0; i < bits.length; i += 5) {
+        out += BASE32_ALPHABET[parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2)];
+      }
+      while (out.length % 8 !== 0) out += '=';
+      return state.uppercase ? out.toUpperCase() : out.toLowerCase();
+    }
+
+    function fromBase32(str) {
+      const clean = str.trim().toUpperCase().replace(/=+$/, '').replace(/\s+/g, '');
+      if (!clean) return { error: 'Enter a Base32 string (A–Z, 2–7).' };
+      if (!/^[A-Z2-7]+$/.test(clean)) {
+        return { error: 'Invalid Base32 characters (only A–Z and 2–7 allowed).' };
+      }
+      let bits = '';
+      for (let i = 0; i < clean.length; i++) {
+        bits += BASE32_ALPHABET.indexOf(clean[i]).toString(2).padStart(5, '0');
+      }
+      const byteCount = Math.floor(bits.length / 8);
+      if (!byteCount) return { error: 'Base32 input too short to form a byte.' };
+      const bytes = new Uint8Array(byteCount);
+      for (let i = 0; i < byteCount; i++) {
+        bytes[i] = parseInt(bits.slice(i * 8, i * 8 + 8), 2);
+      }
+      return { value: bytesToBigInt(bytes) };
+    }
+
+    function encodeAlphabetBigInt(val, alpha) {
+      if (val < 0n) return 'N/A (Negative)';
+      const base = BigInt(alpha.length);
+      if (val === 0n) return alpha[0];
+      let n = val;
+      let out = '';
+      while (n > 0n) {
+        out = alpha[Number(n % base)] + out;
+        n /= base;
+      }
+      return out;
+    }
+
+    function decodeAlphabetBigInt(str, alpha, label) {
+      const clean = str.trim().replace(/\s+/g, '');
+      if (!clean) return { error: `Enter a ${label} value.` };
+      const base = BigInt(alpha.length);
+      let n = 0n;
+      for (let i = 0; i < clean.length; i++) {
+        const idx = alpha.indexOf(clean[i]);
+        if (idx === -1) return { error: `Invalid ${label} character "${clean[i]}".` };
+        n = n * base + BigInt(idx);
+      }
+      return { value: n };
+    }
+
+    function toBase64(val, urlSafe = false) {
+      const bRes = bigIntToBytes(val);
+      if (bRes.error) return bRes.error;
+      let binStr = '';
+      for (let i = 0; i < bRes.bytes.length; i++) {
+        binStr += String.fromCharCode(bRes.bytes[i]);
+      }
+      let b64 = btoa(binStr);
+      if (urlSafe) {
+        b64 = b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      return b64;
+    }
+
+    function fromBase64(str, urlSafe = false) {
+      let s = str.trim().replace(/\s+/g, '');
+      if (!s) return { error: urlSafe ? 'Enter a Base64URL string.' : 'Enter a Base64 string.' };
+      if (urlSafe) {
+        s = s.replace(/-/g, '+').replace(/_/g, '/');
+        while (s.length % 4 !== 0) s += '=';
+      }
+      try {
+        const binStr = atob(s);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+        return { value: bytesToBigInt(bytes) };
+      } catch (_) {
+        return { error: urlSafe ? 'Invalid Base64URL string.' : 'Invalid Base64 string.' };
+      }
+    }
+
+    function toUnicodeCodePoints(val) {
+      const bRes = bigIntToBytes(val);
+      if (bRes.error) return bRes.error;
+      const text = new TextDecoder('utf-8', { fatal: false }).decode(bRes.bytes);
+      const pts = Array.from(text).map(ch => {
+        const hex = ch.codePointAt(0).toString(16);
+        const cased = state.uppercase ? hex.toUpperCase() : hex.toLowerCase();
+        return `U+${cased.padStart(4, '0')}`;
+      });
+      return state.grouping ? pts.join(' ') : pts.join('');
+    }
+
+    function fromUnicodeCodePoints(str) {
+      const s = str.trim();
+      if (!s) return { error: 'Enter Unicode code points (e.g. U+0048 U+0069).' };
+      const tokens = s.split(/[\s,]+/).filter(Boolean);
+      const codePoints = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const hexPart = tokens[i].replace(/^u\+/i, '');
+        if (!/^[0-9a-fA-F]+$/.test(hexPart)) {
+          return { error: `Invalid Unicode code point "${tokens[i]}".` };
+        }
+        const cp = parseInt(hexPart, 16);
+        if (cp < 0 || cp > 0x10FFFF) {
+          return { error: `Code point "${tokens[i]}" out of Unicode range (0–10FFFF).` };
+        }
+        codePoints.push(cp);
+      }
+      const strVal = String.fromCodePoint(...codePoints);
+      return { value: bytesToBigInt(new TextEncoder().encode(strVal)) };
+    }
+
+    function toAsciiUtf8(val) {
+      const bRes = bigIntToBytes(val);
+      if (bRes.error) return bRes.error;
+      const decoder = new TextDecoder('utf-8', { fatal: false });
+      const text = decoder.decode(bRes.bytes);
+      return Array.from(text).map(ch => {
+        const code = ch.charCodeAt(0);
+        return code < 32 || code === 127 ? `\\x${code.toString(16).padStart(2, '0')}` : ch;
+      }).join('');
+    }
+
+    function fromAsciiUtf8(str) {
+      if (!str || !str.length) return { error: 'Enter text to convert into numeric byte value.' };
+      const encoder = new TextEncoder();
+      const bytes = encoder.encode(str);
+      return { value: bytesToBigInt(bytes) };
+    }
+
+    function parseRadixInput(str, base) {
+      let s = (str || '').trim();
+      if (!s) return { error: 'Enter a number to convert.' };
+
+      let sign = '';
+      if (s.startsWith('+') || s.startsWith('-')) {
+        sign = s[0] === '-' ? '-' : '';
+        s = s.slice(1).trim();
+      }
+
+      if (base === 2 && /^0b/i.test(s)) s = s.slice(2);
+      else if (base === 8 && /^0o/i.test(s)) s = s.slice(2);
+      else if (base === 16 && /^0x/i.test(s)) s = s.slice(2);
+
+      s = s.replace(/[_\s]/g, '').toUpperCase();
+      if (!s) return { error: 'No valid digits found after sign or prefix.' };
+
+      const allowed = DIGITS.slice(0, base);
+      for (let i = 0; i < s.length; i++) {
+        if (!allowed.includes(s[i])) {
+          return {
+            error: `Invalid character "${s[i]}" for ${getRadixName(base)} (Base ${base}). Allowed: ${getAlphabetHint(base)}.`
+          };
+        }
+      }
+
+      const b = BigInt(base);
+      let acc = 0n;
+      for (let i = 0; i < s.length; i++) {
+        acc = acc * b + BigInt(DIGITS.indexOf(s[i]));
+      }
+      return { value: sign === '-' && acc !== 0n ? -acc : acc };
+    }
+
+    function parseInputToBigInt(rawStr, fmtKey) {
+      if (fmtKey === 'morse') return fromMorse(rawStr);
+      if (fmtKey === 'roman') return fromRoman(rawStr);
+      if (fmtKey === 'bcd') return fromBCD(rawStr);
+      if (fmtKey === 'base32') return fromBase32(rawStr);
+      if (fmtKey === 'base58') return decodeAlphabetBigInt(rawStr, BASE58_ALPHABET, 'Base58');
+      if (fmtKey === 'base62') return decodeAlphabetBigInt(rawStr, BASE62_ALPHABET, 'Base62');
+      if (fmtKey === 'base64') return fromBase64(rawStr, false);
+      if (fmtKey === 'base64url') return fromBase64(rawStr, true);
+      if (fmtKey === 'unicode') return fromUnicodeCodePoints(rawStr);
+      if (fmtKey === 'ascii') return fromAsciiUtf8(rawStr);
+      return parseRadixInput(rawStr, Number(fmtKey));
+    }
+
+    function formatRadixFromBigInt(value, base) {
+      const b = BigInt(base);
+      let raw = '';
+      if (value === 0n) {
+        raw = '0';
+      } else {
+        const neg = value < 0n;
+        let absVal = neg ? -value : value;
+        let out = '';
+        while (absVal > 0n) {
+          out = DIGITS[Number(absVal % b)] + out;
+          absVal = absVal / b;
+        }
+        raw = (neg ? '-' : '') + out;
+      }
+
+      let sign = '';
+      let s = raw;
+      if (s.startsWith('-')) {
+        sign = '-';
+        s = s.slice(1);
+      }
+
+      s = state.uppercase ? s.toUpperCase() : s.toLowerCase();
+
+      if (state.grouping && s.length > 4) {
+        const groupSize = base === 2 || base === 16 ? 4 : 3;
+        const parts = [];
+        for (let i = s.length; i > 0; i -= groupSize) {
+          parts.unshift(s.slice(Math.max(0, i - groupSize), i));
+        }
+        s = parts.join(' ');
+      }
+
+      let prefix = '';
+      if (state.showPrefixes) {
+        if (base === 2) prefix = '0b';
+        else if (base === 8) prefix = '0o';
+        else if (base === 16) prefix = '0x';
+        else prefix = `b${base}:`;
+      }
+
+      return `${sign}${prefix}${s}`;
+    }
+
+    function renderFormatOutput(fmtKey, bigVal) {
+      if (fmtKey === 'morse') return toMorse(bigVal);
+      if (fmtKey === 'roman') return toRoman(bigVal);
+      if (fmtKey === 'bcd') return toBCD(bigVal);
+      if (fmtKey === 'base32') return toBase32(bigVal);
+      if (fmtKey === 'base58') return encodeAlphabetBigInt(bigVal, BASE58_ALPHABET);
+      if (fmtKey === 'base62') return encodeAlphabetBigInt(bigVal, BASE62_ALPHABET);
+      if (fmtKey === 'base64') return toBase64(bigVal, false);
+      if (fmtKey === 'base64url') return toBase64(bigVal, true);
+      if (fmtKey === 'unicode') return toUnicodeCodePoints(bigVal);
+      if (fmtKey === 'ascii') return toAsciiUtf8(bigVal);
+      return formatRadixFromBigInt(bigVal, Number(fmtKey));
+    }
+
+    function getFormatBadgeText(fmtKey) {
+      if (fmtKey === 'morse') return '· — /';
+      if (fmtKey === 'roman') return 'I V X L C D M';
+      if (fmtKey === 'bcd') return '4-bit 0–9';
+      if (fmtKey === 'base32') return 'A–Z 2–7 =';
+      if (fmtKey === 'base58') return '1–9 A–z (no 0OIl)';
+      if (fmtKey === 'base62') return '0–9 A–Z a–z';
+      if (fmtKey === 'base64') return 'A–Z a–z 0–9 + /';
+      if (fmtKey === 'base64url') return 'A–Z a–z 0–9 - _';
+      if (fmtKey === 'unicode') return 'U+XXXX';
+      if (fmtKey === 'ascii') return 'UTF-8 Bytes';
+      return getAlphabetHint(Number(fmtKey));
+    }
+
+    function copyText(text, label) {
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          UILib.toast({ title: 'Copied', message: `${label} copied`, type: 'success', duration: 2000 });
+        }).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      const ta = document.createElement('div');
+      ta.textContent = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      const range = document.createRange();
+      range.selectNodeContents(ta);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      try {
+        document.execCommand('copy');
+        UILib.toast({ title: 'Copied', message: `${label} copied`, type: 'success', duration: 2000 });
+      } catch (_) {
+        UILib.toast({ title: 'Copy Failed', message: 'Could not copy automatically', type: 'error', duration: 2400 });
+      }
+      sel.removeAllRanges();
+      ta.remove();
+    }
+
+    function triggerFileDownload(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportOutputs() {
+      if (!lastRenderedEntries.length) {
+        UILib.toast({ title: 'Nothing to Export', message: 'Fix input validation before exporting.', type: 'warning', duration: 2400 });
+        return;
+      }
+
+      const lines = [
+        'Universal Base Converter Export',
+        `Input: ${state.rawInput}`,
+        `Source Format: ${getFormatLabel(resolveFormat(state.fromMode, state.customFromBase) || state.fromMode)}`,
+        '----------------------------------------',
+        ...lastRenderedEntries.map(e => `${e.label}: ${e.value}`)
+      ];
+      const payloadText = lines.join('\n');
+
+      UILib.promptDownload({
+        title: 'Export Conversions',
+        defaultName: 'base-conversions.txt',
+        onConfirm: (fileName) => {
+          const cleanName = (fileName || 'base-conversions.txt').trim() || 'base-conversions.txt';
+          triggerFileDownload(cleanName, payloadText);
+          UILib.toast({ title: 'Exported', message: `Saved ${cleanName}`, type: 'success', duration: 2200 });
+        }
+      });
+    }
+
+    function clearInputOnly() {
+      state.rawInput = '';
+      rebuildControls();
+      updateConversion();
+      UILib.toast({ title: 'Cleared', message: 'Input cleared', type: 'info', duration: 1800 });
+    }
+
+    function resetAllControls() {
+      Object.assign(state, DEFAULT_STATE);
+      rebuildControls();
+      updateConversion();
+      UILib.toast({ title: 'Reset Complete', message: 'All controls restored to defaults', type: 'info', duration: 2000 });
+    }
+
+    function renderAlert(type, title, message) {
+      alertMount.innerHTML = '';
+      if (!message) return;
+      UILib.createAlert(alertMount, { title, message, type });
+    }
+
+    function createResultCard(fmtKey, bigVal, isPrimary) {
+      const card = document.createElement('div');
+      card.className = 'result-card' + (isPrimary ? ' is-primary' : '');
+
+      const top = document.createElement('div');
+      top.className = 'result-top';
+
+      const label = document.createElement('div');
+      label.className = 'result-label';
+      label.textContent = getFormatLabel(fmtKey);
+
+      const badgeWrap = document.createElement('span');
+      UILib.createBadge(badgeWrap, {
+        text: getFormatBadgeText(fmtKey),
+        variant: isPrimary ? 'primary' : 'success'
+      });
+
+      top.append(label, badgeWrap);
+
+      const formattedDisplay = renderFormatOutput(fmtKey, bigVal);
+
+      const valueRow = document.createElement('div');
+      valueRow.className = 'result-value-row';
+
+      const codeEl = document.createElement('div');
+      codeEl.className = 'result-code';
+      codeEl.textContent = formattedDisplay;
+
+      const copyWrap = document.createElement('div');
+      copyWrap.className = 'copy-btn-slot';
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy',
+        variant: isPrimary ? 'primary' : 'outline',
+        onClick: () => copyText(formattedDisplay, getFormatLabel(fmtKey))
+      });
+
+      valueRow.append(codeEl, copyWrap);
+
+      const meta = document.createElement('div');
+      meta.className = 'result-meta';
+      const bitLen = bigVal === 0n ? 1 : (bigVal < 0n ? -bigVal : bigVal).toString(2).length;
+      meta.textContent = `Decimal: ${bigVal.toString(10)} · Bit width: ${bitLen} bit${bitLen === 1 ? '' : 's'}`;
+
+      card.append(top, valueRow, meta);
+      return { card, entry: { label: getFormatLabel(fmtKey), value: formattedDisplay } };
+    }
+
+    function updateConversion() {
+      outputMount.innerHTML = '';
+      headerBadge.innerHTML = '';
+      outputCountBadge.innerHTML = '';
+      lastRenderedEntries = [];
+
+      const resolvedFrom = resolveFormat(state.fromMode, state.customFromBase);
+      if (!resolvedFrom) {
+        outputHeading.textContent = state.selectOutputFormat ? '📤 Selected Output' : '📤 All Output Formats';
+        renderAlert('danger', 'Invalid Input Base', 'Custom input base must be an integer between 2 and 36.');
+        outputMount.innerHTML = '<div class="empty-state">Choose a valid base between 2 and 36.</div>';
+        return;
+      }
+
+      let resolvedTo = null;
+      if (state.selectOutputFormat) {
+        resolvedTo = resolveFormat(state.toMode, state.customToBase);
+        outputHeading.textContent = resolvedTo
+          ? `📤 Output (${getFormatLabel(resolvedTo)})`
+          : '📤 Selected Output';
+      } else {
+        outputHeading.textContent = '📤 All Output Formats (Bases 2–36 + Special)';
+      }
+
+      const parsed = parseInputToBigInt(state.rawInput, resolvedFrom);
+      if (parsed.error) {
+        renderAlert('warning', 'Input Check', parsed.error);
+        outputMount.innerHTML = `<div class="empty-state">${parsed.error}</div>`;
+        return;
+      }
+
+      if (state.selectOutputFormat && !resolvedTo) {
+        renderAlert('danger', 'Invalid Output Base', 'Custom output base must be an integer between 2 and 36.');
+        outputMount.innerHTML = '<div class="empty-state">Choose a valid output format or base between 2 and 36.</div>';
+        return;
+      }
+
+      renderAlert('success', 'Valid Input', `Parsed as ${getFormatLabel(resolvedFrom)}.`);
+
+      const bigVal = parsed.value;
+      const totalFormatsCount = ALL_RADIX_BASES.length + ALL_SPECIAL_MODES.length;
+
+      UILib.createBadge(headerBadge, {
+        text: state.selectOutputFormat ? `Single Output · ${getFormatLabel(resolvedTo)}` : `All ${totalFormatsCount} Formats Mode`,
+        variant: 'primary'
+      });
+
+      if (state.selectOutputFormat) {
+        UILib.createBadge(outputCountBadge, { text: '1 Output', variant: 'primary' });
+        const { card, entry } = createResultCard(resolvedTo, bigVal, true);
+        lastRenderedEntries.push(entry);
+        outputMount.appendChild(card);
+      } else {
+        const list = [
+          ...ALL_RADIX_BASES.map(b => String(b)),
+          ...ALL_SPECIAL_MODES
+        ];
+        UILib.createBadge(outputCountBadge, { text: `${list.length} Formats`, variant: 'success' });
+
+        list.forEach((key, idx) => {
+          const { card, entry } = createResultCard(key, bigVal, idx === 0 || key === resolvedFrom);
+          lastRenderedEntries.push(entry);
+          outputMount.appendChild(card);
+        });
+      }
+    }
+
+    function renderCustomFromSlot() {
+      if (!customFromSlot) return;
+      customFromSlot.innerHTML = '';
+      if (state.fromMode !== 'custom') return;
+
+      UILib.createSlider(customFromSlot, {
+        label: 'Custom Input Base (2–36)',
+        min: 2,
+        max: 36,
+        step: 1,
+        value: state.customFromBase,
+        suffix: '',
+        onChange: (val) => {
+          const n = Number(val);
+          state.customFromBase = Number.isFinite(n) ? n : 2;
+          updateConversion();
+        }
+      });
+    }
+
+    function renderSelectOutputSlot() {
+      if (!selectOutputSlot) return;
+      selectOutputSlot.innerHTML = '';
+
+      if (!state.selectOutputFormat) {
+        customToSlot = null;
+        return;
+      }
+
+      UILib.createSelect(selectOutputSlot, {
+        label: 'Output Format / Base',
+        options: FORMAT_OPTIONS,
+        value: state.toMode,
+        searchable: true,
+        multi: false,
+        showClear: false,
+        onChange: (val) => {
+          state.toMode = val || '16';
+          renderCustomToSlot();
+          updateConversion();
+        }
+      });
+
+      const toCustomWrap = document.createElement('div');
+      toCustomWrap.className = 'custom-base-slot';
+      selectOutputSlot.appendChild(toCustomWrap);
+      customToSlot = toCustomWrap;
+      renderCustomToSlot();
+    }
+
+    function renderCustomToSlot() {
+      if (!customToSlot) return;
+      customToSlot.innerHTML = '';
+      if (!state.selectOutputFormat || state.toMode !== 'custom') return;
+
+      UILib.createSlider(customToSlot, {
+        label: 'Custom Output Base (2–36)',
+        min: 2,
+        max: 36,
+        step: 1,
+        value: state.customToBase,
+        suffix: '',
+        onChange: (val) => {
+          const n = Number(val);
+          state.customToBase = Number.isFinite(n) ? n : 2;
+          updateConversion();
+        }
+      });
+    }
+
+    function rebuildControls() {
+      controlsMount.innerHTML = '';
+      customFromSlot = null;
+      selectOutputSlot = null;
+      customToSlot = null;
+
+      UILib.createInput(controlsMount, {
+        label: 'Input Value',
+        type: 'text',
+        placeholder: 'e.g. 255, FF, 1010 1100, ..--- ..... ....., XLII',
+        value: state.rawInput,
+        onChange: (val) => {
+          state.rawInput = val;
+          updateConversion();
+        },
+        validate: (val) => {
+          const fmt = resolveFormat(state.fromMode, state.customFromBase);
+          if (!fmt) return 'Choose a valid base between 2 and 36.';
+          const res = parseInputToBigInt(val, fmt);
+          return res.error || '';
+        }
+      });
+
+      UILib.createSelect(controlsMount, {
+        label: 'Input Format / Base',
+        options: FORMAT_OPTIONS,
+        value: state.fromMode,
+        searchable: true,
+        multi: false,
+        showClear: false,
+        onChange: (val) => {
+          state.fromMode = val || '10';
+          renderCustomFromSlot();
+          updateConversion();
+        }
+      });
+
+      const fromCustomWrap = document.createElement('div');
+      fromCustomWrap.className = 'custom-base-slot';
+      controlsMount.appendChild(fromCustomWrap);
+      customFromSlot = fromCustomWrap;
+      renderCustomFromSlot();
+
+      UILib.createCheckbox(controlsMount, {
+        label: 'Select output format (unchecked = show all output formats; checked = select output format & show only output)',
+        checked: state.selectOutputFormat,
+        onChange: (isChecked) => {
+          state.selectOutputFormat = Boolean(isChecked);
+          renderSelectOutputSlot();
+          updateConversion();
+        }
+      });
+
+      const outSelectWrap = document.createElement('div');
+      outSelectWrap.className = 'select-output-slot';
+      controlsMount.appendChild(outSelectWrap);
+      selectOutputSlot = outSelectWrap;
+      renderSelectOutputSlot();
+
+      const togglesRow = document.createElement('div');
+      togglesRow.className = 'row-2col';
+
+      UILib.createSwitch(togglesRow, {
+        label: 'Uppercase letters (A–Z)',
+        checked: state.uppercase,
+        onChange: (checked) => {
+          state.uppercase = Boolean(checked);
+          updateConversion();
+        }
+      });
+
+      UILib.createSwitch(togglesRow, {
+        label: 'Group digits / nibbles',
+        checked: state.grouping,
+        onChange: (checked) => {
+          state.grouping = Boolean(checked);
+          updateConversion();
+        }
+      });
+
+      controlsMount.appendChild(togglesRow);
+
+      UILib.createSwitch(controlsMount, {
+        label: 'Show radix prefixes (0b, 0o, 0x, bN:)',
+        checked: state.showPrefixes,
+        onChange: (checked) => {
+          state.showPrefixes = Boolean(checked);
+          updateConversion();
+        }
+      });
+
+      const actionBar = document.createElement('div');
+      actionBar.className = 'action-bar';
+
+      UILib.createButton(actionBar, {
+        label: '🧹 Clear',
+        variant: 'outline',
+        onClick: clearInputOnly
+      });
+
+      UILib.createButton(actionBar, {
+        label: '🔄 Reset',
+        variant: 'secondary',
+        onClick: resetAllControls
+      });
+
+      UILib.createButton(actionBar, {
+        label: '📥 Export',
+        variant: 'primary',
+        onClick: exportOutputs
+      });
+
+      const quickActionWrap = document.createElement('div');
+      quickActionWrap.className = 'action-select-slot';
+      UILib.createSelect(quickActionWrap, {
+        label: 'Sample Presets',
+        options: [
+          { label: 'Sample: 255 (Decimal)', value: 's_255' },
+          { label: 'Sample: 1101 0110 (Binary)', value: 's_bin' },
+          { label: 'Sample: CAFE BABE (Hex)', value: 's_hex' },
+          { label: 'Sample: ..--- ..... ..... (Morse 255)', value: 's_morse' },
+          { label: 'Sample: MCMXCIV (Roman 1994)', value: 's_roman' },
+          { label: 'Sample: 0010 0101 (BCD 25)', value: 's_bcd' },
+          { label: 'Sample: 757Q==== (Base32)', value: 's_b32' },
+          { label: 'Sample: 4n9 (Base58)', value: 's_b58' },
+          { label: 'Sample: 47 (Base62)', value: 's_b62' },
+          { label: 'Sample: _w (Base64URL)', value: 's_b64url' },
+          { label: 'Sample: U+004F U+004B (Unicode)', value: 's_uni' },
+          { label: 'Sample: OK (ASCII/UTF-8)', value: 's_ascii' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: true,
+        onChange: (val) => {
+          if (!val) return;
+          if (val === 's_255') { state.rawInput = '255'; state.fromMode = '10'; }
+          else if (val === 's_bin') { state.rawInput = '1101 0110'; state.fromMode = '2'; }
+          else if (val === 's_hex') { state.rawInput = 'CAFE BABE'; state.fromMode = '16'; }
+          else if (val === 's_morse') { state.rawInput = '..--- ..... .....'; state.fromMode = 'morse'; }
+          else if (val === 's_roman') { state.rawInput = 'MCMXCIV'; state.fromMode = 'roman'; }
+          else if (val === 's_bcd') { state.rawInput = '0010 0101'; state.fromMode = 'bcd'; }
+          else if (val === 's_b32') { state.rawInput = '757Q===='; state.fromMode = 'base32'; }
+          else if (val === 's_b58') { state.rawInput = '4n9'; state.fromMode = 'base58'; }
+          else if (val === 's_b62') { state.rawInput = '47'; state.fromMode = 'base62'; }
+          else if (val === 's_b64url') { state.rawInput = '_w'; state.fromMode = 'base64url'; }
+          else if (val === 's_uni') { state.rawInput = 'U+004F U+004B'; state.fromMode = 'unicode'; }
+          else if (val === 's_ascii') { state.rawInput = 'OK'; state.fromMode = 'ascii'; }
+          rebuildControls();
+          updateConversion();
+        }
+      });
+
+      actionBar.appendChild(quickActionWrap);
+      controlsMount.appendChild(actionBar);
+    }
+
+    function buildReferenceSection() {
+      referenceMount.innerHTML = '';
+
+      const scrollWrap = document.createElement('div');
+      scrollWrap.className = 'table-scroll';
+
+      const refTable = document.createElement('table');
+      refTable.className = 'ref-table';
+
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      ['Format / Base', 'System Name', 'Alphabet / Rule', 'Notes'].forEach(hText => {
+        const th = document.createElement('th');
+        th.textContent = hText;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      refTable.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      const rows = [
+        ['Base 2', 'Binary', '0–1', 'Digital logic, bitwise operations, flags'],
+        ['Base 3–7', 'Ternary to Septenary', '0–2 up to 0–6', 'Balanced/unbalanced ternary, small-radix math'],
+        ['Base 8', 'Octal', '0–7', 'Unix permissions, legacy minicomputers'],
+        ['Base 9–15', 'Nonary to Pentadecimal', '0–8 up to 0–E', 'Base 12 dozens/inches, Base 15/arbitrary radices'],
+        ['Base 16', 'Hexadecimal', '0–9, A–F', 'Memory addresses, CSS colors, byte dumps'],
+        ['Base 17–35', 'Radix 17–35', '0–9, A–Y', 'Extended positional bases up to 35'],
+        ['Base 36', 'Base36', '0–9, A–Z', 'Alphanumeric IDs, short codes, compact keys'],
+        ['Base32', 'Base32 (RFC 4648)', 'A–Z, 2–7 (=)', '5-bit grouped byte encoding with = padding'],
+        ['Base58', 'Base58 (Bitcoin)', '1–9, A–z (no 0OIl)', 'Human-friendly encoding avoiding lookalike chars'],
+        ['Base62', 'Base62', '0–9, A–Z, a–z', 'Case-sensitive alphanumeric compact encoding'],
+        ['Base64URL', 'Base64URL', 'A–Z, a–z, 0–9, -, _', 'URL and filename safe Base64 without padding'],
+        ['Unicode', 'Unicode Code Points', 'U+0000–U+10FFFF', 'Code points mapped to/from UTF-8 bytes'],
+        ['Morse', 'Morse Code', '· and — (0–9, -....-)', 'Telegraph dot/dash digit sequences separated by /'],
+        ['BCD', 'Binary-Coded Decimal', '4-bit nibbles (0000–1001)', 'Decimal digit-by-digit 8421 encoding'],
+        ['Base64', 'Base64', 'A–Z, a–z, 0–9, +, /', 'Big-endian byte stream encoded in 6-bit groups'],
+        ['ASCII/UTF-8', 'Text Encoding', 'UTF-8 bytes', 'Interprets big-endian bytes as characters'],
+        ['Roman', 'Roman Numerals', 'I, V, X, L, C, D, M', 'Additive/subtractive numerals for 1–3999']
+      ];
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        r.forEach((cellText, idx) => {
+          const td = document.createElement('td');
+          td.textContent = cellText;
+          if (idx === 0 || idx === 2) {
+            td.className = 'ref-mono';
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      refTable.appendChild(tbody);
+      scrollWrap.appendChild(refTable);
+      referenceMount.appendChild(scrollWrap);
+    }
+
+    rebuildControls();
+    buildReferenceSection();
+    updateConversion();
+  </script>
+</body>
+</html>

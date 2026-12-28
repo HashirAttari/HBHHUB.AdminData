@@ -1,6 +1,6 @@
-// Testing(qr-code-generator)
 module.exports = {
   Games: [
-    "bracket-match"
+    "bracket-match", "ludo", "snake-ladder", "draughts", "monopoly-light", 
+    "carrom-board", "snooker", "8-ball-pool"
   ],
 };

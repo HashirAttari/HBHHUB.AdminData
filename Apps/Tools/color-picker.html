@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Advanced Color Studio - Pro</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<script src="./dist/auto-ls.js"></script>
+<style>
+  html, body {
+    margin: 0;
+    min-height: 100%;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-body, system-ui, -apple-system, sans-serif);
+  }
+  body {
+    padding: clamp(8px, 2.5vw, 24px);
+  }
+  .app {
+    width: min(1080px, 100%);
+    margin: auto;
+    min-width: 0;
+  }
+  .top {
+    margin-bottom: 16px;
+  }
+  .eyebrow {
+    margin: 0 0 4px;
+    color: hsl(var(--primary));
+    font-size: .7rem;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+  h1 {
+    font-size: clamp(1.25rem, 3.5vw, 2rem);
+    line-height: 1.1;
+    letter-spacing: -.03em;
+    margin: 0;
+  }
+  .sub {
+    font-size: .82rem;
+    color: hsl(var(--muted-foreground));
+    margin: 4px 0 0;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    gap: 14px;
+  }
+  .card {
+    min-width: 0;
+    width: 100%;
+    padding: clamp(10px, 2vw, 18px);
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+    box-shadow: 0 4px 16px hsl(var(--foreground)/.03);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+  }
+  .card h2 {
+    font-size: .92rem;
+    margin: 0;
+  }
+  .rightcol {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+  .formats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .format {
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius)*.55);
+    background: hsl(var(--background));
+    overflow: hidden;
+  }
+  .format-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .format-head b {
+    font-size: .64rem;
+    color: hsl(var(--muted-foreground));
+    letter-spacing: .05em;
+  }
+  .value {
+    font: .72rem/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow-wrap: break-word;
+    word-break: break-all;
+    color: hsl(var(--foreground));
+  }
+  .section {
+    border-top: 1px solid hsl(var(--border));
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .section-title, .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .section-title h3 {
+    margin: 0;
+    font-size: .78rem;
+  }
+  .small {
+    font-size: .7rem;
+    color: hsl(var(--muted-foreground));
+    margin: 0;
+    word-break: break-word;
+  }
+  .palette {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .chip {
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius)*.5);
+    cursor: pointer;
+    transition: transform .12s, border-color .12s;
+    min-width: 0;
+  }
+  .chip:hover {
+    transform: scale(1.1);
+    border-color: hsl(var(--primary));
+  }
+  .history {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .history .chip {
+    width: 28px;
+    height: 28px;
+    flex: none;
+    aspect-ratio: auto;
+  }
+  .strip {
+    display: flex;
+    height: 42px;
+    overflow: hidden;
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius)*.55);
+    width: 100%;
+    min-width: 0;
+  }
+  .strip button {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  .strip button:hover {
+    opacity: 0.8;
+  }
+  .preview {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .previewbox {
+    min-width: 0;
+    min-height: 64px;
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    border-radius: calc(var(--radius)*.55);
+    text-align: center;
+    font-size: .75rem;
+    font-weight: 700;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+  .contrast-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: .74rem;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  @media(max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  @media(max-width: 380px) {
+    .formats { grid-template-columns: 1fr; }
+    .preview { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <p class="eyebrow">Color Studio</p>
+    <h1>Advanced Color Picker</h1>
+    <p class="sub">Production-ready UILib color suite.</p>
+  </header>
+
+  <div class="layout">
+    <section class="card">
+      <div class="section-title">
+        <h2>Color Editor</h2>
+        <div id="randomBtnContainer"></div>
+      </div>
+      <div id="pickerContainer"></div>
+
+      <div class="formats">
+        <div class="format">
+          <div class="format-head"><b>RGB</b><button class="ui-ico copy-btn" data-format="rgb">⧉</button></div>
+          <div class="value" id="rgbVal">rgb(103, 80, 164)</div>
+        </div>
+        <div class="format">
+          <div class="format-head"><b>HSL</b><button class="ui-ico copy-btn" data-format="hsl">⧉</button></div>
+          <div class="value" id="hslVal">hsl(258 34% 48%)</div>
+        </div>
+        <div class="format">
+          <div class="format-head"><b>CMYK</b><button class="ui-ico copy-btn" data-format="cmyk">⧉</button></div>
+          <div class="value" id="cmykVal">cmyk(37%, 51%, 0%, 36%)</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">
+          <h3>Saved Colors</h3>
+          <div class="row" style="gap: 6px;">
+            <div id="saveBtnContainer"></div>
+            <div id="clearSavedContainer"></div>
+          </div>
+        </div>
+        <div class="palette" id="savedPalette"></div>
+        <p class="small" id="savedEmpty">Save colors to reuse them. Click to restore, right-click to delete.</p>
+      </div>
+    </section>
+
+    <div class="rightcol">
+      <section class="card">
+        <div class="section-title">
+          <h2 style="margin:0">Color Harmony</h2>
+          <span class="small" id="schemeTitle">Complementary</span>
+        </div>
+        <div id="tabsContainer" class="ui-tabs" style="display:flex; gap:.2rem; padding:.2rem; background:hsl(var(--muted)); border-radius:var(--radius); width:100%;"></div>
+        <div class="strip" id="schemeStrip"></div>
+        <div class="row">
+          <div id="copySchemeContainer"></div>
+          <div id="exportCssContainer"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Contrast Checker</h2>
+        <div id="bgPickerContainer"></div>
+        <div class="preview">
+          <div class="previewbox" id="normalPreview">Normal text<br><span style="font-size:.65rem;opacity:.8">4.5:1 needed</span></div>
+          <div class="previewbox" id="largePreview"><span style="font-size:1rem">Large text</span><br><span style="font-size:.65rem;opacity:.8">3:1 needed</span></div>
+        </div>
+        <div class="contrast-meta">
+          <span id="contrastRatio">Contrast ratio —</span>
+          <span id="contrastGrade" class="ui-bdg"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <h2 style="margin:0">Recent Colors</h2>
+          <div id="clearHistoryContainer"></div>
+        </div>
+        <div class="history" id="history"></div>
+        <p class="small" id="historyEmpty">Recently used colors appear here.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const savedLS = createStorage("colorPickerSaved", [], (next) => {
+    saved = Array.isArray(next) ? next : []; drawSaved();
+  }), historyLS = createStorage("colorPickerHistory", [], (next) => {
+    history = Array.isArray(next) ? next : []; drawHistory();
+  });
+  let saved = savedLS.value, history = historyLS.value;
+  let currentColor = "#6750A4", currentScheme = "complementary", bgHex = "#FFFFFF";
+  let currentHue = 258, currentSat = 34, currentLight = 48;
+
+  function fromHex(s) {
+    let m = String(s).trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (!m) return null;
+    let t = m[1];
+    if (t.length === 3) t = [...t].map(x => x + x).join("");
+    return [0, 2, 4].map(i => parseInt(t.slice(i, i + 2), 16));
+  }
+  function toHex(r, g, b) {
+    return "#" + [r, g, b].map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join("").toUpperCase();
+  }
+  function hslToRgb(h, s, l) {
+    h = h % 360; if (h < 0) h += 360;
+    s /= 100; l /= 100;
+    let c = (1 - Math.abs(2 * l - 1)) * s,
+        x = c * (1 - Math.abs((h / 60) % 2 - 1)),
+        m = l - c / 2,
+        r = 0, g = 0, b = 0;
+    if (0 <= h && h < 60) { r = c; g = x; b = 0; }
+    else if (60 <= h && h < 120) { r = x; g = c; b = 0; }
+    else if (120 <= h && h < 180) { r = 0; g = c; b = x; }
+    else if (180 <= h && h < 240) { r = 0; g = x; b = c; }
+    else if (240 <= h && h < 300) { r = x; g = 0; b = c; }
+    else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+  }
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    let max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, h = 0, s = 0, l = (max + min) / 2;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+      else if (max === g) h = ((b - r) / d + 2) * 60;
+      else h = ((r - g) / d + 4) * 60;
+    }
+    return [Math.round((h + 360) % 360), Math.round(s * 100), Math.round(l * 100)];
+  }
+  function rgbCmyk(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    let k = 1 - Math.max(r, g, b);
+    if (k >= 1) return [0, 0, 0, 100];
+    return [Math.round((1 - r - k) / (1 - k) * 100), Math.round((1 - g - k) / (1 - k) * 100), Math.round((1 - b - k) / (1 - k) * 100), Math.round(k * 100)];
+  }
+  function luminance(c) {
+    let rgb = fromHex(c) || [0,0,0];
+    let a = rgb.map(x => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; });
+    return .2126 * a[0] + .7152 * a[1] + .0722 * a[2];
+  }
+
+  function renderPicker() {
+    const container = document.getElementById("pickerContainer");
+    container.innerHTML = "";
+    UILib.createColorPickerUI(container, {
+      value: currentColor,
+      outputFormat: "HEX",
+      onChange: (val, meta) => {
+        currentColor = val;
+        let rgb = fromHex(meta.viewValue && meta.viewValue.startsWith("#") ? meta.viewValue : val);
+        if (!rgb && meta.rgba) rgb = [meta.rgba[0], meta.rgba[1], meta.rgba[2]];
+        if (rgb) {
+          let hsl = rgbToHsl(...rgb);
+          currentHue = hsl[0]; currentSat = hsl[1]; currentLight = hsl[2];
+          updateDetails(rgb, true);
+        }
+      }
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    if (typeof UILib === 'undefined') return;
+
+    renderPicker();
+
+    const tabsContainer = document.getElementById("tabsContainer");
+    const schemes = [
+      { id: "complementary", label: "Complementary" },
+      { id: "analogous", label: "Analogous" },
+      { id: "triadic", label: "Triadic" },
+      { id: "tetradic", label: "Tetradic" }
+    ];
+
+    schemes.forEach((sch, idx) => {
+      const tab = document.createElement("div");
+      tab.className = "ui-tab";
+      tab.textContent = sch.label;
+      tab.setAttribute("data-on", idx === 0 ? "1" : "0");
+      tab.style.flex = "1 1 auto";
+      tab.style.textAlign = "center";
+      tab.onclick = () => {
+        tabsContainer.querySelectorAll(".ui-tab").forEach(t => t.setAttribute("data-on", "0"));
+        tab.setAttribute("data-on", "1");
+        currentScheme = sch.id;
+        document.getElementById("schemeTitle").textContent = sch.label;
+        updateScheme();
+      };
+      tabsContainer.appendChild(tab);
+    });
+
+    UILib.createColorPicker(document.getElementById("bgPickerContainer"), {
+      label: "Background Color",
+      value: bgHex,
+      outputFormat: "HEX",
+      onChange: (val) => {
+        bgHex = val;
+        updateContrast();
+      }
+    });
+
+    UILib.createButton(document.getElementById("randomBtnContainer"), {
+      label: "↻ Random",
+      variant: "outline",
+      onClick: () => {
+        const h = Math.floor(Math.random() * 360), s = 50 + Math.floor(Math.random() * 40), l = 40 + Math.floor(Math.random() * 30);
+        const rgb = hslToRgb(h, s, l);
+        currentColor = toHex(...rgb);
+        currentHue = h; currentSat = s; currentLight = l;
+        renderPicker(); // Re-renders the picker UI so it syncs with random color
+        updateDetails(rgb, true);
+        UILib.toast({ title: "Randomized", message: currentColor, type: "success", duration: 1200 });
+      }
+    });
+
+    UILib.createButton(document.getElementById("clearSavedContainer"), {
+      label: "Clear",
+      variant: "outline",
+      onClick: () => {
+        savedLS.set([]);
+        UILib.toast({ title: "Cleared", message: "Saved colors wiped." });
+      }
+    });
+
+    UILib.createButton(document.getElementById("saveBtnContainer"), {
+      label: "＋ Save",
+      variant: "outline",
+      onClick: () => {
+        if (saved.includes(currentColor)) {
+          UILib.toast({ title: "Notice", message: "Already saved.", duration: 1200 });
+          return;
+        }
+        const next = [currentColor, ...saved].slice(0, 32);
+        savedLS.set(next);
+        UILib.toast({ title: "Saved!", message: currentColor, type: "success", duration: 1200 });
+      }
+    });
+
+    UILib.createButton(document.getElementById("copySchemeContainer"), {
+      label: "Copy Palette",
+      variant: "secondary",
+      onClick: () => {
+        const colors = document.getElementById("copySchemeBtnData")?.value || "";
+        navigator.clipboard?.writeText(colors);
+        UILib.toast({ title: "Copied", message: "Palette copied to clipboard.", type: "success" });
+      }
+    });
+
+    UILib.createButton(document.getElementById("exportCssContainer"), {
+      label: "Export CSS",
+      variant: "primary",
+      onClick: () => {
+        const colors = document.getElementById("copySchemeBtnData")?.value.split(", ") || [];
+        const cssCode = `:root {\n` + colors.map((c, i) => `  --color-${i+1}: ${c};`).join("\n") + `\n}`;
+        navigator.clipboard?.writeText(cssCode);
+        UILib.toast({ title: "Exported", message: "CSS variables copied.", type: "success" });
+      }
+    });
+
+    const hiddenData = document.createElement("input");
+    hiddenData.type = "hidden";
+    hiddenData.id = "copySchemeBtnData";
+    document.body.appendChild(hiddenData);
+
+    UILib.createButton(document.getElementById("clearHistoryContainer"), {
+      label: "Clear",
+      variant: "outline",
+      onClick: () => {
+        historyLS.set([]);
+        UILib.toast({ title: "Cleared", message: "History wiped." });
+      }
+    });
+
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const fmt = btn.dataset.format;
+        const text = document.getElementById(fmt + "Val").textContent;
+        navigator.clipboard?.writeText(text);
+        UILib.toast({ title: "Copied", message: text, type: "success", duration: 1200 });
+      });
+    });
+
+    updateDetails(fromHex(currentColor), true);
+    drawSaved();
+    drawHistory();
+  });
+
+  function updateDetails(rgb, record = true) {
+    if (!rgb) return;
+    currentColor = toHex(...rgb);
+    const hsl = rgbToHsl(...rgb);
+    const cmyk = rgbCmyk(...rgb);
+
+    document.getElementById("rgbVal").textContent = `rgb(${rgb.join(", ")})`;
+    document.getElementById("hslVal").textContent = `hsl(${hsl[0]} ${hsl[1]}% ${hsl[2]}%)`;
+    document.getElementById("cmykVal").textContent = `cmyk(${cmyk[0]}%, ${cmyk[1]}%, ${cmyk[2]}%, ${cmyk[3]}%)`;
+
+    updateScheme();
+    updateContrast();
+
+    if (record) {
+      const next = [currentColor, ...historyLS.value.filter(c => c !== currentColor)].slice(0, 16);
+      historyLS.set(next);
+    }
+  }
+
+  function updateScheme() {
+    let hues = [];
+    if (currentScheme === "complementary") {
+      hues = [currentHue, (currentHue + 180) % 360];
+    } else if (currentScheme === "analogous") {
+      hues = [(currentHue - 30 + 360) % 360, currentHue, (currentHue + 30) % 360];
+    } else if (currentScheme === "triadic") {
+      hues = [currentHue, (currentHue + 120) % 360, (currentHue + 240) % 360];
+    } else if (currentScheme === "tetradic") {
+      hues = [currentHue, (currentHue + 90) % 360, (currentHue + 180) % 360, (currentHue + 270) % 360];
+    }
+
+    let colors = hues.map(h => {
+      let rgb = hslToRgb(h, currentSat, currentLight);
+      return toHex(...rgb);
+    });
+
+    let strip = document.getElementById("schemeStrip");
+    strip.replaceChildren(...colors.map(c => {
+      let b = document.createElement("button");
+      b.type = "button";
+      b.style.background = c;
+      b.title = c + " (Click to select)";
+      b.onclick = () => {
+        currentColor = c;
+        let rgb = fromHex(c);
+        let hsl = rgbToHsl(...rgb);
+        currentHue = hsl[0]; currentSat = hsl[1]; currentLight = hsl[2];
+        renderPicker();
+        updateDetails(rgb, true);
+      };
+      return b;
+    }));
+    const dataField = document.getElementById("copySchemeBtnData");
+    if (dataField) dataField.value = colors.join(", ");
+  }
+
+  function updateContrast() {
+    let a = luminance(currentColor), b = luminance(bgHex);
+    let ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    let pass = ratio >= 4.5;
+
+    ["normalPreview", "largePreview"].forEach(id => {
+      let el = document.getElementById(id);
+      el.style.background = bgHex;
+      el.style.color = currentColor;
+    });
+
+    document.getElementById("contrastRatio").textContent = `Contrast ratio ${ratio.toFixed(2)}:1`;
+    let g = document.getElementById("contrastGrade");
+    g.textContent = ratio >= 7 ? "AAA Pass" : pass ? "AA Pass" : ratio >= 3 ? "AA Large" : "Fail";
+    g.setAttribute("data-v", pass ? "success" : "danger");
+  }
+
+  function drawSaved() {
+    let el = document.getElementById("savedPalette");
+    el.replaceChildren(...saved.map(c => {
+      let b = document.createElement("div");
+      b.className = "chip";
+      b.style.background = c;
+      b.title = c + " (Click to restore, Right-click to delete)";
+      b.onclick = () => {
+        currentColor = c;
+        let rgb = fromHex(c);
+        let hsl = rgbToHsl(...rgb);
+        currentHue = hsl[0]; currentSat = hsl[1]; currentLight = hsl[2];
+        renderPicker();
+        updateDetails(rgb, true);
+      };
+      b.oncontextmenu = (e) => {
+        e.preventDefault();
+        savedLS.set(savedLS.value.filter(x => x !== c));
+        UILib.toast({ title: "Removed", message: c });
+      };
+      return b;
+    }));
+    document.getElementById("savedEmpty").hidden = saved.length > 0;
+    const clearSavedWrap = document.getElementById("clearSavedContainer");
+    if (clearSavedWrap) clearSavedWrap.style.display = saved.length === 0 ? "none" : "";
+  }
+
+  function drawHistory() {
+    let el = document.getElementById("history");
+    el.replaceChildren(...history.map(c => {
+      let b = document.createElement("div");
+      b.className = "chip";
+      b.style.background = c;
+      b.title = c;
+      b.onclick = () => {
+        currentColor = c;
+        let rgb = fromHex(c);
+        let hsl = rgbToHsl(...rgb);
+        currentHue = hsl[0]; currentSat = hsl[1]; currentLight = hsl[2];
+        renderPicker();
+        updateDetails(rgb, true);
+      };
+      return b;
+    }));
+    document.getElementById("historyEmpty").hidden = history.length > 0;
+    const clearHistoryWrap = document.getElementById("clearHistoryContainer");
+    if (clearHistoryWrap) clearHistoryWrap.style.display = history.length === 0 ? "none" : "";
+  }
+})();
+</script>
+</body>
+</html>
+

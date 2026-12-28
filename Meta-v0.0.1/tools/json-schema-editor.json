@@ -1,0 +1,12 @@
+{
+  "title": "JSON Schema Editor (JSON Studio)",
+  "description": "Author and inspect JSON Schema rules, required properties, types, and validation constraints.",
+  "keywords": [
+    "json schema editor",
+    "json schema editor online",
+    "json utility",
+    "bundle: json-editor,json-schema-editor,json-flattener,yaml-editor",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

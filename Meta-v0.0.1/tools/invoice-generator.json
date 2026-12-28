@@ -1,0 +1,12 @@
+{
+  "title": "Invoice Generator",
+  "description": "Build itemized invoices with tax rates, discounts, currency formatting, and print-ready summaries.",
+  "keywords": [
+    "invoice generator",
+    "invoice generator online",
+    "invoice utility",
+    "bundle: invoice-generator",
+    "json schema validation"
+  ],
+  "emoji_icon": "🛠️"
+}

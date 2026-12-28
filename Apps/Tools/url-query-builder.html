@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>URL & Query Params Builder</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:72rem;margin:0 auto;padding:.875rem;display:flex;flex-direction:column;gap:.75rem}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.625rem}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch}
+.row-same>*{flex:1 1 11.25rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;align-items:center;width:100%}
+.btn-row>*{flex:0 1 auto;min-width:0}
+.full-drop{width:100%}
+.full-drop>*{width:100%}
+.acc-wrap{max-height:24rem;overflow-y:auto}
+.param-pane{display:flex;flex-direction:column;gap:.5rem}
+.out-box{max-height:16rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.pill{font-size:.75rem;padding:.125rem .375rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.split{display:flex;flex-wrap:wrap;gap:.75rem}
+.split>.pane{flex:1 1 22.5rem;min-width:0;display:flex;flex-direction:column;gap:.5rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div><h1 class="title">🔗 URL & Query Params Builder</h1><div class="sub">Configure each query parameter by type, parse loaded files or URLs, and export snippets</div></div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="row-inputs"></div>
+    <div id="row-selects"></div>
+    <div id="row-tags"></div>
+    <div id="row-switches"></div>
+    <div id="row-btns"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">Query Parameters (Accordion Controls)</span><span id="p-stat" class="pill">0 params</span></div>
+      <div id="drop-slot" class="full-drop"></div>
+      <div id="param-actions"></div>
+      <div id="params-acc" class="acc-wrap"></div>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Generated URL / Snippet</span><span id="out-stat" class="pill">Ready</span></div>
+      <div id="out-select"></div>
+      <div id="out-btns"></div>
+      <pre id="out-pre" class="out-box"></pre>
+    </div>
+  </div>
+
+  <div id="alert-slot"></div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let uid=1,accApi=null;
+const mkId=()=>`p_${uid++}`;
+const makeItem=(key='',type='string',val='')=>({
+  id:mkId(),key,type,
+  strVal:type==='array'?'':String(val??''),
+  boolVal:typeof val==='boolean'?val:String(val).toLowerCase()==='true',
+  arrVal:Array.isArray(val)?val.map(String):[]
+});
+
+const SAMPLE_ITEMS=()=>[
+  makeItem('q','string','webhook delivery'),
+  makeItem('page','number',1),
+  makeItem('limit','number',25),
+  makeItem('active','boolean',true),
+  makeItem('tags','array',['api','v2'])
+];
+
+const S={
+  origin:'https://api.example.com',
+  pathname:'/v2/events',
+  hash:'section-results',
+  arrayMode:'repeat',
+  reservedTags:['utm_source=uilib','utm_medium=tool'],
+  outFmt:'full',
+  skipEmpty:true,
+  sortKeys:false,
+  items:SAMPLE_ITEMS(),
+  openIds:new Set()
+};
+
+const fmtTitle=(it,idx)=>`${it.key||`param_${idx+1}`} (${it.type})`;
+
+function inferType(v){
+  if(Array.isArray(v))return'array';
+  if(typeof v==='boolean')return'boolean';
+  if(typeof v==='number'&&Number.isFinite(v))return'number';
+  return'string';
+}
+
+function parseLoadedText(raw){
+  const txt=(raw||'').trim();
+  let extraBase=null;
+  const parsed=[];
+  if(!txt)return{extraBase,parsed};
+
+  if(/^https?:\/\//i.test(txt)){
+    try{
+      const u=new URL(txt);
+      extraBase=u;
+      const grouped=new Map();
+      u.searchParams.forEach((v,k)=>{
+        if(!grouped.has(k))grouped.set(k,[]);
+        grouped.get(k).push(v);
+      });
+      grouped.forEach((arr,k)=>{
+        if(arr.length>1)parsed.push(makeItem(k,'array',arr));
+        else{
+          const single=arr[0];
+          if(single==='true'||single==='false')parsed.push(makeItem(k,'boolean',single==='true'));
+          else if(single!==''&&!Number.isNaN(Number(single)))parsed.push(makeItem(k,'number',Number(single)));
+          else parsed.push(makeItem(k,'string',single));
+        }
+      });
+      return{extraBase,parsed};
+    }catch(_){}
+  }
+
+  try{
+    const obj=JSON.parse(txt);
+    if(obj&&typeof obj==='object'&&!Array.isArray(obj)){
+      Object.entries(obj).forEach(([k,v])=>{
+        const t=inferType(v);
+        parsed.push(makeItem(String(k).trim(),t,v));
+      });
+      return{extraBase,parsed};
+    }
+  }catch(_){}
+
+  txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(line=>{
+    const clean=line.replace(/^\?+/,'');
+    clean.split('&').forEach(seg=>{
+      if(!seg)return;
+      const eq=seg.indexOf('=');
+      const k=decodeURIComponent((eq===-1?seg:seg.slice(0,eq)).trim());
+      const v=decodeURIComponent((eq===-1?'':seg.slice(eq+1)).trim());
+      if(v==='true'||v==='false')parsed.push(makeItem(k,'boolean',v==='true'));
+      else if(v!==''&&!Number.isNaN(Number(v)))parsed.push(makeItem(k,'number',Number(v)));
+      else parsed.push(makeItem(k,'string',v));
+    });
+  });
+  return{extraBase,parsed};
+}
+
+function normalizeBaseUrl(extraBase){
+  if(extraBase)return new URL(extraBase.toString());
+  const rawOrigin=(S.origin||'https://api.example.com').trim();
+  const base=new URL(/^https?:\/\//i.test(rawOrigin)?rawOrigin:`https://${rawOrigin}`);
+  let path=(S.pathname||'/').trim();
+  if(!path.startsWith('/'))path='/'+path;
+  base.pathname=path;
+  const h=(S.hash||'').trim().replace(/^#+/,'');
+  base.hash=h?`#${h}`:'';
+  return base;
+}
+
+function itemEffectiveValue(it){
+  if(it.type==='array')return it.arrVal;
+  if(it.type==='boolean')return Boolean(it.boolVal);
+  if(it.type==='number'){
+    const n=Number(it.strVal);
+    return it.strVal.trim()===''?'':(Number.isNaN(n)?it.strVal:n);
+  }
+  return it.strVal;
+}
+
+function collectEffectivePairs(){
+  const pairs=S.items.map(it=>[it.key.trim(),itemEffectiveValue(it)]);
+  S.reservedTags.forEach(item=>{
+    const eq=item.indexOf('=');
+    if(eq===-1){if(item.trim())pairs.push([item.trim(),'']);}
+    else pairs.push([item.slice(0,eq).trim(),item.slice(eq+1).trim()]);
+  });
+
+  const filtered=pairs.filter(([k,v])=>{
+    if(!k)return false;
+    if(S.skipEmpty&&(v===null||v===undefined||String(v).trim()===''))return false;
+    return true;
+  });
+
+  if(S.sortKeys)filtered.sort(([a],[b])=>a.localeCompare(b));
+  return filtered;
+}
+
+function buildFinalUrl(baseUrl,pairs){
+  const u=new URL(baseUrl.toString());
+  u.search='';
+  const sp=new URLSearchParams();
+  for(const[k,rawV]of pairs){
+    if(Array.isArray(rawV)){
+      const cleanArr=rawV.filter(x=>!(S.skipEmpty&&String(x).trim()==='')).map(String);
+      if(!cleanArr.length)continue;
+      if(S.arrayMode==='csv')sp.append(k,cleanArr.join(','));
+      else if(S.arrayMode==='brackets')cleanArr.forEach(x=>sp.append(`${k}[]`,x));
+      else cleanArr.forEach(x=>sp.append(k,x));
+    }else if(typeof rawV==='object'&&rawV!==null){
+      sp.append(k,JSON.stringify(rawV));
+    }else{
+      sp.append(k,String(rawV));
+    }
+  }
+  const qs=sp.toString();
+  if(qs)u.search=qs;
+  return u.toString();
+}
+
+function renderOut(){
+  $('alert-slot').innerHTML='';
+  $('badge-slot').innerHTML='';
+  $('p-stat').textContent=`${S.items.length} param(s)`;
+  try{
+    const baseUrl=normalizeBaseUrl(null);
+    const pairs=collectEffectivePairs();
+    const finalUrl=buildFinalUrl(baseUrl,pairs);
+    const uObj=new URL(finalUrl);
+    const qsOnly=uObj.search.replace(/^\?/,'');
+
+    if(S.outFmt==='full'){
+      $('out-pre').textContent=finalUrl;
+      $('out-stat').textContent=`${finalUrl.length} chars`;
+    }else if(S.outFmt==='query'){
+      $('out-pre').textContent=qsOnly;
+      $('out-stat').textContent=`${qsOnly.length} chars`;
+    }else if(S.outFmt==='fetch'){
+      $('out-pre').textContent=`const response = await fetch(${JSON.stringify(finalUrl)}, {\n  method: "GET",\n  headers: { Accept: "application/json" }\n});\nconst payload = await response.json();`;
+      $('out-stat').textContent='JS fetch';
+    }else if(S.outFmt==='curl'){
+      $('out-pre').textContent=`curl -i -G ${JSON.stringify(uObj.origin+uObj.pathname)}${qsOnly?` \\\n  --data-urlencode ${JSON.stringify(qsOnly)}`:''}`;
+      $('out-stat').textContent='cURL';
+    }else{
+      $('out-pre').textContent=JSON.stringify({
+        url:finalUrl,
+        origin:uObj.origin,
+        pathname:uObj.pathname,
+        searchParams:Object.fromEntries(uObj.searchParams.entries()),
+        hash:uObj.hash
+      },null,2);
+      $('out-stat').textContent='JSON';
+    }
+    UILib.createBadge($('badge-slot'),{text:'Valid URL',variant:'success'});
+  }catch(e){
+    UILib.createBadge($('badge-slot'),{text:'URL Error',variant:'danger'});
+    UILib.createAlert($('alert-slot'),{title:'Invalid URL Configuration',message:e.message||'Check origin or path.',type:'danger'});
+    $('out-pre').textContent=`Error: ${e.message||'Invalid URL'}`;
+    $('out-stat').textContent='Error';
+  }
+}
+
+function mountValueEditor(vSlot,it){
+  vSlot.innerHTML='';
+  if(it.type==='array'){
+    UILib.createTagInput(vSlot,{
+      label:'Values',tags:it.arrVal,placeholder:'Type item & press Enter...',
+      onChange:tags=>{it.arrVal=tags;renderOut();}
+    });
+  }else if(it.type==='boolean'){
+    UILib.createSwitch(vSlot,{
+      label:'Enabled',checked:Boolean(it.boolVal),
+      onChange:v=>{it.boolVal=v;renderOut();}
+    });
+  }else if(it.type==='number'){
+    UILib.createInput(vSlot,{
+      label:'Number',placeholder:'0',value:it.strVal,showClear:true,
+      onChange:v=>{it.strVal=v;renderOut();}
+    });
+  }else{
+    UILib.createInput(vSlot,{
+      label:'Value',placeholder:'Enter value...',value:it.strVal,showClear:true,
+      onChange:v=>{it.strVal=v;renderOut();}
+    });
+  }
+}
+
+function buildParamsAccordion(){
+  const act=$('param-actions'),accBox=$('params-acc');
+  act.innerHTML='';accBox.innerHTML='';accApi=null;
+
+  const actRow=document.createElement('div');actRow.className='btn-row';act.append(actRow);
+  const addWrap=document.createElement('div'),clrWrap=document.createElement('div');actRow.append(addWrap,clrWrap);
+  UILib.createButton(addWrap,{label:'+ Add Param',variant:'primary',onClick:()=>{
+    const item=makeItem(`param_${S.items.length+1}`,'string','');
+    S.items.push(item);
+    S.openIds.add(item.id);
+    buildParamsAccordion();renderOut();
+  }});
+  UILib.createButton(clrWrap,{label:'Clear All',variant:'outline',onClick:()=>{
+    S.items=[];S.openIds.clear();
+    buildParamsAccordion();renderOut();
+  }});
+
+  if(!S.items.length){
+    const empty=document.createElement('div');empty.className='sub';empty.textContent='No parameters yet. Click "+ Add Param" or drop a file.';
+    accBox.append(empty);return;
+  }
+
+  const accItems=S.items.map((it,idx)=>{
+    const pane=document.createElement('div');pane.className='param-pane';
+
+    const kRow=document.createElement('div');kRow.className='row-same';pane.append(kRow);
+    const kSlot=document.createElement('div');kRow.append(kSlot);
+    UILib.createInput(kSlot,{
+      label:'Key',placeholder:'e.g. filter, page, tags',value:it.key,showClear:true,
+      onChange:v=>{
+        it.key=v;
+        accApi?.setLabel(idx,fmtTitle(it,idx),{silent:true});
+        renderOut();
+      }
+    });
+
+    const tRow=document.createElement('div');tRow.className='row-same';pane.append(tRow);
+    const tSlot=document.createElement('div');tRow.append(tSlot);
+
+    const vRow=document.createElement('div');vRow.className='row-same';pane.append(vRow);
+    const vSlot=document.createElement('div');vRow.append(vSlot);
+
+    UILib.createSelect(tSlot,{
+      label:'Type',searchable:false,showClear:false,value:it.type,
+      options:[
+        {label:'String',value:'string'},
+        {label:'Number',value:'number'},
+        {label:'Boolean',value:'boolean'},
+        {label:'Array',value:'array'}
+      ],
+      onChange:v=>{
+        if(!v||v===it.type)return;
+        it.type=v;
+        if(v==='array'&&!it.arrVal.length&&it.strVal.trim()){
+          it.arrVal=it.strVal.split(',').map(s=>s.trim()).filter(Boolean);
+        }
+        S.openIds.add(it.id);
+        accApi?.setLabel(idx,fmtTitle(it,idx),{silent:true});
+        mountValueEditor(vSlot,it);
+        renderOut();
+      }
+    });
+
+    mountValueEditor(vSlot,it);
+
+    return{
+      title:fmtTitle(it,idx),
+      content:pane
+    };
+  });
+
+  const openIndices=S.items
+    .map((it,i)=>S.openIds.has(it.id)?i:-1)
+    .filter(i=>i!==-1);
+
+  accApi=UILib.createAccordion(accBox,accItems,{
+    openIndices,
+    multiple:true,
+    showRemove:true,
+    onRemove:(_,idx)=>{
+      const removed=S.items.splice(idx,1)[0];
+      if(removed)S.openIds.delete(removed.id);
+      buildParamsAccordion();
+      renderOut();
+    },
+    onChange:st=>{
+      S.openIds.clear();
+      (st.openIndices||[]).forEach(i=>{
+        if(S.items[i])S.openIds.add(S.items[i].id);
+      });
+    }
+  });
+}
+
+function buildControls(){
+  const rIn=$('row-inputs'),rSl=$('row-selects'),rTg=$('row-tags'),rSw=$('row-switches'),rBt=$('row-btns'),oSl=$('out-select'),oBt=$('out-btns'),drp=$('drop-slot');
+  [rIn,rSl,rTg,rSw,rBt,oSl,oBt,drp].forEach(n=>n.innerHTML='');
+
+  const inRow=document.createElement('div');inRow.className='row-same';rIn.append(inRow);
+  const i1=document.createElement('div'),i2=document.createElement('div'),i3=document.createElement('div');inRow.append(i1,i2,i3);
+  UILib.createInput(i1,{label:'Origin / Host',placeholder:'https://api.example.com',value:S.origin,showClear:true,onChange:v=>{S.origin=v;renderOut();}});
+  UILib.createInput(i2,{label:'Pathname',placeholder:'/v2/events',value:S.pathname,showClear:true,onChange:v=>{S.pathname=v;renderOut();}});
+  UILib.createInput(i3,{label:'Hash Fragment',placeholder:'section-results',value:S.hash,showClear:true,onChange:v=>{S.hash=v;renderOut();}});
+
+  const slRow=document.createElement('div');slRow.className='row-same';rSl.append(slRow);
+  const s1=document.createElement('div');slRow.append(s1);
+  UILib.createSelect(s1,{
+    label:'Array Encoding Style',searchable:false,showClear:false,value:S.arrayMode,
+    options:[
+      {label:'Repeat Key (?tag=a&tag=b)',value:'repeat'},
+      {label:'Brackets (?tag[]=a&tag[]=b)',value:'brackets'},
+      {label:'Comma Separated (?tag=a,b)',value:'csv'}
+    ],
+    onChange:v=>{if(v){S.arrayMode=v;renderOut();}}
+  });
+
+  const tgRow=document.createElement('div');tgRow.className='row-same';rTg.append(tgRow);
+  const t1=document.createElement('div');tgRow.append(t1);
+  UILib.createTagInput(t1,{label:'Pinned Params (key=value)',tags:S.reservedTags,placeholder:'Add key=val & Enter...',onChange:t=>{S.reservedTags=t;renderOut();}});
+
+  const swRow=document.createElement('div');swRow.className='row-same';rSw.append(swRow);
+  const w1=document.createElement('div'),w2=document.createElement('div');swRow.append(w1,w2);
+  UILib.createSwitch(w1,{label:'Skip Empty Params',checked:S.skipEmpty,onChange:v=>{S.skipEmpty=v;renderOut();}});
+  UILib.createSwitch(w2,{label:'Sort Keys Alphabetically',checked:S.sortKeys,onChange:v=>{S.sortKeys=v;renderOut();}});
+
+  const btRow=document.createElement('div');btRow.className='btn-row';rBt.append(btRow);
+  const b1=document.createElement('div'),b2=document.createElement('div'),b3=document.createElement('div');btRow.append(b1,b2,b3);
+  UILib.createButton(b1,{label:'⚡ Build URL',variant:'primary',onClick:renderOut});
+  UILib.createButton(b2,{label:'📄 Load Sample',variant:'secondary',onClick:()=>{
+    S.items=SAMPLE_ITEMS();S.openIds.clear();
+    buildParamsAccordion();renderOut();
+  }});
+  UILib.createButton(b3,{label:'↺ Reset',variant:'outline',onClick:()=>{
+    Object.assign(S,{origin:'https://api.example.com',pathname:'/v2/events',hash:'section-results',arrayMode:'repeat',reservedTags:['utm_source=uilib','utm_medium=tool'],outFmt:'full',skipEmpty:true,sortKeys:false,items:SAMPLE_ITEMS()});
+    S.openIds.clear();
+    buildControls();buildParamsAccordion();renderOut();
+    UILib.toast({title:'Reset',message:'Restored defaults.',type:'info',duration:1500});
+  }});
+
+  const osRow=document.createElement('div');osRow.className='row-same';oSl.append(osRow);
+  const os1=document.createElement('div');osRow.append(os1);
+  UILib.createSelect(os1,{
+    label:'Output Format',searchable:false,showClear:false,value:S.outFmt,
+    options:[
+      {label:'Full Encoded URL',value:'full'},
+      {label:'Query String Only',value:'query'},
+      {label:'JavaScript fetch()',value:'fetch'},
+      {label:'cURL Command',value:'curl'},
+      {label:'Parsed URL JSON',value:'json'}
+    ],
+    onChange:v=>{if(v){S.outFmt=v;renderOut();}}
+  });
+
+  const obRow=document.createElement('div');obRow.className='btn-row';oBt.append(obRow);
+  const cBtn=document.createElement('div'),dBtn=document.createElement('div');obRow.append(cBtn,dBtn);
+  UILib.createButton(cBtn,{label:'📋 Copy',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('out-pre').textContent);
+    UILib.toast({title:'Copied',message:'URL output copied.',type:'success',duration:1500});
+  }});
+  UILib.createButton(dBtn,{label:'⬇ Download',variant:'primary',onClick:()=>{
+    const ext=S.outFmt==='json'?'json':S.outFmt==='fetch'?'js':S.outFmt==='curl'?'sh':'txt';
+    UILib.promptDownload({
+      title:'Save URL Output',
+      defaultName:`url-output.${ext}`,
+      onConfirm:name=>{
+        const blob=new Blob([$('out-pre').textContent],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+        UILib.toast({title:'Saved',message:name,type:'success',duration:1800});
+      }
+    });
+  }});
+
+  UILib.createFileDropzone(drp,{
+    accept:'.json,.txt,.env,.url',
+    placeholder:'Load params JSON, lines, or URL file',
+    onChange:f=>{
+      if(!f)return;
+      const r=new FileReader();
+      r.onload=()=>{
+        const{extraBase,parsed}=parseLoadedText(String(r.result||''));
+        if(extraBase){
+          S.origin=extraBase.origin;
+          S.pathname=extraBase.pathname;
+          S.hash=extraBase.hash.replace(/^#/,'');
+        }
+        if(parsed.length){S.items=parsed;S.openIds.clear();}
+        buildControls();buildParamsAccordion();renderOut();
+        UILib.toast({title:'Loaded',message:`Imported ${parsed.length} param(s).`,type:'success',duration:1600});
+      };
+      r.readAsText(f);
+    }
+  });
+}
+
+buildControls();
+buildParamsAccordion();
+renderOut();
+})();
+</script>
+</body>
+</html>
+

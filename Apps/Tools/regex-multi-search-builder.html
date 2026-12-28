@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regex Multi-Search Builder</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:72rem;margin:0 auto;padding:.875rem;display:flex;flex-direction:column;gap:.75rem}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.625rem}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch}
+.row-same>*{flex:1 1 11.25rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;align-items:center;width:100%}
+.btn-row>*{flex:0 1 auto;min-width:0}
+.full-drop{width:100%}
+.full-drop>*{width:100%}
+.acc-wrap{max-height:24rem;overflow-y:auto}
+.rule-pane{display:flex;flex-direction:column;gap:.5rem}
+.txt-area{width:100%;max-height:11rem;resize:vertical;padding:.55rem .65rem;border-radius:var(--radius);border:1px solid hsl(var(--input));background:hsl(var(--background));color:hsl(var(--foreground));font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.txt-area:focus{outline:none;border-color:hsl(var(--ring))}
+.out-box{max-height:18rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:.78rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.pill{font-size:.75rem;padding:.125rem .375rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.split{display:flex;flex-wrap:wrap;gap:.75rem}
+.split>.pane{flex:1 1 22.5rem;min-width:0;display:flex;flex-direction:column;gap:.5rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div><h1 class="title">🔎 Regex Multi-Search Builder</h1><div class="sub">Run multiple named regular expressions with per-pattern flags, replacements, and code exports</div></div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="row-selects"></div>
+    <div id="row-tags"></div>
+    <div id="row-sliders"></div>
+    <div id="row-switches"></div>
+    <div id="row-btns"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">Target Text & Regex Rules (Accordion)</span><span id="r-stat" class="pill">0 rules</span></div>
+      <div class="ui-lbl">Target Sample Text</div>
+      <textarea id="sample-ta" class="txt-area" rows="5"></textarea>
+      <div id="drop-slot" class="full-drop"></div>
+      <div id="rule-actions"></div>
+      <div id="rule-acc" class="acc-wrap"></div>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Matches / Replaced Output</span><span id="out-stat" class="pill">Ready</span></div>
+      <div id="out-select"></div>
+      <div id="out-btns"></div>
+      <pre id="out-pre" class="out-box"></pre>
+    </div>
+  </div>
+
+  <div id="alert-slot"></div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let uid=1,accApi=null;
+const mkId=()=>`rx_${uid++}`;
+
+const makeRule=(name='',pattern='',flags='gm',replacement='',mode='match')=>({
+  id:mkId(),
+  name,
+  pattern,
+  flags:String(flags||'gm'),
+  replacement:String(replacement??''),
+  mode
+});
+
+const SAMPLE_RULES=()=>[
+  makeRule('emails','[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}','gm','<redacted-email>','match'),
+  makeRule('versions','\\bv\\d+\\.\\d+\\.\\d+\\b','gi','vX.Y.Z','match'),
+  makeRule('tags','[a-z0-9_-]+','gm','','tag')
+];
+
+const SAMPLE_TEXT=[
+  'Deploy release v2.4.1 to staging and notify ops@example.com or alerts+hook@service.io.',
+  'Channels: api-gateway, worker_queue, edge-cache.',
+  'Rollback plan tested on v1.9.0 with admin@example.org.'
+].join('\n');
+
+const S={
+  globalFlags:['g','m'],
+  maxMatches:50,
+  uniqueOnly:false,
+  showGroups:true,
+  outFmt:'matches',
+  sampleText:SAMPLE_TEXT,
+  rules:SAMPLE_RULES(),
+  openIds:new Set()
+};
+
+const fmtRuleTitle=(r,idx)=>`${r.name||`pattern_${idx+1}`} /${r.pattern||'()'}/${r.flags||''}`;
+
+function compileRule(r){
+  const merged=new Set([...(r.flags||'').split('').filter(Boolean),...S.globalFlags]);
+  if(S.outFmt==='replaced'||r.mode==='replace')merged.add('g');
+  const flagStr=[...merged].join('');
+  return{rx:new RegExp(r.pattern||'(?:)',flagStr),flags:flagStr};
+}
+
+function collectMatches(){
+  const text=S.sampleText||'';
+  const results=[];
+  const errors=[];
+
+  S.rules.forEach((r,idx)=>{
+    const label=r.name||`pattern_${idx+1}`;
+    try{
+      const{rx,flags}=compileRule(r);
+      const list=[];
+      const seen=new Set();
+      if(rx.global||rx.sticky){
+        let m;
+        let guard=0;
+        while((m=rx.exec(text))!==null){
+          if(list.length>=S.maxMatches)break;
+          const val=m[0];
+          if(!S.uniqueOnly||!seen.has(val)){
+            seen.add(val);
+            list.push({
+              match:val,
+              index:m.index,
+              groups:m.slice(1)
+            });
+          }
+          if(m[0]===''){
+            rx.lastIndex=rx.lastIndex+1;
+            if(rx.lastIndex>text.length)break;
+          }
+          guard++;
+          if(guard>5000)break;
+        }
+      }else{
+        const m=rx.exec(text);
+        if(m){
+          list.push({match:m[0],index:m.index,groups:m.slice(1)});
+        }
+      }
+      results.push({ruleIndex:idx,name:label,pattern:r.pattern,flags,count:list.length,matches:list});
+    }catch(err){
+      errors.push(`${label}: ${err.message}`);
+    }
+  });
+
+  return{results,errors};
+}
+
+function buildReplacedText(){
+  let cur=S.sampleText||'';
+  const errors=[];
+  S.rules.forEach((r,idx)=>{
+    const label=r.name||`pattern_${idx+1}`;
+    try{
+      const{rx}=compileRule(r);
+      cur=cur.replace(rx,r.replacement);
+    }catch(err){
+      errors.push(`${label}: ${err.message}`);
+    }
+  });
+  return{replaced:cur,errors};
+}
+
+function renderOut(){
+  $('alert-slot').innerHTML='';
+  $('badge-slot').innerHTML='';
+  $('r-stat').textContent=`${S.rules.length} rule(s)`;
+
+  const{results,errors}=collectMatches();
+  const totalHits=results.reduce((acc,x)=>acc+x.count,0);
+
+  if(errors.length){
+    UILib.createBadge($('badge-slot'),{text:'Pattern Error',variant:'danger'});
+    UILib.createAlert($('alert-slot'),{title:'Invalid Regular Expression',message:errors.join(' | '),type:'danger'});
+  }else{
+    UILib.createBadge($('badge-slot'),{text:`${totalHits} Hit(s)`,variant:'success'});
+  }
+
+  if(S.outFmt==='matches'){
+    const lines=[];
+    results.forEach(res=>{
+      lines.push(`[${res.name}] /${res.pattern}/${res.flags} -> ${res.count} match(es)`);
+      res.matches.forEach((mt,i)=>{
+        const grpTxt=S.showGroups&&mt.groups.length?` groups=${JSON.stringify(mt.groups)}`:'';
+        lines.push(`  #${i+1} @${mt.index}: ${JSON.stringify(mt.match)}${grpTxt}`);
+      });
+    });
+    $('out-pre').textContent=lines.length?lines.join('\n'):'No matches found.';
+    $('out-stat').textContent=`${totalHits} hits`;
+  }else if(S.outFmt==='replaced'){
+    const{replaced}=buildReplacedText();
+    $('out-pre').textContent=replaced;
+    $('out-stat').textContent='Replaced';
+  }else if(S.outFmt==='js'){
+    const entries=S.rules.map((r,i)=>`  ${JSON.stringify(r.name||`rule_${i+1}`)}: new RegExp(${JSON.stringify(r.pattern)}, ${JSON.stringify(compileRule(r).flags)})`);
+    $('out-pre').textContent=`const patterns = {\n${entries.join(',\n')}\n};\n\nfunction scanText(input) {\n  return Object.fromEntries(\n    Object.entries(patterns).map(([k, rx]) => [k, [...input.matchAll(rx)].map(m => m[0])])\n  );\n}`;
+    $('out-stat').textContent='JS snippet';
+  }else if(S.outFmt==='py'){
+    const entries=S.rules.map((r,i)=>`    ${JSON.stringify(r.name||`rule_${i+1}`)}: re.compile(r${JSON.stringify(r.pattern)}),`);
+    $('out-pre').textContent=`import re\n\nPATTERNS = {\n${entries.join('\n')}\n}\n\ndef scan_text(text: str):\n    return {k: rx.findall(text) for k, rx in PATTERNS.items()}`;
+    $('out-stat').textContent='Python';
+  }else{
+    $('out-pre').textContent=JSON.stringify({
+      globalFlags:S.globalFlags,
+      uniqueOnly:S.uniqueOnly,
+      rules:S.rules,
+      results
+    },null,2);
+    $('out-stat').textContent='JSON';
+  }
+}
+
+function mountRuleModeEditor(mSlot,r){
+  mSlot.innerHTML='';
+  if(r.mode==='replace'||r.mode==='tag'){
+    UILib.createInput(mSlot,{
+      label:'Replacement Template',placeholder:'e.g. <redacted> or $1',value:r.replacement,showClear:true,
+      onChange:v=>{r.replacement=v;renderOut();}
+    });
+  }else{
+    const hint=document.createElement('div');
+    hint.className='sub';
+    hint.textContent='Match mode extracts captures without mutating target text.';
+    mSlot.append(hint);
+  }
+}
+
+function buildRuleAccordion(){
+  const act=$('rule-actions'),accBox=$('rule-acc');
+  act.innerHTML='';accBox.innerHTML='';accApi=null;
+
+  const actRow=document.createElement('div');actRow.className='btn-row';act.append(actRow);
+  const addWrap=document.createElement('div'),clrWrap=document.createElement('div');actRow.append(addWrap,clrWrap);
+  UILib.createButton(addWrap,{label:'+ Add Pattern',variant:'primary',onClick:()=>{
+    const rule=makeRule(`pattern_${S.rules.length+1}`,'\\w+','gm','','match');
+    S.rules.push(rule);
+    S.openIds.add(rule.id);
+    buildRuleAccordion();renderOut();
+  }});
+  UILib.createButton(clrWrap,{label:'Clear Patterns',variant:'outline',onClick:()=>{
+    S.rules=[];S.openIds.clear();
+    buildRuleAccordion();renderOut();
+  }});
+
+  if(!S.rules.length){
+    const empty=document.createElement('div');empty.className='sub';empty.textContent='No regex patterns yet. Click "+ Add Pattern" to add one.';
+    accBox.append(empty);return;
+  }
+
+  const accItems=S.rules.map((r,idx)=>{
+    const pane=document.createElement('div');pane.className='rule-pane';
+
+    const row1=document.createElement('div');row1.className='row-same';pane.append(row1);
+    const nSlot=document.createElement('div'),fSlot=document.createElement('div');row1.append(nSlot,fSlot);
+    UILib.createInput(nSlot,{
+      label:'Rule Name',placeholder:'e.g. emails, ids',value:r.name,showClear:true,
+      onChange:v=>{
+        r.name=v;
+        accApi?.setLabel(idx,fmtRuleTitle(r,idx),{silent:true});
+        renderOut();
+      }
+    });
+    UILib.createInput(fSlot,{
+      label:'Pattern Flags',placeholder:'gm',value:r.flags,showClear:true,
+      onChange:v=>{
+        r.flags=v.replace(/[^dgimsuvy]/g,'');
+        accApi?.setLabel(idx,fmtRuleTitle(r,idx),{silent:true});
+        renderOut();
+      }
+    });
+
+    const row2=document.createElement('div');row2.className='row-same';pane.append(row2);
+    const pSlot=document.createElement('div');row2.append(pSlot);
+    UILib.createInput(pSlot,{
+      label:'Regular Expression',placeholder:'Enter regex pattern...',value:r.pattern,showClear:true,
+      onChange:v=>{
+        r.pattern=v;
+        accApi?.setLabel(idx,fmtRuleTitle(r,idx),{silent:true});
+        renderOut();
+      }
+    });
+
+    const row3=document.createElement('div');row3.className='row-same';pane.append(row3);
+    const mdSlot=document.createElement('div');row3.append(mdSlot);
+
+    const row4=document.createElement('div');row4.className='row-same';pane.append(row4);
+    const rpSlot=document.createElement('div');row4.append(rpSlot);
+
+    UILib.createSelect(mdSlot,{
+      label:'Action Mode',searchable:false,showClear:false,value:r.mode,
+      options:[
+        {label:'Extract Matches',value:'match'},
+        {label:'Replace Text',value:'replace'},
+        {label:'Tag Tokens',value:'tag'}
+      ],
+      onChange:v=>{
+        if(!v||v===r.mode)return;
+        r.mode=v;
+        S.openIds.add(r.id);
+        accApi?.setLabel(idx,fmtRuleTitle(r,idx),{silent:true});
+        mountRuleModeEditor(rpSlot,r);
+        renderOut();
+      }
+    });
+
+    mountRuleModeEditor(rpSlot,r);
+
+    return{
+      title:fmtRuleTitle(r,idx),
+      content:pane
+    };
+  });
+
+  const openIndices=S.rules
+    .map((r,i)=>S.openIds.has(r.id)?i:-1)
+    .filter(i=>i!==-1);
+
+  accApi=UILib.createAccordion(accBox,accItems,{
+    openIndices,
+    multiple:true,
+    showRemove:true,
+    onRemove:(_,idx)=>{
+      const removed=S.rules.splice(idx,1)[0];
+      if(removed)S.openIds.delete(removed.id);
+      buildRuleAccordion();
+      renderOut();
+    },
+    onChange:st=>{
+      S.openIds.clear();
+      (st.openIndices||[]).forEach(i=>{
+        if(S.rules[i])S.openIds.add(S.rules[i].id);
+      });
+    }
+  });
+}
+
+function applyImportedData(raw){
+  const txt=(raw||'').trim();
+  if(!txt)return;
+  try{
+    const obj=JSON.parse(txt);
+    if(typeof obj.sampleText==='string'){
+      S.sampleText=obj.sampleText;
+      $('sample-ta').value=S.sampleText;
+    }
+    if(Array.isArray(obj.rules)){
+      S.rules=obj.rules.map(x=>makeRule(
+        x.name||'',x.pattern||'',x.flags||'gm',x.replacement||'',x.mode||'match'
+      ));
+      S.openIds.clear();
+    }
+    return;
+  }catch(_){}
+  S.sampleText=txt;
+  $('sample-ta').value=txt;
+}
+
+function buildControls(){
+  const rSl=$('row-selects'),rTg=$('row-tags'),rLd=$('row-sliders'),rSw=$('row-switches'),rBt=$('row-btns'),oSl=$('out-select'),oBt=$('out-btns'),drp=$('drop-slot');
+  [rSl,rTg,rLd,rSw,rBt,oSl,oBt,drp].forEach(n=>n.innerHTML='');
+
+  const slRow=document.createElement('div');slRow.className='row-same';rSl.append(slRow);
+  const s1=document.createElement('div');slRow.append(s1);
+  UILib.createSelect(s1,{
+    label:'Shared Flags (Multi-Select)',searchable:false,showClear:true,multi:true,value:S.globalFlags,
+    options:[
+      {label:'g (Global)',value:'g'},
+      {label:'i (Case-insensitive)',value:'i'},
+      {label:'m (Multiline ^/$)',value:'m'},
+      {label:'s (DotAll)',value:'s'},
+      {label:'u (Unicode)',value:'u'}
+    ],
+    onChange:v=>{S.globalFlags=Array.isArray(v)?v:[];renderOut();}
+  });
+
+  const tgRow=document.createElement('div');tgRow.className='row-same';rTg.append(tgRow);
+  const t1=document.createElement('div');tgRow.append(t1);
+  UILib.createTagInput(t1,{
+    label:'Quick Preset Flags',tags:S.globalFlags,placeholder:'Add flag & Enter...',
+    onChange:t=>{S.globalFlags=t.map(x=>x.trim()).filter(Boolean);renderOut();}
+  });
+
+  const ldRow=document.createElement('div');ldRow.className='row-same';rLd.append(ldRow);
+  const l1=document.createElement('div');ldRow.append(l1);
+  UILib.createSlider(l1,{
+    label:'Max Matches Per Rule',min:5,max:200,step:5,value:S.maxMatches,
+    onChange:v=>{S.maxMatches=v;renderOut();}
+  });
+
+  const swRow=document.createElement('div');swRow.className='row-same';rSw.append(swRow);
+  const w1=document.createElement('div'),w2=document.createElement('div');swRow.append(w1,w2);
+  UILib.createSwitch(w1,{label:'Unique Matches Only',checked:S.uniqueOnly,onChange:v=>{S.uniqueOnly=v;renderOut();}});
+  UILib.createSwitch(w2,{label:'Include Capture Groups',checked:S.showGroups,onChange:v=>{S.showGroups=v;renderOut();}});
+
+  const btRow=document.createElement('div');btRow.className='btn-row';rBt.append(btRow);
+  const b1=document.createElement('div'),b2=document.createElement('div'),b3=document.createElement('div');btRow.append(b1,b2,b3);
+  UILib.createButton(b1,{label:'⚡ Run Patterns',variant:'primary',onClick:renderOut});
+  UILib.createButton(b2,{label:'📄 Load Sample',variant:'secondary',onClick:()=>{
+    S.sampleText=SAMPLE_TEXT;
+    $('sample-ta').value=SAMPLE_TEXT;
+    S.rules=SAMPLE_RULES();
+    S.openIds.clear();
+    buildRuleAccordion();renderOut();
+  }});
+  UILib.createButton(b3,{label:'↺ Reset',variant:'outline',onClick:()=>{
+    Object.assign(S,{
+      globalFlags:['g','m'],maxMatches:50,uniqueOnly:false,showGroups:true,
+      outFmt:'matches',sampleText:SAMPLE_TEXT,rules:SAMPLE_RULES()
+    });
+    S.openIds.clear();
+    $('sample-ta').value=SAMPLE_TEXT;
+    buildControls();buildRuleAccordion();renderOut();
+    UILib.toast({title:'Reset',message:'Restored regex defaults.',type:'info',duration:1500});
+  }});
+
+  const osRow=document.createElement('div');osRow.className='row-same';oSl.append(osRow);
+  const os1=document.createElement('div');osRow.append(os1);
+  UILib.createSelect(os1,{
+    label:'Output Format',searchable:false,showClear:false,value:S.outFmt,
+    options:[
+      {label:'Matched Lines & Groups',value:'matches'},
+      {label:'Replaced Full Text',value:'replaced'},
+      {label:'JavaScript RegExp Code',value:'js'},
+      {label:'Python re Code',value:'py'},
+      {label:'Matches Report JSON',value:'json'}
+    ],
+    onChange:v=>{if(v){S.outFmt=v;renderOut();}}
+  });
+
+  const obRow=document.createElement('div');obRow.className='btn-row';oBt.append(obRow);
+  const cBtn=document.createElement('div'),dBtn=document.createElement('div');obRow.append(cBtn,dBtn);
+  UILib.createButton(cBtn,{label:'📋 Copy',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('out-pre').textContent);
+    UILib.toast({title:'Copied',message:'Output copied.',type:'success',duration:1500});
+  }});
+  UILib.createButton(dBtn,{label:'⬇ Download',variant:'primary',onClick:()=>{
+    const ext=S.outFmt==='json'?'json':S.outFmt==='js'?'js':S.outFmt==='py'?'py':'txt';
+    UILib.promptDownload({
+      title:'Save Regex Output',
+      defaultName:`regex-output.${ext}`,
+      onConfirm:name=>{
+        const blob=new Blob([$('out-pre').textContent],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+        UILib.toast({title:'Saved',message:name,type:'success',duration:1800});
+      }
+    });
+  }});
+
+  UILib.createFileDropzone(drp,{
+    accept:'.json,.txt,.log,.md',
+    placeholder:'Load regex rules JSON or target text file',
+    onChange:f=>{
+      if(!f)return;
+      const r=new FileReader();
+      r.onload=()=>{
+        applyImportedData(String(r.result||''));
+        buildControls();buildRuleAccordion();renderOut();
+        UILib.toast({title:'Loaded',message:'Imported file data.',type:'success',duration:1600});
+      };
+      r.readAsText(f);
+    }
+  });
+}
+
+$('sample-ta').value=S.sampleText;
+$('sample-ta').addEventListener('input',e=>{
+  S.sampleText=e.target.value;
+  renderOut();
+});
+
+buildControls();
+buildRuleAccordion();
+renderOut();
+})();
+</script>
+</body>
+</html>

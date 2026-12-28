@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Diff Checker Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); min-height: 100vh; display: flex; flex-direction: column; }
+    .app-header { border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 0.9rem 1.5rem; display: flex; justify-content: center; }
+    .header-inner { width: 100%; max-width: 1440px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+    .header-actions > * { flex-shrink: 0; white-space: nowrap; }
+    .container { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem; flex: 1; display: flex; flex-direction: column; gap: 1.25rem; }
+    .toolbar-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 1rem 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; align-items: end; }
+    .workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .header-inner { justify-content: center; } }
+    .pane { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; height: 340px; max-height: 340px; }
+    .diff-pane { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; height: 420px; max-height: 420px; }
+    .pane-header { padding: 0.75rem 1rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.35); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; flex-shrink: 0; }
+    .pane-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+    .pane-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.4rem; }
+    .editor-surface { flex: 1; padding: 1rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85rem; line-height: 1.55; color: hsl(var(--foreground)); background: hsl(var(--background) / 0.4); outline: none; overflow-y: auto; overflow-x: auto; white-space: pre-wrap; word-break: break-word; tab-size: 2; min-height: 0; }
+    .editor-surface:empty::before { content: attr(data-placeholder); color: hsl(var(--muted-foreground)); pointer-events: none; }
+    .pane-footer { padding: 0.55rem 1rem; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.25); font-size: 0.78rem; color: hsl(var(--muted-foreground)); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; flex-shrink: 0; }
+    .diff-output { flex: 1; overflow-y: auto; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.84rem; line-height: 1.6; background: hsl(var(--background) / 0.35); min-height: 0; }
+    .diff-line { display: flex; padding: 0.15rem 0.75rem; border-bottom: 1px solid hsl(var(--border) / 0.4); white-space: pre-wrap; word-break: break-word; }
+    .diff-line-num { width: 3.5rem; flex-shrink: 0; color: hsl(var(--muted-foreground)); user-select: none; font-size: 0.76rem; }
+    .diff-line-sign { width: 1.4rem; flex-shrink: 0; font-weight: 700; user-select: none; }
+    .diff-line-text { flex: 1; }
+    .diff-add { background: hsl(var(--success) / 0.14); color: hsl(var(--foreground)); }
+    .diff-add .diff-line-sign { color: hsl(var(--success)); }
+    .diff-del { background: hsl(0 84% 60% / 0.14); color: hsl(var(--foreground)); }
+    .diff-del .diff-line-sign { color: hsl(0 84% 60%); }
+    .diff-eq { color: hsl(var(--foreground) / 0.85); }
+    .inline-add { background: hsl(var(--success) / 0.32); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+    .inline-del { background: hsl(0 84% 60% / 0.32); border-radius: 3px; padding: 0 2px; text-decoration: line-through; }
+    .inline-wrap { padding: 1rem; white-space: pre-wrap; word-break: break-word; }
+    .stats-strip { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    #alertBox:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Text Diff Checker Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="settingsControls"></section>
+    <section class="toolbar-card" id="settingsControls1"></section>
+
+    <section class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Original Text (A)</span>
+            <span id="leftBadge"></span>
+          </div>
+          <div class="pane-actions" id="leftActions"></div>
+        </div>
+        <div id="leftEditor" class="editor-surface" contenteditable="true" spellcheck="false" data-placeholder="Paste original text or code snippet here..."></div>
+        <div class="pane-footer">
+          <span id="leftStats">0 lines · 0 chars</span>
+          <span>Baseline</span>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Modified Text (B)</span>
+            <span id="rightBadge"></span>
+          </div>
+          <div class="pane-actions" id="rightActions"></div>
+        </div>
+        <div id="rightEditor" class="editor-surface" contenteditable="true" spellcheck="false" data-placeholder="Paste modified text or code snippet here..."></div>
+        <div class="pane-footer">
+          <span id="rightStats">0 lines · 0 chars</span>
+          <span>Comparison</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="diff-pane">
+      <div class="pane-header">
+        <div class="pane-title">
+          <span>Comparison Result</span>
+          <div class="stats-strip" id="diffSummaryBadges"></div>
+        </div>
+        <div class="pane-actions" id="diffActions"></div>
+      </div>
+      <div id="diffOutput" class="diff-output"></div>
+      <div class="pane-footer">
+        <span id="diffStats">0 additions · 0 deletions · 0 unchanged</span>
+        <span id="statusText">Ready</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLE_A = `function greetUser(name) {\n  const message = "Hello, " + name;\n  console.log(message);\n  return message;\n}\n\nconst version = "1.0.0";\nexport default greetUser;`;
+    const SAMPLE_B = `function greetUser(name, title = "Developer") {\n  const message = \`Hello, \${title} \${name}!\`;\n  console.info(message);\n  return message;\n}\n\nconst version = "2.1.0";\nconst active = true;\nexport default greetUser;`;
+
+    const state = {
+      granularity: 'line', // 'line' | 'word' | 'char'
+      ignoreCase: false,
+      ignoreWhitespace: false,
+      hideUnchanged: false,
+      unifiedDiffText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function normalizeToken(tok) {
+      let t = tok;
+      if (state.ignoreWhitespace) t = t.replace(/\s+/g, ' ').trim();
+      if (state.ignoreCase) t = t.toLowerCase();
+      return t;
+    }
+
+    function computeLCSDiff(arrA, arrB) {
+      const m = arrA.length, n = arrB.length;
+      if (m * n > 250000) {
+        // Fallback linear scan for huge inputs to keep UI instant
+        const res = [];
+        const maxLen = Math.max(m, n);
+        for (let i = 0; i < maxLen; i++) {
+          if (i < m && i < n) {
+            if (normalizeToken(arrA[i]) === normalizeToken(arrB[i])) {
+              res.push({ type: 'eq', valA: arrA[i], valB: arrB[i] });
+            } else {
+              res.push({ type: 'del', valA: arrA[i] });
+              res.push({ type: 'add', valB: arrB[i] });
+            }
+          } else if (i < m) {
+            res.push({ type: 'del', valA: arrA[i] });
+          } else {
+            res.push({ type: 'add', valB: arrB[i] });
+          }
+        }
+        return res;
+      }
+
+      const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+      for (let i = m - 1; i >= 0; i--) {
+        const normA = normalizeToken(arrA[i]);
+        for (let j = n - 1; j >= 0; j--) {
+          if (normA === normalizeToken(arrB[j])) dp[i][j] = 1 + dp[i + 1][j + 1];
+          else dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+        }
+      }
+
+      const ops = [];
+      let i = 0, j = 0;
+      while (i < m && j < n) {
+        if (normalizeToken(arrA[i]) === normalizeToken(arrB[j])) {
+          ops.push({ type: 'eq', valA: arrA[i], valB: arrB[j] });
+          i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+          ops.push({ type: 'del', valA: arrA[i] });
+          i++;
+        } else {
+          ops.push({ type: 'add', valB: arrB[j] });
+          j++;
+        }
+      }
+      while (i < m) { ops.push({ type: 'del', valA: arrA[i++] }); }
+      while (j < n) { ops.push({ type: 'add', valB: arrB[j++] }); }
+      return ops;
+    }
+
+    function runDiff() {
+      const rawA = $('leftEditor').innerText;
+      const rawB = $('rightEditor').innerText;
+
+      const linesA = rawA ? rawA.split(/\r?\n/) : [];
+      const linesB = rawB ? rawB.split(/\r?\n/) : [];
+      $('leftStats').textContent = `${linesA.length} lines · ${rawA.length.toLocaleString()} chars`;
+      $('rightStats').textContent = `${linesB.length} lines · ${rawB.length.toLocaleString()} chars`;
+
+      const out = $('diffOutput');
+      const summary = $('diffSummaryBadges');
+      summary.innerHTML = '';
+
+      if (!rawA && !rawB) {
+        out.innerHTML = `<div style="padding:2rem;text-align:center;color:hsl(var(--muted-foreground));">Enter text in both panels above to see live differences.</div>`;
+        $('diffStats').textContent = '0 additions · 0 deletions · 0 unchanged';
+        $('statusText').textContent = 'Ready';
+        state.unifiedDiffText = '';
+        return;
+      }
+
+      let adds = 0, dels = 0, eqs = 0;
+
+      if (state.granularity === 'line') {
+        const ops = computeLCSDiff(linesA, linesB);
+        let lineNumA = 1, lineNumB = 1;
+        let html = '';
+        const patchLines = [];
+
+        ops.forEach(op => {
+          if (op.type === 'eq') {
+            eqs++;
+            patchLines.push(`  ${op.valA}`);
+            if (!state.hideUnchanged) {
+              html += `<div class="diff-line diff-eq"><span class="diff-line-num">${lineNumA}:${lineNumB}</span><span class="diff-line-sign"> </span><span class="diff-line-text">${escapeHtml(op.valA) || ' '}</span></div>`;
+            }
+            lineNumA++; lineNumB++;
+          } else if (op.type === 'del') {
+            dels++;
+            patchLines.push(`- ${op.valA}`);
+            html += `<div class="diff-line diff-del"><span class="diff-line-num">${lineNumA}:-</span><span class="diff-line-sign">-</span><span class="diff-line-text">${escapeHtml(op.valA) || ' '}</span></div>`;
+            lineNumA++;
+          } else {
+            adds++;
+            patchLines.push(`+ ${op.valB}`);
+            html += `<div class="diff-line diff-add"><span class="diff-line-num">-:${lineNumB}</span><span class="diff-line-sign">+</span><span class="diff-line-text">${escapeHtml(op.valB) || ' '}</span></div>`;
+            lineNumB++;
+          }
+        });
+
+        state.unifiedDiffText = patchLines.join('\n');
+        out.innerHTML = html || `<div style="padding:2rem;text-align:center;color:hsl(var(--muted-foreground));">No differences found (unchanged lines hidden).</div>`;
+      } else {
+        const tokensA = state.granularity === 'word' ? rawA.split(/(\s+)/) : Array.from(rawA);
+        const tokensB = state.granularity === 'word' ? rawB.split(/(\s+)/) : Array.from(rawB);
+        const ops = computeLCSDiff(tokensA, tokensB);
+        let html = '<div class="inline-wrap">';
+        const patchParts = [];
+
+        ops.forEach(op => {
+          if (op.type === 'eq') {
+            if (op.valB.trim() || state.granularity === 'char') eqs++;
+            patchParts.push(op.valB);
+            if (!state.hideUnchanged) html += `<span>${escapeHtml(op.valB)}</span>`;
+          } else if (op.type === 'del') {
+            if (op.valA.trim() || state.granularity === 'char') dels++;
+            patchParts.push(`[-${op.valA}-]`);
+            html += `<span class="inline-del">${escapeHtml(op.valA)}</span>`;
+          } else {
+            if (op.valB.trim() || state.granularity === 'char') adds++;
+            patchParts.push(`[+${op.valB}+]`);
+            html += `<span class="inline-add">${escapeHtml(op.valB)}</span>`;
+          }
+        });
+
+        html += '</div>';
+        state.unifiedDiffText = patchParts.join('');
+        out.innerHTML = html;
+      }
+
+      UILib.createBadge(summary, { text: `+${adds} Added`, variant: 'success' });
+      UILib.createBadge(summary, { text: `-${dels} Removed`, variant: 'danger' });
+      if (adds === 0 && dels === 0) {
+        UILib.createBadge(summary, { text: '100% Identical', variant: 'primary' });
+      }
+
+      $('diffStats').textContent = `${adds} additions · ${dels} deletions · ${eqs} unchanged`;
+      $('statusText').textContent = adds === 0 && dels === 0 ? 'Texts match identically' : 'Differences highlighted';
+    }
+
+    function buildControls() {
+      $('headerControls').innerHTML = '';
+      $('settingsControls').innerHTML = '';
+      $('settingsControls1').innerHTML = '';
+      $('leftActions').innerHTML = '';
+      $('rightActions').innerHTML = '';
+      $('diffActions').innerHTML = '';
+
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: 'DIFF ENGINE', variant: 'primary' });
+      $('leftBadge').innerHTML = '';
+      UILib.createBadge($('leftBadge'), { text: 'A', variant: 'secondary' });
+      $('rightBadge').innerHTML = '';
+      UILib.createBadge($('rightBadge'), { text: 'B', variant: 'secondary' });
+
+      UILib.createButton($('headerControls'), {
+        label: '⇄ Swap A & B',
+        variant: 'outline',
+        onClick: () => {
+          const temp = $('leftEditor').innerText;
+          $('leftEditor').innerText = $('rightEditor').innerText;
+          $('rightEditor').innerText = temp;
+          runDiff();
+          UILib.toast({ title: 'Swapped', message: 'Original and Modified texts swapped.', type: 'info', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample',
+        variant: 'outline',
+        onClick: () => {
+          $('leftEditor').innerText = SAMPLE_A;
+          $('rightEditor').innerText = SAMPLE_B;
+          runDiff();
+          UILib.toast({ title: 'Sample Loaded', message: 'Code comparison sample loaded.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Diff Studio',
+            message: 'Clear both editors and reset diff options?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, { granularity: 'line', ignoreCase: false, ignoreWhitespace: false, hideUnchanged: false });
+              $('leftEditor').innerText = '';
+              $('rightEditor').innerText = '';
+              buildControls();
+              runDiff();
+            }
+          });
+        }
+      });
+
+      UILib.createSelect($('settingsControls'), {
+        label: 'Diff Granularity',
+        options: [
+          { label: 'Line-by-Line (Unified)', value: 'line' },
+          { label: 'Word-by-Word (Inline)', value: 'word' },
+          { label: 'Character-by-Character', value: 'char' }
+        ],
+        value: state.granularity,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => { state.granularity = val || 'line'; runDiff(); }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Ignore Case',
+        checked: state.ignoreCase,
+        onChange: (v) => { state.ignoreCase = v; runDiff(); }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Ignore Whitespace',
+        checked: state.ignoreWhitespace,
+        onChange: (v) => { state.ignoreWhitespace = v; runDiff(); }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Show Only Differences',
+        checked: state.hideUnchanged,
+        onChange: (v) => { state.hideUnchanged = v; runDiff(); }
+      });
+
+      UILib.createButton($('leftActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => { $('leftEditor').innerText = ''; runDiff(); }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => { $('rightEditor').innerText = ''; runDiff(); }
+      });
+
+      UILib.createButton($('diffActions'), {
+        label: 'Copy Diff',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.unifiedDiffText) return;
+          await navigator.clipboard.writeText(state.unifiedDiffText);
+          UILib.toast({ title: 'Copied', message: 'Diff patch copied to clipboard.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('diffActions'), {
+        label: 'Download Patch',
+        variant: 'primary',
+        onClick: () => {
+          if (!state.unifiedDiffText) return;
+          UILib.promptDownload({
+            title: 'Download Diff Patch',
+            defaultName: 'changes.diff',
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.unifiedDiffText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || 'changes.diff';
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 1800 });
+            }
+          });
+        }
+      });
+    }
+
+    $('leftEditor').addEventListener('input', runDiff);
+    $('leftEditor').addEventListener('paste', () => setTimeout(runDiff, 0));
+    $('rightEditor').addEventListener('input', runDiff);
+    $('rightEditor').addEventListener('paste', () => setTimeout(runDiff, 0));
+
+    $('leftEditor').innerText = SAMPLE_A;
+    $('rightEditor').innerText = SAMPLE_B;
+    buildControls();
+    runDiff();
+  </script>
+</body>
+</html>

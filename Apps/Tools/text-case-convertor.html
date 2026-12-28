@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Case Converter Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .header-actions {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .header-actions > * { flex-shrink: 0; white-space: nowrap; }
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      flex: 1;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .header-inner { justify-content: center; } }
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      height: 540px;
+      max-height: 540px;
+    }
+    .pane-header {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .pane-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+    .pane-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.4rem; }
+    .editor-surface {
+      flex: 1;
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: hsl(var(--foreground));
+      background: hsl(var(--background) / 0.4);
+      outline: none;
+      overflow-y: auto;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      tab-size: 2;
+      min-height: 0;
+    }
+    .editor-surface:empty::before {
+      content: attr(data-placeholder);
+      color: hsl(var(--muted-foreground));
+      pointer-events: none;
+    }
+    .pane-footer {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .quick-transforms {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.2);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    #alertBox:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Case Converter Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="settingsControls"></section>
+
+    <section class="workspace">
+      <!-- Input Pane -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Source Text Input</span>
+            <span id="inputBadge"></span>
+          </div>
+          <div class="pane-actions" id="inputActions"></div>
+        </div>
+        <div id="sourceEditor" class="editor-surface" contenteditable="true" spellcheck="false"
+             data-placeholder="Type or paste text here to convert casing instantly..."></div>
+        <div class="pane-footer">
+          <span id="sourceStats">0 chars · 0 words</span>
+          <span id="sourceTypeHint">UTF-8 String</span>
+        </div>
+      </div>
+
+      <!-- Output Pane -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="outputLabel">Converted Output</span>
+            <span id="outputBadge"></span>
+          </div>
+          <div class="pane-actions" id="outputActions"></div>
+        </div>
+        <div class="quick-transforms" id="quickTransformToolbar"></div>
+        <div id="outputEditor" class="editor-surface" contenteditable="false"
+             data-placeholder="Converted text will appear here..."></div>
+        <div class="pane-footer">
+          <span id="outputStats">0 chars · 0 words</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLE_TEXT = "hello world! welcome to the advanced case converter studio. transform text into UPPERCASE, lowercase, camelCase, snake_case, and more.";
+
+    const state = {
+      transformMode: 'upper',
+      outputText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function showError(msg) {
+      const box = $('alertBox');
+      box.innerHTML = '';
+      if (!msg) return;
+      UILib.createAlert(box, { title: 'Notice', message: msg, type: 'danger' });
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1048576) return `${(bytes / 1024).toFixed(2)} KB`;
+      return `${(bytes / 1048576).toFixed(2)} MB`;
+    }
+
+    function countWords(str) {
+      const trimmed = str.trim();
+      return trimmed ? trimmed.split(/\s+/).length : 0;
+    }
+
+    function applyTransform(text, mode) {
+      if (!text) return '';
+      switch (mode) {
+        case 'upper':
+          return text.toUpperCase();
+        case 'lower':
+          return text.toLowerCase();
+        case 'title':
+          return text.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.substr(1).toLowerCase());
+        case 'sentence':
+          return text.toLowerCase().replace(/(^\s*[\w])|([.!?]\s*[\w])/g, c => c.toUpperCase());
+        case 'camel':
+          return text
+            .replace(/[^a-zA-Z0-9]+(.)/g, (m, chr) => chr.toUpperCase())
+            .replace(/^[A-Z]/, c => c.toLowerCase());
+        case 'pascal':
+          return text
+            .replace(/[^a-zA-Z0-9]+(.)/g, (m, chr) => chr.toUpperCase())
+            .replace(/^[a-z]/, c => c.toUpperCase());
+        case 'snake':
+          return text
+            .trim()
+            .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+            .replace(/[\s\-_]+/g, '_')
+            .toLowerCase();
+        case 'kebab':
+          return text
+            .trim()
+            .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+            .replace(/[\s\-_]+/g, '-')
+            .toLowerCase();
+        case 'constant':
+          return text
+            .trim()
+            .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+            .replace(/[\s\-_]+/g, '_')
+            .toUpperCase();
+        case 'alt':
+          return text.split('').map((c, i) => i % 2 === 0 ? c.toLowerCase() : c.toUpperCase()).join('');
+        case 'inverse':
+          return text.split('').map(c => c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()).join('');
+        default:
+          return text;
+      }
+    }
+
+    function processConversion() {
+      const src = $('sourceEditor').innerText;
+      const srcBytes = new TextEncoder().encode(src).length;
+      $('sourceStats').textContent = `${src.length.toLocaleString()} chars · ${countWords(src)} words`;
+      showError('');
+
+      if (!src.trim()) {
+        state.outputText = '';
+        $('outputEditor').innerText = '';
+        $('outputStats').textContent = '0 chars · 0 words';
+        $('statusText').textContent = 'Ready';
+        return;
+      }
+
+      const res = applyTransform(src, state.transformMode);
+      state.outputText = res;
+      $('outputEditor').innerText = res;
+
+      const outBytes = new TextEncoder().encode(res).length;
+      $('outputStats').textContent = `${res.length.toLocaleString()} chars · ${countWords(res)} words`;
+      $('statusText').textContent = 'Converted successfully';
+    }
+
+    function syncBadges() {
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: 'CASE STUDIO', variant: 'primary' });
+
+      $('inputBadge').innerHTML = '';
+      UILib.createBadge($('inputBadge'), { text: 'Raw', variant: 'secondary' });
+
+      $('outputBadge').innerHTML = '';
+      UILib.createBadge($('outputBadge'), { text: state.transformMode.toUpperCase(), variant: 'success' });
+    }
+
+    function buildControls() {
+      $('headerControls').innerHTML = '';
+      $('settingsControls').innerHTML = '';
+      $('inputActions').innerHTML = '';
+      $('outputActions').innerHTML = '';
+      $('quickTransformToolbar').innerHTML = '';
+
+      // Header Actions
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample',
+        variant: 'outline',
+        onClick: () => {
+          $('sourceEditor').innerText = SAMPLE_TEXT;
+          processConversion();
+          UILib.toast({ title: 'Sample Loaded', message: 'Sample text ready for conversion.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Studio',
+            message: 'Clear input and restore default settings?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              state.transformMode = 'upper';
+              state.outputText = '';
+              $('sourceEditor').innerText = '';
+              showError('');
+              buildControls();
+              processConversion();
+            }
+          });
+        }
+      });
+
+      // Settings Toolbar Select
+      UILib.createSelect($('settingsControls'), {
+        label: 'Primary Transformation Mode',
+        options: [
+          { label: 'UPPERCASE', value: 'upper' },
+          { label: 'lowercase', value: 'lower' },
+          { label: 'Title Case', value: 'title' },
+          { label: 'Sentence case', value: 'sentence' },
+          { label: 'camelCase', value: 'camel' },
+          { label: 'PascalCase', value: 'pascal' },
+          { label: 'snake_case', value: 'snake' },
+          { label: 'kebab-case', value: 'kebab' },
+          { label: 'CONSTANT_CASE', value: 'constant' },
+          { label: 'aLtErNaTiNg cAsE', value: 'alt' },
+          { label: 'Inverse Case', value: 'inverse' }
+        ],
+        value: state.transformMode,
+        onChange: (val) => {
+          state.transformMode = val || 'upper';
+          syncBadges();
+          processConversion();
+        }
+      });
+
+      // Quick Transform Buttons Bar above output
+      const quickModes = [
+        { id: 'upper', label: 'UPPER' },
+        { id: 'lower', label: 'lower' },
+        { id: 'title', label: 'Title' },
+        { id: 'camel', label: 'camel' },
+        { id: 'snake', label: 'snake' },
+        { id: 'kebab', label: 'kebab' }
+      ];
+
+      quickModes.forEach(m => {
+        UILib.createButton($('quickTransformToolbar'), {
+          label: m.label,
+          variant: state.transformMode === m.id ? 'primary' : 'outline',
+          size: 'sm',
+          onClick: () => {
+            state.transformMode = m.id;
+            syncBadges();
+            buildControls();
+            processConversion();
+          }
+        });
+      });
+
+      // Input Actions
+      UILib.createButton($('inputActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => {
+          $('sourceEditor').innerText = '';
+          showError('');
+          processConversion();
+        }
+      });
+
+      // Output Actions
+      UILib.createButton($('outputActions'), {
+        label: 'Use as Input',
+        variant: 'secondary',
+        onClick: () => {
+          if (!state.outputText) return;
+          $('sourceEditor').innerText = state.outputText;
+          processConversion();
+          UILib.toast({ title: 'Swapped', message: 'Converted output moved to source input.', type: 'info', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to copy yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          await navigator.clipboard.writeText(state.outputText);
+          UILib.toast({ title: 'Copied', message: 'Converted text copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to download yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          UILib.promptDownload({
+            title: 'Download Converted Text',
+            defaultName: `converted-${state.transformMode}.txt`,
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.outputText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || `converted-${state.transformMode}.txt`;
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 2000 });
+            }
+          });
+        }
+      });
+
+      syncBadges();
+    }
+
+    $('sourceEditor').addEventListener('input', processConversion);
+    $('sourceEditor').addEventListener('paste', () => setTimeout(processConversion, 0));
+
+    $('sourceEditor').innerText = SAMPLE_TEXT;
+    buildControls();
+    processConversion();
+  </script>
+</body>
+</html>

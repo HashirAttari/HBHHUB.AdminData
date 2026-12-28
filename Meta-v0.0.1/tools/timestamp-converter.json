@@ -1,0 +1,12 @@
+{
+  "title": "Timestamp Converter",
+  "description": "Convert Unix epoch timestamps (seconds/milliseconds) to UTC, local dates, and ISO-8601 strings.",
+  "keywords": [
+    "timestamp converter",
+    "timestamp converter online",
+    "timestamp utility",
+    "bundle: timestamp-converter",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🕒"
+}

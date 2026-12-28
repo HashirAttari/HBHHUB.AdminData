@@ -1,0 +1,12 @@
+{
+  "title": "JSON Formatter (Code Formatter & Minifier)",
+  "description": "Format compact or tangled JSON with configurable indentation and optional key sorting for faster debugging.",
+  "keywords": [
+    "json formatter",
+    "json formatter online",
+    "json utility",
+    "bundle: code-formatter,code-minifier,json-formatter,json-minifier,xml-formatter,xml-minifier,css-formatter,css-minifier",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSS Animation Playground</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 var(--font-body,system-ui,-apple-system,Segoe UI,sans-serif);overflow-x:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px clamp(12px,2.5vw,24px);background:hsl(var(--card));border-bottom:1px solid hsl(var(--border));flex-wrap:wrap;z-index:4}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));display:grid;place-items:center;font-weight:800;font-size:.95rem;flex:none}
+.brand-title{font-weight:750;font-size:.96rem;letter-spacing:-.02em}
+.brand-sub{font-size:.74rem;color:hsl(var(--muted-foreground))}
+.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.top-actions>*{flex:none}
+.workspace{display:grid;grid-template-columns:310px minmax(0,1fr);flex:1;overflow:hidden}
+.sidebar{padding:14px;background:hsl(var(--card));border-right:1px solid hsl(var(--border));overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.section{display:flex;flex-direction:column;gap:10px}
+.section-title{margin:0;font-size:.7rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+.stage{flex:1;overflow:auto;padding:20px;background-color:hsl(var(--background));background-image:radial-gradient(hsl(var(--border)/0.75) 1px,transparent 1px);background-size:16px 16px;display:flex;flex-direction:column;gap:14px}
+.stage-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.stage-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.stage-actions>*{flex:none}
+.canvas{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:28px 20px;display:grid;place-items:center;box-shadow:0 8px 24px hsl(var(--foreground)/0.04)}
+.specimen-card{width:min(100%,280px);padding:20px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--background)/0.75);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.specimen-badge{padding:8px 16px;border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));font-weight:700;font-size:.9rem}
+.specimen-btn{padding:10px 18px;border-radius:var(--radius);background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));border:1px solid hsl(var(--border));font-weight:650}
+.specimen-icon{width:64px;height:64px;border-radius:var(--radius);background:hsl(var(--primary)/0.12);border:1px solid hsl(var(--primary)/0.35);display:grid;place-items:center;font-size:1.8rem}
+.specimen-title{margin:0;font-size:1rem;font-weight:700}
+.specimen-desc{margin:0;font-size:.8rem;color:hsl(var(--muted-foreground))}
+.code-panel{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:8px}
+.code-title{margin:0;font-size:.85rem;font-weight:700}
+.code-pre{margin:0;padding:12px;border-radius:var(--radius);background:hsl(var(--muted)/0.45);border:1px solid hsl(var(--border));font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre}
+.hidden{display:none}
+
+@keyframes anim-draw{
+  0%{clip-path:inset(0 100% 0 0);opacity:.3}
+  100%{clip-path:inset(0 0 0 0);opacity:1}
+}
+@keyframes anim-sweep{
+  0%{transform:translateX(-36px) skewX(-8deg);opacity:0}
+  100%{transform:translateX(0) skewX(0);opacity:1}
+}
+@keyframes anim-wave{
+  0%,100%{transform:translateY(0) rotate(0deg)}
+  25%{transform:translateY(-8px) rotate(-2deg)}
+  75%{transform:translateY(6px) rotate(2deg)}
+}
+@keyframes anim-ripple{
+  0%{box-shadow:0 0 0 0 hsl(var(--primary)/0.45);transform:scale(.97)}
+  70%{box-shadow:0 0 0 18px hsl(var(--primary)/0);transform:scale(1.02)}
+  100%{box-shadow:0 0 0 0 hsl(var(--primary)/0);transform:scale(1)}
+}
+@keyframes anim-pop{
+  0%{transform:scale(.65);opacity:0}
+  70%{transform:scale(1.08);opacity:1}
+  100%{transform:scale(1);opacity:1}
+}
+@keyframes anim-flash{
+  0%,100%{opacity:1}
+  25%,75%{opacity:.2}
+  50%{opacity:1}
+}
+@keyframes anim-spin{
+  0%{transform:rotate(0deg)}
+  100%{transform:rotate(360deg)}
+}
+@keyframes anim-pulse{
+  0%,100%{transform:scale(1)}
+  50%{transform:scale(1.06)}
+}
+@keyframes anim-float{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-10px)}
+}
+@keyframes anim-bounce{
+  0%,100%{transform:translateY(0)}
+  30%{transform:translateY(-16px)}
+  60%{transform:translateY(-6px)}
+  80%{transform:translateY(-10px)}
+}
+
+@media(max-width:860px){
+  .app{height:auto}
+  .workspace{grid-template-columns:1fr;overflow:visible}
+  .sidebar{border-right:0;border-bottom:1px solid hsl(var(--border));overflow:visible}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">✨</div>
+      <div>
+        <div class="brand-title">CSS Animation Playground</div>
+        <div class="brand-sub">Keyframe presets, timing sliders &amp; live code generator</div>
+      </div>
+    </div>
+    <div class="top-actions" id="top-slot"></div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar" id="sidebar-slot"></aside>
+    <main class="stage">
+      <div class="stage-head">
+        <div id="badge-slot"></div>
+        <div class="stage-actions" id="stage-actions-slot"></div>
+      </div>
+
+      <div class="canvas">
+        <div id="specimen-slot"></div>
+      </div>
+
+      <section class="code-panel" id="code-panel">
+        <h2 class="code-title">🧩 Generated CSS Keyframes &amp; Class</h2>
+        <pre class="code-pre" id="css-output"></pre>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(()=>{"use strict";
+const $ = s => document.querySelector(s);
+
+const PRESETS = [
+  {label:"Draw",value:"draw"},
+  {label:"Sweep",value:"sweep"},
+  {label:"Wave",value:"wave"},
+  {label:"Ripple",value:"ripple"},
+  {label:"Pop",value:"pop"},
+  {label:"Flash",value:"flash"},
+  {label:"Spin",value:"spin"},
+  {label:"Pulse",value:"pulse"},
+  {label:"Float",value:"float"},
+  {label:"Bounce",value:"bounce"}
+];
+
+const SPECIMENS = [
+  {label:"Card",value:"card"},
+  {label:"Badge",value:"badge"},
+  {label:"Icon Box",value:"icon"},
+  {label:"Action Pill",value:"pill"}
+];
+
+const EASINGS = [
+  {label:"Ease Out",value:"cubic-bezier(0.16, 1, 0.3, 1)"},
+  {label:"Ease In-Out",value:"cubic-bezier(0.4, 0, 0.2, 1)"},
+  {label:"Springy",value:"cubic-bezier(0.34, 1.56, 0.64, 1)"},
+  {label:"Linear",value:"linear"}
+];
+
+const DIRECTIONS = [
+  {label:"Normal",value:"normal"},
+  {label:"Alternate",value:"alternate"},
+  {label:"Reverse",value:"reverse"},
+  {label:"Alternate Reverse",value:"alternate-reverse"}
+];
+
+const KEYFRAME_BODIES = {
+  draw: `0% { clip-path: inset(0 100% 0 0); opacity: 0.3; }\n  100% { clip-path: inset(0 0 0 0); opacity: 1; }`,
+  sweep: `0% { transform: translateX(-36px) skewX(-8deg); opacity: 0; }\n  100% { transform: translateX(0) skewX(0); opacity: 1; }`,
+  wave: `0%, 100% { transform: translateY(0) rotate(0deg); }\n  25% { transform: translateY(-8px) rotate(-2deg); }\n  75% { transform: translateY(6px) rotate(2deg); }`,
+  ripple: `0% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0.45); transform: scale(0.97); }\n  70% { box-shadow: 0 0 0 18px hsl(var(--primary) / 0); transform: scale(1.02); }\n  100% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0); transform: scale(1); }`,
+  pop: `0% { transform: scale(0.65); opacity: 0; }\n  70% { transform: scale(1.08); opacity: 1; }\n  100% { transform: scale(1); opacity: 1; }`,
+  flash: `0%, 100% { opacity: 1; }\n  25%, 75% { opacity: 0.2; }\n  50% { opacity: 1; }`,
+  spin: `0% { transform: rotate(0deg); }\n  100% { transform: rotate(360deg); }`,
+  pulse: `0%, 100% { transform: scale(1); }\n  50% { transform: scale(1.06); }`,
+  float: `0%, 100% { transform: translateY(0); }\n  50% { transform: translateY(-10px); }`,
+  bounce: `0%, 100% { transform: translateY(0); }\n  30% { transform: translateY(-16px); }\n  60% { transform: translateY(-6px); }\n  80% { transform: translateY(-10px); }`
+};
+
+const DEFAULTS = {
+  preset:"pop",
+  specimen:"card",
+  duration:0.7,
+  delay:0,
+  iterations:0, // 0 = infinite
+  easing:"cubic-bezier(0.34, 1.56, 0.64, 1)",
+  direction:"normal",
+  showCode:true
+};
+
+let state = {...DEFAULTS};
+
+function iterCssValue(){
+  return state.iterations <= 0 ? "infinite" : String(state.iterations);
+}
+
+function buildCssText(){
+  const name = `anim-${state.preset}`;
+  const body = KEYFRAME_BODIES[state.preset] || KEYFRAME_BODIES.pop;
+  return `@keyframes ${name} {\n  ${body}\n}\n\n.fx-${state.preset} {\n  animation: ${name} ${state.duration}s ${state.easing} ${state.delay}s ${iterCssValue()} ${state.direction} both;\n}`;
+}
+
+function renderSpecimen(){
+  const slot = $("#specimen-slot");
+  slot.replaceChildren();
+
+  let el;
+  if(state.specimen === "card"){
+    el = document.createElement("div");
+    el.className = "specimen-card";
+    const ic = document.createElement("div");
+    ic.textContent = "🎞️";
+    ic.style.fontSize = "1.6rem";
+    const h = document.createElement("h3");
+    h.className = "specimen-title";
+    h.textContent = `${state.preset.toUpperCase()} Motion`;
+    const p = document.createElement("p");
+    p.className = "specimen-desc";
+    p.textContent = `${state.duration}s · ${iterCssValue()}`;
+    el.append(ic,h,p);
+  }else if(state.specimen === "badge"){
+    el = document.createElement("div");
+    el.className = "specimen-badge";
+    el.textContent = `⚡ ${state.preset.toUpperCase()}`;
+  }else if(state.specimen === "icon"){
+    el = document.createElement("div");
+    el.className = "specimen-icon";
+    el.textContent = "🚀";
+  }else{
+    el = document.createElement("div");
+    el.className = "specimen-btn";
+    el.textContent = `Preview (${state.preset})`;
+  }
+
+  el.style.animation = `anim-${state.preset} ${state.duration}s ${state.easing} ${state.delay}s ${iterCssValue()} ${state.direction} both`;
+  slot.append(el);
+
+  const bSlot = $("#badge-slot");
+  bSlot.replaceChildren();
+  UILib.createBadge(bSlot,{
+    text:`Preset: ${state.preset} · ${state.duration}s · ${iterCssValue()}`,
+    variant:"primary"
+  });
+
+  $("#css-output").textContent = buildCssText();
+  $("#code-panel").classList.toggle("hidden",!state.showCode);
+}
+
+const mkSec = title => {
+  const sec = document.createElement("section");
+  sec.className = "section";
+  const h = document.createElement("h2");
+  h.className = "section-title";
+  h.textContent = title;
+  sec.append(h);
+  return sec;
+};
+
+const mkSlider = (parent, cfg, key, roundStep=1) => {
+  const slot = document.createElement("div");
+  parent.append(slot);
+  UILib.createSlider(slot,{
+    ...cfg,
+    value:state[key],
+    onChange:v=>{
+      const n = Number(v);
+      if(Number.isFinite(n)){
+        state[key] = Math.round(n / roundStep) * roundStep;
+        renderSpecimen();
+      }
+    }
+  });
+};
+
+const mkSelect = (parent, cfg, key) => {
+  const slot = document.createElement("div");
+  parent.append(slot);
+  UILib.createSelect(slot,{
+    ...cfg,
+    value:state[key],
+    searchable:false,
+    showClear:false,
+    onChange:v=>{
+      if(v){ state[key] = v; renderSpecimen(); }
+    }
+  });
+};
+
+function buildControls(){
+  const top = $("#top-slot");
+  const side = $("#sidebar-slot");
+  const act = $("#stage-actions-slot");
+  top.replaceChildren();
+  side.replaceChildren();
+  act.replaceChildren();
+
+  const rstWrap = document.createElement("div");
+  top.append(rstWrap);
+  UILib.createButton(rstWrap,{
+    label:"↺ Reset",
+    variant:"outline",
+    onClick:()=>{
+      state = {...DEFAULTS};
+      buildControls();
+      renderSpecimen();
+      UILib.toast({title:"Reset",message:"Restored default animation settings.",type:"info"});
+    }
+  });
+
+  const repWrap = document.createElement("div");
+  const codeBtnWrap = document.createElement("div");
+  const copyWrap = document.createElement("div");
+  act.append(repWrap,codeBtnWrap,copyWrap);
+
+  UILib.createButton(repWrap,{
+    label:"▶ Replay",
+    variant:"secondary",
+    onClick:()=>renderSpecimen()
+  });
+
+  UILib.createButton(codeBtnWrap,{
+    label:state.showCode?"Hide CSS":"Show CSS",
+    variant:"outline",
+    onClick:()=>{
+      state.showCode = !state.showCode;
+      buildControls();
+      renderSpecimen();
+    }
+  });
+
+  UILib.createButton(copyWrap,{
+    label:"📋 Copy CSS",
+    variant:"primary",
+    onClick:()=>{
+      navigator.clipboard?.writeText(buildCssText());
+      UILib.toast({title:"Copied",message:"Keyframe CSS copied to clipboard.",type:"success"});
+    }
+  });
+
+  const s1 = mkSec("Preset & Target");
+  mkSelect(s1,{label:"Keyframe Preset",options:PRESETS},"preset");
+  mkSelect(s1,{label:"Preview Target",options:SPECIMENS},"specimen");
+
+  const s2 = mkSec("Timing & Repeat");
+  mkSlider(s2,{label:"Duration",min:0.1,max:4,step:0.1,suffix:"s"},"duration",0.1);
+  mkSlider(s2,{label:"Delay",min:0,max:3,step:0.1,suffix:"s"},"delay",0.1);
+  mkSlider(s2,{label:"Loop Count (0 = ∞)",min:0,max:10,step:1,suffix:"x"},"iterations",1);
+
+  const s3 = mkSec("Curve & Direction");
+  mkSelect(s3,{label:"Easing",options:EASINGS},"easing");
+  mkSelect(s3,{label:"Direction",options:DIRECTIONS},"direction");
+
+  side.append(s1,s2,s3);
+}
+
+buildControls();
+renderSpecimen();
+})();
+</script>
+</body>
+</html>

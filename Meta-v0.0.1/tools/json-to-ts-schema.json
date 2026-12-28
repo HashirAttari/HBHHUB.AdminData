@@ -1,0 +1,12 @@
+{
+  "title": "TypeForge Studio — JSON to TypeScript & Schema Generator",
+  "description": "Infer TypeScript interfaces and type definitions from sample JSON payloads with optional-field handling.",
+  "keywords": [
+    "json to ts schema",
+    "json to typescript schema online",
+    "json utility",
+    "bundle: json-to-ts-schema",
+    "json schema validation"
+  ],
+  "emoji_icon": "🛠️"
+}

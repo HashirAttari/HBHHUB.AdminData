@@ -1,0 +1,12 @@
+{
+  "title": "Barcode Scanner (Barcode Generator & Scanner)",
+  "description": "Scan and decode 1D barcodes from uploaded images or live camera streams to inspect formats and encoded values.",
+  "keywords": [
+    "barcode scanner",
+    "barcode scanner online",
+    "barcode utility",
+    "bundle: barcode-generator,barcode-scanner",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🛠️"
+}

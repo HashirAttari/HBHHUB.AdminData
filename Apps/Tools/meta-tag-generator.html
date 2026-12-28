@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meta Tag Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <script src="./dist/auto-ls.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 0.75rem;
+      overflow-x: hidden;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.75rem; }
+    .header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem;
+      background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.5rem;
+    }
+    .header h1 { font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 0.45rem; }
+    .header p { font-size: 0.8rem; color: hsl(var(--muted-foreground)); margin-top: 0.1rem; }
+.header-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.header-actions > div {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+}
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; align-items: start; }
+    @media (max-width: 800px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+    .card {
+      background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+      padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.65rem; min-width: 0;
+    }
+    .card-title {
+      font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding-bottom: 0.45rem; border-bottom: 1px solid hsl(var(--border));
+    }
+    .ctrl-stack { display: flex; flex-direction: column; gap: 0.6rem; }
+    .ctrl-stack > div { min-width: 0; }
+    .code-box {
+      background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+      padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0;
+    }
+    .code-pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.76rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+      color: hsl(var(--foreground)); max-height: 22rem; overflow-y: auto;
+    }
+    .serp-box {
+      background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+      padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0;
+    }
+    .serp-url {
+      font-size: 0.72rem; color: hsl(var(--muted-foreground));
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .serp-title {
+      font-size: 0.95rem; font-weight: 600; color: hsl(var(--primary));
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .serp-desc {
+      font-size: 0.78rem; color: hsl(var(--muted-foreground)); line-height: 1.35;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .meta-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+    .meta-cell { background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.5rem 0.65rem; }
+    .meta-cell span { display: block; font-size: 0.72rem; color: hsl(var(--muted-foreground)); }
+    .meta-cell strong { font-size: 0.88rem; font-weight: 700; }
+    #presetsSlot [data-accordion-header], #presetsSlot .ui-accordion-header, #presetsSlot button[aria-expanded] {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; min-width: 0;
+    }
+    #presetsSlot [data-accordion-header] > *:first-child, #presetsSlot .ui-accordion-header > *:first-child, #presetsSlot button[aria-expanded] > *:first-child {
+      flex: 1 1 auto; min-width: 0; overflow: hidden;
+    }
+    #presetsSlot [data-accordion-header] > *:last-child, #presetsSlot .ui-accordion-header > *:last-child, #presetsSlot button[aria-expanded] > *:last-child {
+      flex: 0 0 auto; flex-shrink: 0; min-width: fit-content;
+    }
+    .acc-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex: 1 1 auto; width: auto; min-width: 0; }
+    .acc-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+    .acc-del { flex: 0 0 auto; flex-shrink: 0; margin-left: auto; }
+    .acc-del button { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+    .acc-body { display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.8rem; }
+    .acc-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.75rem;
+      white-space: pre-wrap; word-break: break-all; background: hsl(var(--background)); border: 1px solid hsl(var(--border));
+      padding: 0.45rem 0.55rem; border-radius: calc(var(--radius) * 0.75); max-height: 11rem; overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div>
+        <h1>🏷️ Meta Tag Generator</h1>
+        <p>Generate clean HTML SEO, Open Graph, and Twitter card meta tags with live preview.</p>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+    <div id="alertSlot"></div>
+    <div class="grid">
+      <section class="card">
+        <div class="card-title"><span>⚙️ Page Details & Options</span><span id="tagCountBadge"></span></div>
+        <div id="controlsSlot"></div>
+      </section>
+      <section class="card">
+        <div class="card-title"><span>✨ Generated HTML</span><span id="seoStatusBadge"></span></div>
+        <div id="previewSlot"></div>
+        <div id="outputSlot"></div>
+        <div class="meta-row" id="statsSlot"></div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="card-title"><span>📌 Saved Presets</span><span id="savedCountBadge"></span></div>
+      <div id="presetsSlot"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const DEFAULT_KEYWORDS = ['web tools', 'seo meta tags', 'vanilla js'];
+      const $ = (id) => document.getElementById(id);
+      const SAVED_PRESETS_KEY = 'meta_tag_presets_v1';
+      let skipSavedRebuild = false;
+
+      const savedLS = createStorage(SAVED_PRESETS_KEY, [], (next) => {
+        state.saved = Array.isArray(next) ? next.map((item) => ({ ...item })) : [];
+        if (!skipSavedRebuild) renderSaved();
+      });
+
+      const state = {
+        title: 'Build Fast Web Tools in 2026',
+        description: 'Create lightweight, responsive web utilities with clean HTML, CSS, and JavaScript.',
+        keywords: [...DEFAULT_KEYWORDS],
+        url: 'https://example.com/blog/fast-web-tools',
+        image: 'https://example.com/og-image.png',
+        author: 'Hashir',
+        robots: 'index, follow',
+        twitterCard: 'summary_large_image',
+        includeViewport: true,
+        includeOpenGraph: true,
+        includeTwitter: true,
+        saved: savedLS.value.map((item) => ({ ...item }))
+      };
+
+      const extractVal = (v) => (v && typeof v === 'object' ? (v.value ?? v.id ?? '') : v);
+      const escAttr = (s) => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      function buildMetaHtml() {
+        const lines = [];
+        lines.push('<meta charset="UTF-8" />');
+        if (state.includeViewport) {
+          lines.push('<meta name="viewport" content="width=device-width, initial-scale=1.0" />');
+        }
+        if (state.title.trim()) {
+          lines.push(`<title>${escAttr(state.title.trim())}</title>`);
+        }
+        if (state.description.trim()) {
+          lines.push(`<meta name="description" content="${escAttr(state.description.trim())}" />`);
+        }
+        if (state.keywords.length) {
+          lines.push(`<meta name="keywords" content="${escAttr(state.keywords.join(', '))}" />`);
+        }
+        if (state.author.trim()) {
+          lines.push(`<meta name="author" content="${escAttr(state.author.trim())}" />`);
+        }
+        if (state.robots) {
+          lines.push(`<meta name="robots" content="${escAttr(state.robots)}" />`);
+        }
+        if (state.url.trim()) {
+          lines.push(`<link rel="canonical" href="${escAttr(state.url.trim())}" />`);
+        }
+        if (state.includeOpenGraph) {
+          lines.push('<meta property="og:type" content="website" />');
+          if (state.title.trim()) lines.push(`<meta property="og:title" content="${escAttr(state.title.trim())}" />`);
+          if (state.description.trim()) lines.push(`<meta property="og:description" content="${escAttr(state.description.trim())}" />`);
+          if (state.url.trim()) lines.push(`<meta property="og:url" content="${escAttr(state.url.trim())}" />`);
+          if (state.image.trim()) lines.push(`<meta property="og:image" content="${escAttr(state.image.trim())}" />`);
+        }
+        if (state.includeTwitter) {
+          lines.push(`<meta name="twitter:card" content="${escAttr(state.twitterCard || 'summary_large_image')}" />`);
+          if (state.title.trim()) lines.push(`<meta name="twitter:title" content="${escAttr(state.title.trim())}" />`);
+          if (state.description.trim()) lines.push(`<meta name="twitter:description" content="${escAttr(state.description.trim())}" />`);
+          if (state.image.trim()) lines.push(`<meta name="twitter:image" content="${escAttr(state.image.trim())}" />`);
+        }
+        return lines.join('\n');
+      }
+
+      function copyValue(text, label) {
+        if (!text) return UILib.toast({ title: 'Nothing to Copy', message: 'Enter details first.', type: 'info' });
+        navigator.clipboard?.writeText(text).catch(() => {});
+        UILib.toast({ title: 'Copied', message: label || 'Meta tags copied.', type: 'success' });
+      }
+
+      function fixAccordionFlex(slot) {
+        slot.querySelectorAll('.acc-row').forEach(row => {
+          let el = row.parentElement;
+          while (el && el !== slot) {
+            if (getComputedStyle(el).display.includes('flex')) {
+              el.style.cssText += ';justify-content:space-between;align-items:center;gap:0.5rem;width:100%;';
+              Array.from(el.children).forEach(ch => {
+                if (ch === row || ch.contains(row)) { ch.style.flex = '1 1 auto'; ch.style.minWidth = '0'; ch.style.overflow = 'hidden'; }
+                else { ch.style.flex = '0 0 auto'; ch.style.flexShrink = '0'; ch.style.minWidth = 'fit-content'; }
+              });
+              break;
+            }
+            el = el.parentElement;
+          }
+        });
+      }
+
+      function renderOutput() {
+        const htmlCode = buildMetaHtml();
+        const tagLines = htmlCode.split('\n').filter(Boolean);
+        const titleLen = state.title.trim().length;
+        const descLen = state.description.trim().length;
+
+        const alertSlot = $('alertSlot'); alertSlot.innerHTML = '';
+        if (!state.title.trim() || !state.description.trim()) {
+          UILib.createAlert(alertSlot, {
+            title: 'Missing Core SEO Fields',
+            message: 'Add both a page title and meta description for best search snippet results.',
+            type: 'warning'
+          });
+        } else if (titleLen > 60 || descLen > 160) {
+          UILib.createAlert(alertSlot, {
+            title: 'Length Recommendation',
+            message: `Recommended limits: Title ≤ 60 chars (${titleLen}), Description ≤ 160 chars (${descLen}).`,
+            type: 'info'
+          });
+        }
+
+        $('tagCountBadge').innerHTML = '';
+        $('seoStatusBadge').innerHTML = '';
+        UILib.createBadge($('tagCountBadge'), { text: `${tagLines.length} tags`, variant: 'primary' });
+        const healthy = titleLen > 0 && titleLen <= 60 && descLen > 0 && descLen <= 160;
+        UILib.createBadge($('seoStatusBadge'), { text: healthy ? 'SEO Ready' : 'Check Length', variant: healthy ? 'success' : 'danger' });
+
+        const prevSlot = $('previewSlot'); prevSlot.innerHTML = '';
+        const serp = document.createElement('div'); serp.className = 'serp-box';
+        serp.innerHTML = `
+          <div class="serp-url">${escAttr(state.url.trim() || 'https://example.com/page')}</div>
+          <div class="serp-title">${escAttr(state.title.trim() || 'Page Title Preview')}</div>
+          <div class="serp-desc">${escAttr(state.description.trim() || 'Meta description snippet preview will appear here.')}</div>
+        `;
+        prevSlot.appendChild(serp);
+
+        const outSlot = $('outputSlot'); outSlot.innerHTML = '';
+        const box = document.createElement('div'); box.className = 'code-box';
+        const pre = document.createElement('pre'); pre.className = 'code-pre'; pre.textContent = htmlCode;
+        const btnWrap = document.createElement('div');
+        UILib.createButton(btnWrap, {
+          label: '📋 Copy Meta Tags',
+          variant: 'primary',
+          onClick: () => copyValue(htmlCode, `Copied ${tagLines.length} meta tags.`)
+        });
+        box.append(pre, btnWrap);
+        outSlot.appendChild(box);
+
+        const statsSlot = $('statsSlot'); statsSlot.innerHTML = '';
+        [
+          { label: 'Title Length', val: `${titleLen} / 60` },
+          { label: 'Description Length', val: `${descLen} / 160` }
+        ].forEach(st => {
+          const cell = document.createElement('div'); cell.className = 'meta-cell';
+          cell.innerHTML = `<span>${st.label}</span><strong>${st.val}</strong>`;
+          statsSlot.appendChild(cell);
+        });
+      }
+
+      function renderSaved() {
+        $('savedCountBadge').innerHTML = '';
+        UILib.createBadge($('savedCountBadge'), { text: `${state.saved.length} Saved`, variant: 'primary' });
+
+        const slot = $('presetsSlot'); slot.innerHTML = '';
+        if (!state.saved.length) {
+          return UILib.createAlert(slot, {
+            title: 'No Saved Presets',
+            message: 'Click "Save Preset" in the header to store reusable page meta configurations.',
+            type: 'info'
+          });
+        }
+
+        const items = state.saved.map((item, idx) => {
+          const row = document.createElement('div'); row.className = 'acc-row';
+          const lbl = document.createElement('span'); lbl.className = 'acc-label'; lbl.textContent = `${item.name} — ${item.title || 'Untitled'}`;
+
+          const rm = document.createElement('div'); rm.className = 'acc-del';
+          rm.addEventListener('click', e => e.stopPropagation());
+          UILib.createButton(rm, {
+            label: '🗑️',
+            onClick: () => {
+              savedLS.set(state.saved.filter((_, i) => i !== idx));
+              UILib.toast({ title: 'Removed', message: 'Preset removed.', type: 'info' });
+            }
+          });
+          row.append(lbl, rm);
+
+          const body = document.createElement('div'); body.className = 'acc-body';
+          UILib.createInput(body, {
+            label: 'Preset Name', type: 'text', value: item.name,
+            onChange: val => {
+              item.name = extractVal(val) || 'Preset';
+              lbl.textContent = `${item.name} — ${item.title || 'Untitled'}`;
+              skipSavedRebuild = true;
+              try { Store.set(SAVED_PRESETS_KEY,state.saved.map((entry, i) => (i === idx ? { ...entry, name: item.name } : entry))); }
+              finally { skipSavedRebuild = false; }
+            }
+          });
+          const codeBox = document.createElement('div'); codeBox.className = 'acc-code'; codeBox.textContent = item.html;
+          const actRow = document.createElement('div'); actRow.className = 'ui-row';
+          const loadBtnWrap = document.createElement('div');
+          const copyBtnWrap = document.createElement('div');
+          UILib.createButton(loadBtnWrap, {
+            label: '↩️ Load',
+            variant: 'secondary',
+            onClick: () => {
+              Object.assign(state, {
+                title: item.title,
+                description: item.description,
+                keywords: [...item.keywords],
+                url: item.url,
+                image: item.image,
+                author: item.author,
+                robots: item.robots,
+                twitterCard: item.twitterCard,
+                includeViewport: item.includeViewport,
+                includeOpenGraph: item.includeOpenGraph,
+                includeTwitter: item.includeTwitter
+              });
+              buildControls();
+              renderOutput();
+              UILib.toast({ title: 'Loaded', message: `Loaded "${item.name}".`, type: 'info' });
+            }
+          });
+          UILib.createButton(copyBtnWrap, {
+            label: '📋 Copy',
+            variant: 'outline',
+            onClick: () => copyValue(item.html, `Copied "${item.name}".`)
+          });
+          actRow.append(loadBtnWrap, copyBtnWrap);
+          body.append(codeBox, actRow);
+          return { title: row, content: body };
+        });
+
+        UILib.createAccordion(slot, items);
+        fixAccordionFlex(slot);
+      }
+
+      function buildControls() {
+        const slot = $('controlsSlot'); slot.innerHTML = ''; slot.className = 'ctrl-stack';
+        const divs = Array.from({ length: 11 }, () => document.createElement('div'));
+        const [
+          titleWrap, descWrap, urlWrap, imgWrap, authorWrap,
+          robotsWrap, twCardWrap, vpWrap, ogWrap, twWrap, kwWrap
+        ] = divs;
+        slot.append(...divs);
+
+        UILib.createInput(titleWrap, {
+          label: 'Page Title', type: 'text', placeholder: 'Enter page title...',
+          value: state.title, onChange: val => { state.title = extractVal(val); renderOutput(); }
+        });
+        UILib.createInput(descWrap, {
+          label: 'Meta Description', type: 'text', placeholder: 'Enter concise page summary...',
+          value: state.description, onChange: val => { state.description = extractVal(val); renderOutput(); }
+        });
+        UILib.createInput(urlWrap, {
+          label: 'Canonical / Page URL', type: 'text', placeholder: 'https://example.com/page',
+          value: state.url, onChange: val => { state.url = extractVal(val); renderOutput(); }
+        });
+        UILib.createInput(imgWrap, {
+          label: 'Social Share Image URL', type: 'text', placeholder: 'https://example.com/image.png',
+          value: state.image, onChange: val => { state.image = extractVal(val); renderOutput(); }
+        });
+        UILib.createInput(authorWrap, {
+          label: 'Author', type: 'text', placeholder: 'Author name',
+          value: state.author, onChange: val => { state.author = extractVal(val); renderOutput(); }
+        });
+        UILib.createSelect(robotsWrap, {
+          label: 'Robots Directive',
+          options: [
+            { label: 'Index, Follow', value: 'index, follow' },
+            { label: 'NoIndex, Follow', value: 'noindex, follow' },
+            { label: 'Index, NoFollow', value: 'index, nofollow' },
+            { label: 'NoIndex, NoFollow', value: 'noindex, nofollow' }
+          ],
+          value: state.robots, searchable: false, showClear: false,
+          onChange: val => { const v = extractVal(val); if (v) { state.robots = v; renderOutput(); } }
+        });
+        UILib.createSelect(twCardWrap, {
+          label: 'Twitter Card Style',
+          options: [
+            { label: 'Summary Large Image', value: 'summary_large_image' },
+            { label: 'Summary', value: 'summary' }
+          ],
+          value: state.twitterCard, searchable: false, showClear: false,
+          onChange: val => { const v = extractVal(val); if (v) { state.twitterCard = v; renderOutput(); } }
+        });
+        UILib.createSwitch(vpWrap, {
+          label: 'Include responsive viewport meta tag',
+          checked: state.includeViewport,
+          onChange: chk => { state.includeViewport = Boolean(extractVal(chk)); renderOutput(); }
+        });
+        UILib.createSwitch(ogWrap, {
+          label: 'Include Open Graph (og:*) tags',
+          checked: state.includeOpenGraph,
+          onChange: chk => { state.includeOpenGraph = Boolean(extractVal(chk)); renderOutput(); }
+        });
+        UILib.createSwitch(twWrap, {
+          label: 'Include Twitter (twitter:*) tags',
+          checked: state.includeTwitter,
+          onChange: chk => { state.includeTwitter = Boolean(extractVal(chk)); renderOutput(); }
+        });
+
+        const tagCtrl = UILib.createTagInput(kwWrap, {
+          label: 'Keywords (press Enter after each)',
+          tags: [...state.keywords],
+          placeholder: 'Add keyword & press Enter...',
+          onChange: tags => {
+            state.keywords = Array.isArray(tags) ? tags : [];
+            renderOutput();
+            setTimeout(() => {
+              const nextInp = tagCtrl.el.querySelector('input');
+              if (nextInp) nextInp.focus();
+            }, 0);
+          }
+        });
+      }
+
+      function buildHeaderActions() {
+        const actions = $('headerActions'); actions.innerHTML = '';
+        const [saveWrap, exportWrap, resetWrap] = [0, 1, 2].map(() => document.createElement('div'));
+        actions.append(saveWrap, exportWrap, resetWrap);
+
+        UILib.createButton(saveWrap, {
+          label: '💾 Save Preset',
+          variant: 'outline',
+          onClick: () => {
+            const html = buildMetaHtml();
+            const next = [{
+              name: `Preset ${state.saved.length + 1}`,
+              title: state.title,
+              description: state.description,
+              keywords: [...state.keywords],
+              url: state.url,
+              image: state.image,
+              author: state.author,
+              robots: state.robots,
+              twitterCard: state.twitterCard,
+              includeViewport: state.includeViewport,
+              includeOpenGraph: state.includeOpenGraph,
+              includeTwitter: state.includeTwitter,
+              html
+            }, ...state.saved];
+            savedLS.set(next);
+            UILib.toast({ title: 'Saved', message: 'Meta tag preset saved.', type: 'success' });
+          }
+        });
+
+        const renderExportSelect = () => {
+          exportWrap.innerHTML = '';
+          UILib.createSelect(exportWrap, {
+            label: '',
+            options: [
+              { label: '📤 Export...', value: '' },
+              { label: 'HTML Snippet (.html)', value: 'html' },
+              { label: 'JSON Config (.json)', value: 'json' }
+            ],
+            value: '', searchable: false, showClear: false,
+            onChange: val => {
+              const fmt = extractVal(val);
+              if (!fmt) return;
+              const html = buildMetaHtml();
+              const content = fmt === 'json'
+                ? JSON.stringify({
+                    title: state.title,
+                    description: state.description,
+                    keywords: state.keywords,
+                    url: state.url,
+                    image: state.image,
+                    author: state.author,
+                    robots: state.robots,
+                    twitterCard: state.twitterCard,
+                    html
+                  }, null, 2)
+                : html;
+              UILib.promptDownload({
+                title: `Download Meta Tags (.${fmt})`,
+                defaultName: `meta-tags.${fmt}`,
+                onConfirm: fileName => {
+                  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a'); a.href = url; a.download = fileName || `meta-tags.${fmt}`; a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  UILib.toast({ title: 'Exported', message: `Saved ${a.download}`, type: 'success' });
+                }
+              });
+              renderExportSelect();
+            }
+          });
+        };
+        renderExportSelect();
+
+        UILib.createButton(resetWrap, {
+          label: '🔄 Reset',
+          variant: 'outline',
+          onClick: () => UILib.modal({
+            title: 'Reset Meta Tag Generator?',
+            message: 'Restore default values and clear saved presets?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, {
+                title: 'Build Fast Web Tools in 2026',
+                description: 'Create lightweight, responsive web utilities with clean HTML, CSS, and JavaScript.',
+                keywords: [...DEFAULT_KEYWORDS],
+                url: 'https://example.com/blog/fast-web-tools',
+                image: 'https://example.com/og-image.png',
+                author: 'Hashir',
+                robots: 'index, follow',
+                twitterCard: 'summary_large_image',
+                includeViewport: true,
+                includeOpenGraph: true,
+                includeTwitter: true,
+                saved: []
+              });
+              savedLS.remove();
+              buildControls();
+              renderOutput();
+              renderSaved();
+              UILib.toast({ title: 'Reset Complete', message: 'Meta Tag Generator restored.', type: 'info' });
+            }
+          })
+        });
+      }
+
+      buildHeaderActions();
+      buildControls();
+      renderOutput();
+      renderSaved();
+    })();
+  </script>
+</body>
+</html>

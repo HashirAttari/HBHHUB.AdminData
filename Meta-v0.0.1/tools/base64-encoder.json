@@ -1,0 +1,12 @@
+{
+  "title": "Base64 Encoder & Decoder Studio",
+  "description": "Encode plain text, JSON snippets, or binary files into Base64 strings and data URIs directly in your browser.",
+  "keywords": [
+    "base64 encoder",
+    "base64 encoder online",
+    "base64 utility",
+    "bundle: base64-encoder,base64-decoder",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🛠️"
+}

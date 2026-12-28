@@ -1,0 +1,12 @@
+{
+  "title": "Android Drawable & Icon Generator",
+  "description": "Generate Android mipmap and drawable icon densities (mdpi to xxxhdpi) with safe-zone padding and preview frames.",
+  "keywords": [
+    "android drawable icon generator",
+    "android drawable icon generator online",
+    "android utility",
+    "bundle: android-drawable-icon-generator",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🤖"
+}

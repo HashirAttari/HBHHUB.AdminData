@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regex & Path/Glob Matcher Lab</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:72rem;margin:0 auto;padding:.875rem;display:flex;flex-direction:column;gap:.75rem}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.625rem}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch}
+.row-same>*{flex:1 1 11.25rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;align-items:center;width:100%}
+.btn-row>*{flex:0 1 auto;min-width:0}
+.full-drop{width:100%}
+.full-drop>*{width:100%}
+.ta{width:100%;max-height:15rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--input));background:hsl(var(--background));color:hsl(var(--foreground));font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.hl-box{max-height:15rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:.78rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.hl-box mark{background:hsl(var(--primary)/.25);color:hsl(var(--foreground));border-bottom:.125rem solid hsl(var(--primary));border-radius:.125rem;padding:0 .0625rem}
+.out-box{max-height:16rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.pill{font-size:.75rem;padding:.125rem .375rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.split{display:flex;flex-wrap:wrap;gap:.75rem}
+.split>.pane{flex:1 1 22.5rem;min-width:0;display:flex;flex-direction:column;gap:.5rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div><h1 class="title">🧪 Regex & Path/Glob Matcher Lab</h1><div class="sub">Test regex or glob patterns live, inspect capture groups & path matches, and export patterns</div></div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="row-inputs"></div>
+    <div id="row-selects"></div>
+    <div id="row-tags"></div>
+    <div id="row-switches"></div>
+    <div id="row-btns"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">Test Input (Text or File/Folder Paths)</span><span id="in-stat" class="pill">0 chars</span></div>
+      <div id="drop-slot" class="full-drop"></div>
+      <textarea id="inp-ta" class="ta" spellcheck="false"></textarea>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Highlighted Matches</span><span id="m-stat" class="pill">0 matches</span></div>
+      <div id="hl-box" class="hl-box"></div>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">Capture Groups & Match Details</span></div>
+      <pre id="groups-pre" class="out-box"></pre>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Exportable Pattern / Rule</span></div>
+      <div id="exp-select"></div>
+      <div id="exp-btns"></div>
+      <pre id="exp-pre" class="out-box"></pre>
+    </div>
+  </div>
+
+  <div id="alert-slot"></div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const SAMPLE_TEXT=`src/components/Button.tsx
+src/utils/helpers.ts
+packages/core/index.mjs
+.github/workflows/ci.yml
+.env.production.local
+README.md
+logs/app-2026-12-04.log
+https://api.example.com/v2/users/42?role=admin&active=true
+https://sub.domain.co.uk/a/b-c/item_99
+192.168.10.254:8080/health
+[2026-12-04T14:04:00Z] ERROR auth_service: req_id=req_99a1b2 latency_ms=412
+[2026-12-04T14:04:05Z] WARN  billing_api: invoice_id=inv-2026-88 amount=49.00 currency=USD
+user.name="Hashir Bin" email="dev@hbhhub.online" token="tok_live_9876543210"
+const arr = [10, 20, 300, 4096]; // hex 0xFF0A
+./dist/uilib.min.js
+C:\\projects\\ui-lab\\theme.css
+line_start_only: true
+trailing_space_test   `;
+
+const PRESETS=[
+  {label:'Custom Pattern',value:'custom'},
+  {label:'Glob: TS/JS/MJS Modules (**/*.{ts,tsx,mjs})',value:'glob_ts'},
+  {label:'Glob: Config & Style Assets (**/*.{yml,css,js})',value:'glob_assets'},
+  {label:'Regex: Key=Value Pairs (([a-zA-Z0-9_.-]+)=([^\\s]+))',value:'regex_kv'},
+  {label:'Regex: Quoted Attributes ((\\w+)="([^"]+)")',value:'regex_quoted'},
+  {label:'Regex: IPv4 + Optional Port (\\b\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?\\b)',value:'regex_ip'},
+  {label:'Regex: Email Addresses ([\\w.-]+@[\\w.-]+\\.\\w+)',value:'regex_email'}
+];
+
+const S={
+  mode:'regex',pattern:'([a-zA-Z0-9_.-]+)=([^\\s]+)',preset:'custom',expFmt:'js',
+  caseSensitive:true,dotAll:false,
+  saved:['^[a-z0-9_-]+\\.log$','/api/v\\d+/.*','**/*.{ts,tsx,mjs}']
+};
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function splitTopLevelCommas(str){
+  const parts=[];let cur='',depth=0;
+  for(const ch of str){
+    if(ch==='{')depth++;
+    else if(ch==='}'&&depth>0)depth--;
+    if(ch===','&&depth===0){if(cur.trim())parts.push(cur.trim());cur='';}
+    else cur+=ch;
+  }
+  if(cur.trim())parts.push(cur.trim());
+  return parts;
+}
+
+function globSingleToSource(glob){
+  let re='';
+  for(let i=0;i<glob.length;i++){
+    const ch=glob[i];
+    if(ch==='*'){
+      if(glob[i+1]==='*'&&glob[i+2]==='/'){re+='(?:.+/)?';i+=2;}
+      else if(glob[i+1]==='*'){re+='.*';i++;}
+      else re+='[^/\\r\\n]*';
+    }else if(ch==='?'){re+='[^/\\r\\n]';}
+    else if(ch==='{'){
+      let depth=1,end=-1;
+      for(let j=i+1;j<glob.length;j++){
+        if(glob[j]==='{')depth++;
+        else if(glob[j]==='}'){depth--;if(depth===0){end=j;break;}}
+      }
+      if(end!==-1){
+        const alts=splitTopLevelCommas(glob.slice(i+1,end)).map(p=>globSingleToSource(p));
+        re+=`(?:${alts.join('|')})`;
+        i=end;
+      }else re+='\\{';
+    }else if(/[.+^${}()|[\]\\]/.test(ch)){re+='\\'+ch;}
+    else re+=ch;
+  }
+  return re;
+}
+
+function globToRegex(glob,caseSensitive){
+  const parts=splitTopLevelCommas(glob).map(p=>`(?:^|(?<=[\\r\\n]))${globSingleToSource(p)}(?=[\\r\\n]|$)`);
+  return new RegExp(parts.join('|'),caseSensitive?'g':'gi');
+}
+
+function buildActiveRegex(){
+  if(!S.pattern)return{rx:null,err:''};
+  try{
+    if(S.mode==='glob')return{rx:globToRegex(S.pattern,S.caseSensitive),err:''};
+    const fl='g'+(!S.caseSensitive?'i':'')+(S.dotAll?'s':'')+'m';
+    return{rx:new RegExp(S.pattern,fl),err:''};
+  }catch(e){return{rx:null,err:e.message};}
+}
+
+function renderExport(rx,matches){
+  if(S.expFmt==='js'){
+    const fl=rx?rx.flags:'g';
+    $('exp-pre').textContent=`const re = new RegExp(${JSON.stringify(S.pattern)}, ${JSON.stringify(fl)});\nconst matches = [...text.matchAll(re)];`;
+  }else if(S.expFmt==='py'){
+    const fl=S.caseSensitive?'0':'re.IGNORECASE';
+    $('exp-pre').textContent=`import re\npattern = re.compile(r${JSON.stringify(S.pattern)}, ${fl})\nmatches = pattern.findall(text)`;
+  }else if(S.expFmt==='json'){
+    $('exp-pre').textContent=JSON.stringify({mode:S.mode,pattern:S.pattern,caseSensitive:S.caseSensitive,matchCount:matches.length,savedPatterns:S.saved},null,2);
+  }else{
+    $('exp-pre').textContent=`# Mode: ${S.mode}\nPATTERN=${JSON.stringify(S.pattern)}\nMATCH_COUNT=${matches.length}`;
+  }
+}
+
+function runMatch(){
+  const raw=$('inp-ta').value;
+  $('in-stat').textContent=`${raw.length} chars · ${raw?raw.split(/\r?\n/).length:0} lines`;
+  const{rx,err}=buildActiveRegex();
+  $('alert-slot').innerHTML='';
+  $('badge-slot').innerHTML='';
+
+  if(err){
+    UILib.createBadge($('badge-slot'),{text:'Invalid Pattern',variant:'danger'});
+    UILib.createAlert($('alert-slot'),{title:'Pattern Syntax Error',message:err,type:'danger'});
+    $('hl-box').innerHTML=esc(raw);
+    $('m-stat').textContent='0 matches';
+    $('groups-pre').textContent=`Error: ${err}`;
+    renderExport(null,[]);
+    return;
+  }
+
+  const matches=[];
+  if(rx&&raw){
+    let m,guard=0;
+    while((m=rx.exec(raw))!==null&&guard++<2000){
+      const val=m[0]||'';
+      matches.push({index:m.index,match:val,groups:m.slice(1)});
+      if(!val.length)rx.lastIndex++;
+    }
+  }
+
+  $('m-stat').textContent=`${matches.length} match(es)`;
+  UILib.createBadge($('badge-slot'),{
+    text:matches.length?`${matches.length} Match(es)`:'0 Matches',
+    variant:matches.length?'success':'default'
+  });
+
+  if(!matches.length){
+    $('hl-box').innerHTML=esc(raw)||'<span class="sub">Empty input</span>';
+  }else{
+    let cur=0,parts=[];
+    matches.forEach(item=>{
+      if(item.index>cur)parts.push(esc(raw.slice(cur,item.index)));
+      if(item.match.length){
+        parts.push(`<mark>${esc(item.match)}</mark>`);
+        cur=item.index+item.match.length;
+      }
+    });
+    if(cur<raw.length)parts.push(esc(raw.slice(cur)));
+    $('hl-box').innerHTML=parts.join('');
+  }
+
+  if(!matches.length){
+    $('groups-pre').textContent=`No matches for [${S.mode}] pattern: ${S.pattern || '(empty)'}`;
+  }else{
+    $('groups-pre').textContent=matches.slice(0,100).map((it,idx)=>{
+      const gStr=it.groups.length?` | groups: [${it.groups.map(g=>JSON.stringify(g??null)).join(', ')}]`:'';
+      return `#${idx+1} @${it.index}: ${JSON.stringify(it.match)}${gStr}`;
+    }).join('\n')+(matches.length>100?`\n... +${matches.length-100} more`:'');
+  }
+
+  renderExport(rx,matches);
+}
+
+function applyPreset(p){
+  S.preset=p;
+  if(p==='glob_ts'){S.mode='glob';S.pattern='**/*.{ts,tsx,mjs}';}
+  else if(p==='glob_assets'){S.mode='glob';S.pattern='**/*.{yml,css,js}';}
+  else if(p==='regex_kv'){S.mode='regex';S.pattern='([a-zA-Z0-9_.-]+)=([^\\s]+)';}
+  else if(p==='regex_quoted'){S.mode='regex';S.pattern='(\\w+)="([^"]+)"';}
+  else if(p==='regex_ip'){S.mode='regex';S.pattern='\\b\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?\\b';}
+  else if(p==='regex_email'){S.mode='regex';S.pattern='[\\w.-]+@[\\w.-]+\\.\\w+';}
+  buildControls();runMatch();
+}
+
+function buildControls(){
+  const rIn=$('row-inputs'),rSl=$('row-selects'),rTg=$('row-tags'),rSw=$('row-switches'),rBt=$('row-btns'),eSl=$('exp-select'),eBt=$('exp-btns'),drp=$('drop-slot');
+  [rIn,rSl,rTg,rSw,rBt,eSl,eBt,drp].forEach(n=>n.innerHTML='');
+
+  const inRow=document.createElement('div');inRow.className='row-same';rIn.append(inRow);
+  const i1=document.createElement('div');inRow.append(i1);
+  UILib.createInput(i1,{label:'Pattern (Regex or Glob)',placeholder:'e.g. \\b\\w+\\b or **/*.{ts,tsx}',value:S.pattern,showClear:true,onChange:v=>{S.pattern=v;S.preset='custom';runMatch();}});
+
+  const slRow=document.createElement('div');slRow.className='row-same';rSl.append(slRow);
+  const s1=document.createElement('div'),s2=document.createElement('div');slRow.append(s1,s2);
+  UILib.createSelect(s1,{
+    label:'Matcher Mode',searchable:false,showClear:false,value:S.mode,
+    options:[{label:'Regular Expression (Regex)',value:'regex'},{label:'Path / Glob Pattern',value:'glob'}],
+    onChange:v=>{if(v){S.mode=v;runMatch();}}
+  });
+  UILib.createSelect(s2,{
+    label:'Quick Preset',searchable:false,showClear:false,value:S.preset,
+    options:PRESETS,onChange:v=>{if(v)applyPreset(v);}
+  });
+
+  const tgRow=document.createElement('div');tgRow.className='row-same';rTg.append(tgRow);
+  const t1=document.createElement('div');tgRow.append(t1);
+  UILib.createTagInput(t1,{label:'Saved Patterns Library',tags:S.saved,placeholder:'Add pattern & Enter...',onChange:t=>{S.saved=t;runMatch();}});
+
+  const swRow=document.createElement('div');swRow.className='row-same';rSw.append(swRow);
+  const w1=document.createElement('div'),w2=document.createElement('div');swRow.append(w1,w2);
+  UILib.createSwitch(w1,{label:'Case Sensitive',checked:S.caseSensitive,onChange:v=>{S.caseSensitive=v;runMatch();}});
+  UILib.createSwitch(w2,{label:'Dot Matches Newline (s)',checked:S.dotAll,onChange:v=>{S.dotAll=v;runMatch();}});
+
+  const btRow=document.createElement('div');btRow.className='btn-row';rBt.append(btRow);
+  const b1=document.createElement('div'),b2=document.createElement('div'),b3=document.createElement('div');btRow.append(b1,b2,b3);
+  UILib.createButton(b1,{label:'★ Bookmark Pattern',variant:'primary',onClick:()=>{
+    if(!S.pattern.trim())return;
+    if(!S.saved.includes(S.pattern)){S.saved=[...S.saved,S.pattern];buildControls();}
+    runMatch();
+    UILib.toast({title:'Bookmarked',message:'Pattern added to library.',type:'success',duration:1500});
+  }});
+  UILib.createButton(b2,{label:'📄 Load Sample', variant:'secondary',onClick:()=>{
+    $('inp-ta').value=SAMPLE_TEXT;runMatch();
+  }});
+  UILib.createButton(b3,{label:'↺ Reset',variant:'outline',onClick:()=>{
+    Object.assign(S,{mode:'regex',pattern:'([a-zA-Z0-9_.-]+)=([^\\s]+)',preset:'custom',expFmt:'js',caseSensitive:true,dotAll:false});
+    $('inp-ta').value=SAMPLE_TEXT;buildControls();runMatch();
+    UILib.toast({title:'Reset',message:'Restored defaults.',type:'info',duration:1500});
+  }});
+
+  const esRow=document.createElement('div');esRow.className='row-same';eSl.append(esRow);
+  const es1=document.createElement('div');esRow.append(es1);
+  UILib.createSelect(es1,{
+    label:'Export Format',searchable:false,showClear:false,value:S.expFmt,
+    options:[
+      {label:'JavaScript RegExp',value:'js'},
+      {label:'Python re.compile',value:'py'},
+      {label:'JSON Rule Spec',value:'json'},
+      {label:'Env / Config Line',value:'env'}
+    ],
+    onChange:v=>{if(v){S.expFmt=v;runMatch();}}
+  });
+
+  const ebRow=document.createElement('div');ebRow.className='btn-row';eBt.append(ebRow);
+  const cBtn=document.createElement('div'),dBtn=document.createElement('div');ebRow.append(cBtn,dBtn);
+  UILib.createButton(cBtn,{label:'📋 Copy',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('exp-pre').textContent);
+    UILib.toast({title:'Copied',message:'Exported snippet copied.',type:'success',duration:1500});
+  }});
+  UILib.createButton(dBtn,{label:'⬇ Download',variant:'primary',onClick:()=>{
+    const ext=S.expFmt==='py'?'py':S.expFmt==='json'?'json':S.expFmt==='env'?'env':'js';
+    UILib.promptDownload({
+      title:'Save Matcher Rule',
+      defaultName:`matcher-rule.${ext}`,
+      onConfirm:name=>{
+        const blob=new Blob([$('exp-pre').textContent],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+        UILib.toast({title:'Saved',message:name,type:'success',duration:1800});
+      }
+    });
+  }});
+
+  UILib.createFileDropzone(drp,{
+    accept:'.txt,.log,.json,.md,.csv,.ts,.js,.py',
+    placeholder:'Load text or paths file',
+    onChange:f=>{
+      if(!f)return;
+      const r=new FileReader();
+      r.onload=()=>{$('inp-ta').value=String(r.result||'');runMatch();};
+      r.readAsText(f);
+    }
+  });
+}
+
+$('inp-ta').value=SAMPLE_TEXT;
+$('inp-ta').addEventListener('input',runMatch);
+buildControls();
+runMatch();
+})();
+</script>
+</body>
+</html>
+

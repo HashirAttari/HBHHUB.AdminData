@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resume Studio</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+  .app{width:min(100% - 28px,1380px);margin:auto;padding:clamp(18px,3.5vw,40px) 0}
+  .head{max-width:920px;margin:0 auto 22px}
+  .eyebrow{color:hsl(var(--primary));font-size:.75rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase}
+  .head h1{font-size:clamp(1.65rem,3.8vw,2.35rem);line-height:1.15;margin:6px 0}
+  .head p{color:hsl(var(--muted-foreground));margin:6px 0 0}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.2fr);gap:clamp(14px,2.2vw,24px);align-items:start}
+  .card{min-width:0;background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:clamp(14px,2.2vw,22px);box-shadow:0 6px 24px hsl(var(--foreground)/.035)}
+  .card h2{font-size:1.02rem;margin:0 0 14px}
+  .field{min-width:0;margin:0 0 12px}
+  .field:last-child{margin-bottom:0}
+  .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stack-sm{display:grid;gap:8px}
+
+  .crud-list{display:grid;gap:10px}
+  .crud-body{padding-top:4px}
+  .crud-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid hsl(var(--border))}
+  .crud-sub{font-size:.78rem;color:hsl(var(--muted-foreground));overflow-wrap:anywhere}
+  .crud-btns{display:flex;gap:6px;flex-wrap:wrap}
+  .empty-box{border:1px dashed hsl(var(--border));border-radius:var(--radius);padding:16px;text-align:center;color:hsl(var(--muted-foreground));font-size:.85rem}
+
+  .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;width:100%}
+  .actions .ui-btn{flex:1 1 130px;justify-content:center}
+
+  .preview-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;padding:10px 12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border))}
+  .preview-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.8rem;color:hsl(var(--muted-foreground))}
+  .badge-slot,.action-select-slot{min-width:0}
+
+  .sheet{border:1px solid hsl(var(--border));border-radius:var(--radius);background:#ffffff;color:#111827;padding:clamp(22px,3vw,36px);box-shadow:0 8px 28px hsl(var(--foreground)/.06);--accent:#111827;overflow-wrap:anywhere}
+
+  .tpl-executive .r-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:16px}
+  .tpl-executive .r-name{margin:0;font-size:1.7rem;line-height:1.15;color:#111827}
+  .tpl-executive .r-role{margin:4px 0 0;font-size:.95rem;font-weight:600;color:var(--accent)}
+  .tpl-executive .r-contact{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:.81rem;color:#374151;text-align:right}
+  .tpl-executive .r-sec{margin-bottom:15px}
+  .tpl-executive .r-sec:last-child{margin-bottom:0}
+  .tpl-executive .r-sec-title{margin:0 0 8px;font-size:.78rem;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--accent);border-bottom:1px solid #e5e7eb;padding-bottom:4px}
+
+  .tpl-modern{padding:0;overflow:hidden}
+  .tpl-modern-grid{display:grid;grid-template-columns:235px minmax(0,1fr);min-height:640px}
+  .tpl-modern .r-side{background:#f8fafc;border-right:1px solid #e5e7eb;padding:24px 20px}
+  .tpl-modern .r-main{padding:24px 26px}
+  .tpl-modern .r-name{margin:0;font-size:1.55rem;line-height:1.15;color:#111827}
+  .tpl-modern .r-role{margin:5px 0 0;font-size:.9rem;font-weight:700;color:var(--accent)}
+  .tpl-modern .r-contact{display:flex;flex-direction:column;gap:4px;font-size:.79rem;color:#374151;margin-top:14px}
+  .tpl-modern .r-sec{margin-bottom:15px}
+  .tpl-modern .r-sec:last-child{margin-bottom:0}
+  .tpl-modern .r-sec-title{margin:0 0 8px;font-size:.76rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);border-bottom:1.5px solid var(--accent);padding-bottom:3px}
+
+  .tpl-compact .r-head{text-align:center;border-bottom:1.5px solid #111827;padding-bottom:10px;margin-bottom:13px}
+  .tpl-compact .r-name{margin:0;font-size:1.45rem;line-height:1.15;color:#111827}
+  .tpl-compact .r-role{margin:3px 0 0;font-size:.88rem;font-weight:600;color:var(--accent)}
+  .tpl-compact .r-contact{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;font-size:.78rem;color:#374151;margin-top:6px}
+  .tpl-compact .r-sec{margin-bottom:11px}
+  .tpl-compact .r-sec:last-child{margin-bottom:0}
+  .tpl-compact .r-sec-title{margin:0 0 5px;font-size:.76rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#111827;background:#f3f4f6;padding:2px 7px;border-left:3px solid var(--accent)}
+
+  .r-summary{margin:0;font-size:.88rem;line-height:1.48;color:#1f2937;white-space:pre-line}
+  .r-item{margin-bottom:10px}
+  .r-item:last-child{margin-bottom:0}
+  .r-item-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .r-item-title{font-weight:700;font-size:.9rem;color:#111827}
+  .r-item-sub{font-size:.84rem;color:#374151}
+  .r-item-link{font-size:.78rem;color:var(--accent);font-weight:600}
+  .r-item-date{font-size:.79rem;color:#4b5563;white-space:nowrap}
+  .r-bullets{margin:4px 0 0;padding-left:18px;font-size:.85rem;line-height:1.42;color:#1f2937}
+  .r-bullets li{margin-bottom:2px}
+  .r-skills{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+  .r-chip{font-size:.77rem;padding:2px 8px;border-radius:5px;background:#f3f4f6;color:#111827;border:1px solid #e5e7eb}
+
+  @media(max-width:900px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+    .head,.layout{max-width:740px;margin-left:auto;margin-right:auto}
+    .tpl-executive .r-contact{align-items:flex-start;text-align:left}
+    .tpl-modern-grid{grid-template-columns:minmax(0,1fr)}
+    .tpl-modern .r-side{border-right:0;border-bottom:1px solid #e5e7eb}
+  }
+  @media(max-width:560px){
+    .grid-2{grid-template-columns:minmax(0,1fr)}
+  }
+
+  @media print{
+    @page{margin:11mm}
+    html,body{height:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important;color:#000!important}
+    .app>.head,.app .layout>section:first-child,.app .layout>section:last-child>h2,.app .layout>section:last-child>.preview-bar,.app .layout>section:last-child>.actions{display:none!important}
+    .app{width:100%!important;margin:0!important;padding:0!important}
+    .app .layout{display:block!important;margin:0!important}
+    .app .layout>section:last-child{border:0!important;box-shadow:none!important;padding:0!important;background:#fff!important}
+    .sheet{border:0!important;box-shadow:none!important;padding:0!important;background:#fff!important;color:#000!important}
+    .tpl-modern .r-side{background:#f8fafc!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .tpl-compact .r-sec-title,.r-chip{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <div class="eyebrow">Career suite</div>
+    <h1>Resume Studio</h1>
+    <p>Build ATS-friendly resumes with multiple layouts, live editing, collapsible sections, projects, certifications, and JSON backup.</p>
+  </header>
+
+  <div class="layout">
+    <section class="card">
+      <h2>Resume editor</h2>
+      <div id="alertMount" class="field"></div>
+      <div id="editorTabsMount"></div>
+      <div class="actions" id="topActionsMount"></div>
+    </section>
+
+    <section class="card">
+      <h2>Document preview</h2>
+      <div class="preview-bar">
+        <div class="preview-meta">
+          <span id="tplBadgeMount" class="badge-slot"></span>
+          <span id="wordStat">0 words</span>
+        </div>
+        <div id="dataMenuMount" class="action-select-slot"></div>
+      </div>
+
+      <div class="sheet tpl-executive" id="resumeSheet"></div>
+      <div class="actions" id="bottomActionsMount"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+  UILib.init();
+
+  const SAMPLE = {
+    template: 'executive',
+    accentColor: '#111827',
+    fullName: 'Zainab Siddiqui',
+    headline: 'Staff Front-End & Design Systems Engineer',
+    email: 'zainab.siddiqui@example.com',
+    phone: '+92 321 5550194',
+    location: 'Karachi, Pakistan',
+    website: 'https://zainabsiddiqui.dev',
+    summary: 'Front-end architect with 7+ years of experience building high-throughput web applications, component libraries, and accessible design systems.',
+    skills: ['TypeScript', 'JavaScript', 'HTML5 & CSS3', 'Design Systems', 'Accessibility', 'Performance'],
+    experience: [
+      {
+        id: 'exp_1',
+        role: 'Staff Front-End Engineer',
+        company: 'CloudScale Systems',
+        period: '2023 – Present',
+        highlights: 'Architected shared component system used across 6 product squads.\nReduced form interaction latency by 42% with targeted state updates.'
+      },
+      {
+        id: 'exp_2',
+        role: 'Senior Web Engineer',
+        company: 'NovaPay FinTech',
+        period: '2020 – 2023',
+        highlights: 'Built merchant onboarding and settlement dashboards for 18,000+ businesses.\nStandardized client validation across 40+ workflows.'
+      }
+    ],
+    projects: [
+      {
+        id: 'proj_1',
+        name: 'TokenForge CLI',
+        tech: 'JavaScript, CSS Variables',
+        link: 'github.com/zainabsiddiqui/tokenforge',
+        summary: 'Compiles semantic design tokens into multi-theme CSS variables with zero runtime overhead.'
+      }
+    ],
+    education: [
+      {
+        id: 'edu_1',
+        degree: 'B.S. in Computer Science',
+        school: 'IBA Karachi',
+        period: '2016 – 2020',
+        details: 'Graduated with Honors.'
+      }
+    ],
+    certifications: [
+      {
+        id: 'cert_1',
+        title: 'Web Accessibility Specialist (WAS)',
+        issuer: 'IAAP · 2024'
+      }
+    ]
+  };
+
+  function makeEmpty(tpl = 'executive', accent = '#111827') {
+    return {
+      template: tpl, accentColor: accent, fullName: '', headline: '',
+      email: '', phone: '', location: '', website: '', summary: '',
+      skills: [], experience: [], projects: [], education: [], certifications: []
+    };
+  }
+
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+
+  let state = clone(SAMPLE);
+  let mounts = {};
+
+  function swapItem(arr, idx, dir) {
+    const j = idx + dir;
+    if (j < 0 || j >= arr.length) return;
+    [arr[idx], arr[j]] = [arr[j], arr[idx]];
+  }
+
+  function addField(parent, opts) {
+    const box = document.createElement('div');
+    box.className = 'field';
+    parent.append(box);
+    UILib.createInput(box, {
+      label: opts.label,
+      type: opts.type || 'text',
+      placeholder: opts.placeholder || '',
+      value: opts.value ?? '',
+      validate: opts.validate,
+      onChange: (v) => opts.onChange(v ?? '')
+    });
+    const nativeInput = box.querySelector('input');
+    if (nativeInput) {
+      nativeInput.addEventListener('input', (e) => opts.onChange(e.target.value ?? ''));
+    }
+  }
+
+  function renderCrud({ mount, list, emptyText, prefix, titleKey, getTitle, getSub, onListChange, buildItem }) {
+    if (!mount) return;
+    mount.innerHTML = '';
+
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-box';
+      empty.textContent = emptyText;
+      mount.append(empty);
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'crud-list';
+    mount.append(wrap);
+
+    const headerNodes = [];
+    const formatTitle = (item, idx) => `${prefix} #${idx + 1}: ${getTitle(item, idx)}`;
+    const syncSectionLabels = () => {
+      list.forEach((item, idx) => {
+        if (headerNodes[idx]) {
+          headerNodes[idx].textContent = formatTitle(item, idx);
+        }
+      });
+    };
+
+    const accItems = list.map((item, idx) => {
+      const hdr = document.createElement('span');
+      hdr.className = 'crud-acc-title';
+      hdr.textContent = formatTitle(item, idx);
+      headerNodes[idx] = hdr;
+
+      const body = document.createElement('div');
+      body.className = 'crud-body';
+
+      const bar = document.createElement('div');
+      bar.className = 'crud-bar';
+
+      const sub = document.createElement('span');
+      sub.className = 'crud-sub';
+      sub.textContent = getSub(item, idx);
+
+      const btns = document.createElement('div');
+      btns.className = 'crud-btns';
+
+      if (idx > 0) {
+        UILib.createButton(btns, { label: 'Up', variant: 'outline', onClick: () => { swapItem(list, idx, -1); onListChange(); } });
+      }
+      if (idx < list.length - 1) {
+        UILib.createButton(btns, { label: 'Down', variant: 'outline', onClick: () => { swapItem(list, idx, 1); onListChange(); } });
+      }
+      UILib.createButton(btns, {
+        label: 'Duplicate',
+        variant: 'outline',
+        onClick: () => {
+          const copy = clone(item);
+          copy.id = `${prefix.toLowerCase()}_${Date.now()}`;
+          list.splice(idx + 1, 0, copy);
+          onListChange();
+        }
+      });
+      UILib.createButton(btns, {
+        label: 'Delete',
+        variant: 'outline',
+        onClick: () => {
+          list.splice(idx, 1);
+          onListChange();
+        }
+      });
+
+      bar.append(sub, btns);
+      body.append(bar);
+
+      buildItem(body, item, idx, {
+        onTitle: (val) => {
+          item[titleKey] = val;
+          syncSectionLabels();
+          renderPreview();
+        },
+        onSub: () => {
+          sub.textContent = getSub(item, idx);
+          renderPreview();
+        }
+      });
+
+      return { title: hdr, content: body };
+    });
+
+    UILib.createAccordion(wrap, accItems);
+    syncSectionLabels();
+  }
+
+  function renderExperience() {
+    renderCrud({
+      mount: mounts.exp,
+      list: state.experience,
+      emptyText: 'No experience added yet. Click "+ Add experience" below.',
+      prefix: 'Experience',
+      titleKey: 'role',
+      getTitle: (x) => (x.role || '').trim() || 'Untitled Role',
+      getSub: (x) => [(x.company || '').trim(), (x.period || '').trim()].filter(Boolean).join(' · ') || 'Company & period',
+      onListChange: () => { renderExperience(); renderPreview(); },
+      buildItem: (body, item, _i, { onTitle, onSub }) => {
+        const g = document.createElement('div');
+        g.className = 'grid-2';
+        body.append(g);
+        addField(g, { label: 'Role / Title', value: item.role, placeholder: 'Staff Front-End Engineer', onChange: onTitle });
+        addField(g, { label: 'Company', value: item.company, placeholder: 'Company name', onChange: (v) => { item.company = v; onSub(); } });
+        addField(body, { label: 'Period', value: item.period, placeholder: '2022 – Present', onChange: (v) => { item.period = v; onSub(); } });
+        addField(body, { label: 'Highlights (separate bullets with ; or |)', value: item.highlights, placeholder: 'Impact bullet 1; Impact bullet 2', onChange: (v) => { item.highlights = v; renderPreview(); } });
+      }
+    });
+  }
+
+  function renderProjects() {
+    renderCrud({
+      mount: mounts.proj,
+      list: state.projects,
+      emptyText: 'No projects added yet. Click "+ Add project" below.',
+      prefix: 'Project',
+      titleKey: 'name',
+      getTitle: (p) => (p.name || '').trim() || 'Untitled Project',
+      getSub: (p) => (p.tech || '').trim() || 'Tech stack',
+      onListChange: () => { renderProjects(); renderPreview(); },
+      buildItem: (body, proj, _i, { onTitle, onSub }) => {
+        const g = document.createElement('div');
+        g.className = 'grid-2';
+        body.append(g);
+        addField(g, { label: 'Project name', value: proj.name, placeholder: 'TokenForge CLI', onChange: onTitle });
+        addField(g, { label: 'Tech stack', value: proj.tech, placeholder: 'JS, CSS, Node', onChange: (v) => { proj.tech = v; onSub(); } });
+        addField(body, { label: 'URL / Repository', value: proj.link, placeholder: 'https://github.com/...', onChange: (v) => { proj.link = v; renderPreview(); } });
+        addField(body, { label: 'Summary', value: proj.summary, placeholder: 'What you built and its impact', onChange: (v) => { proj.summary = v; renderPreview(); } });
+      }
+    });
+  }
+
+  function renderEducation() {
+    renderCrud({
+      mount: mounts.edu,
+      list: state.education,
+      emptyText: 'No education entries yet. Click "+ Add education" below.',
+      prefix: 'Education',
+      titleKey: 'degree',
+      getTitle: (e) => (e.degree || '').trim() || 'Degree / Program',
+      getSub: (e) => [(e.school || '').trim(), (e.period || '').trim()].filter(Boolean).join(' · ') || 'Institution & period',
+      onListChange: () => { renderEducation(); renderPreview(); },
+      buildItem: (body, ed, _i, { onTitle, onSub }) => {
+        const g = document.createElement('div');
+        g.className = 'grid-2';
+        body.append(g);
+        addField(g, { label: 'Degree / Program', value: ed.degree, placeholder: 'B.S. Computer Science', onChange: onTitle });
+        addField(g, { label: 'Institution', value: ed.school, placeholder: 'University name', onChange: (v) => { ed.school = v; onSub(); } });
+        addField(body, { label: 'Period', value: ed.period, placeholder: '2018 – 2022', onChange: (v) => { ed.period = v; onSub(); } });
+        addField(body, { label: 'Details', value: ed.details, placeholder: 'Honors, GPA, focus', onChange: (v) => { ed.details = v; renderPreview(); } });
+      }
+    });
+  }
+
+  function renderCertifications() {
+    renderCrud({
+      mount: mounts.cert,
+      list: state.certifications,
+      emptyText: 'No certifications added yet. Click "+ Add certification" below.',
+      prefix: 'Certification',
+      titleKey: 'title',
+      getTitle: (c) => (c.title || '').trim() || 'Certification',
+      getSub: (c) => (c.issuer || '').trim() || 'Issuer & year',
+      onListChange: () => { renderCertifications(); renderPreview(); },
+      buildItem: (body, cert, _i, { onTitle, onSub }) => {
+        const g = document.createElement('div');
+        g.className = 'grid-2';
+        body.append(g);
+        addField(g, { label: 'Certification title', value: cert.title, placeholder: 'AWS Certified Developer', onChange: onTitle });
+        addField(g, { label: 'Issuer & Year', value: cert.issuer, placeholder: 'Amazon · 2025', onChange: (v) => { cert.issuer = v; onSub(); } });
+      }
+    });
+  }
+
+  function renderSkills() {
+    if (!mounts.skills) return;
+    mounts.skills.innerHTML = '';
+    UILib.createTagInput(mounts.skills, {
+      label: 'Skills & core competencies',
+      tags: state.skills.slice(),
+      placeholder: 'Add skill and press Enter…',
+      onChange: (tags) => { state.skills = Array.isArray(tags) ? tags : []; renderPreview(); }
+    });
+  }
+
+  function renderDesign() {
+    if (!mounts.design) return;
+    mounts.design.innerHTML = '';
+
+    const tplBox = document.createElement('div');
+    tplBox.className = 'field';
+    mounts.design.append(tplBox);
+    UILib.createSelect(tplBox, {
+      label: 'Layout template',
+      value: state.template || 'executive',
+      options: [
+        { label: 'Executive Classic', value: 'executive' },
+        { label: 'Modern Split Sidebar', value: 'modern' },
+        { label: 'Compact ATS Single-Column', value: 'compact' }
+      ],
+      onChange: (v) => { state.template = v || 'executive'; renderPreview(); }
+    });
+
+    const clrBox = document.createElement('div');
+    clrBox.className = 'field';
+    mounts.design.append(clrBox);
+    UILib.createColorPicker(clrBox, {
+      label: 'Accent color',
+      format: 'HEX',
+      value: state.accentColor || '#111827',
+      onChange: (v) => { state.accentColor = v || '#111827'; renderPreview(); }
+    });
+  }
+
+  function buildProfileTab() {
+    const wrap = document.createElement('div');
+    const r1 = document.createElement('div'); r1.className = 'grid-2'; wrap.append(r1);
+    addField(r1, { label: 'Full name', value: state.fullName, placeholder: 'Your full name', onChange: (v) => { state.fullName = v; renderPreview(); } });
+    addField(r1, { label: 'Headline / Role', value: state.headline, placeholder: 'Staff Front-End Engineer', onChange: (v) => { state.headline = v; renderPreview(); } });
+
+    const r2 = document.createElement('div'); r2.className = 'grid-2'; wrap.append(r2);
+    addField(r2, {
+      label: 'Email', type: 'text', value: state.email, placeholder: 'name@domain.com',
+      validate: (v) => (!v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'Enter a valid email address'),
+      onChange: (v) => { state.email = v; renderPreview(); }
+    });
+    addField(r2, { label: 'Phone', value: state.phone, placeholder: '+92 300 0000000', onChange: (v) => { state.phone = v; renderPreview(); } });
+
+    const r3 = document.createElement('div'); r3.className = 'grid-2'; wrap.append(r3);
+    addField(r3, { label: 'Location', value: state.location, placeholder: 'City, Country', onChange: (v) => { state.location = v; renderPreview(); } });
+    addField(r3, { label: 'Website / Portfolio', value: state.website, placeholder: 'https://...', onChange: (v) => { state.website = v; renderPreview(); } });
+
+    addField(wrap, { label: 'Professional summary', value: state.summary, placeholder: 'Concise overview of experience and impact…', onChange: (v) => { state.summary = v; renderPreview(); } });
+    return wrap;
+  }
+
+  function buildExperienceTab() {
+    const wrap = document.createElement('div');
+    mounts.exp = document.createElement('div');
+    wrap.append(mounts.exp);
+
+    const bar = document.createElement('div');
+    bar.className = 'actions';
+    UILib.createButton(bar, {
+      label: '+ Add experience',
+      variant: 'secondary',
+      onClick: () => {
+        state.experience.push({ id: 'exp_' + Date.now(), role: '', company: '', period: '', highlights: '' });
+        renderExperience();
+        renderPreview();
+      }
+    });
+    wrap.append(bar);
+    renderExperience();
+    return wrap;
+  }
+
+  function buildProjectsTab() {
+    const wrap = document.createElement('div');
+    mounts.proj = document.createElement('div');
+    wrap.append(mounts.proj);
+
+    const bar = document.createElement('div');
+    bar.className = 'actions';
+    UILib.createButton(bar, {
+      label: '+ Add project',
+      variant: 'secondary',
+      onClick: () => {
+        state.projects.push({ id: 'proj_' + Date.now(), name: '', tech: '', link: '', summary: '' });
+        renderProjects();
+        renderPreview();
+      }
+    });
+    wrap.append(bar);
+    renderProjects();
+    return wrap;
+  }
+
+  function buildEducationTab() {
+    const wrap = document.createElement('div');
+    mounts.edu = document.createElement('div');
+    const eduBar = document.createElement('div');
+    eduBar.className = 'actions';
+    UILib.createButton(eduBar, {
+      label: '+ Add education',
+      variant: 'secondary',
+      onClick: () => {
+        state.education.push({ id: 'edu_' + Date.now(), degree: '', school: '', period: '', details: '' });
+        renderEducation();
+        renderPreview();
+      }
+    });
+
+    mounts.cert = document.createElement('div');
+    mounts.cert.style.marginTop = '16px';
+    const certBar = document.createElement('div');
+    certBar.className = 'actions';
+    UILib.createButton(certBar, {
+      label: '+ Add certification',
+      variant: 'outline',
+      onClick: () => {
+        state.certifications.push({ id: 'cert_' + Date.now(), title: '', issuer: '' });
+        renderCertifications();
+        renderPreview();
+      }
+    });
+
+    mounts.skills = document.createElement('div');
+    mounts.skills.className = 'field';
+    mounts.skills.style.marginTop = '16px';
+
+    wrap.append(mounts.edu, eduBar, mounts.cert, certBar, mounts.skills);
+    renderEducation();
+    renderCertifications();
+    renderSkills();
+    return wrap;
+  }
+
+  function buildStyleTab() {
+    mounts.design = document.createElement('div');
+    renderDesign();
+    return mounts.design;
+  }
+
+  function buildControls() {
+    const tabMount = document.getElementById('editorTabsMount');
+    tabMount.innerHTML = '';
+    UILib.createTabs(tabMount, {
+      tabs: [
+        { title: 'Layout & Style', content: buildStyleTab() }, 
+        { title: 'Profile', content: buildProfileTab() },
+        { title: 'Experience', content: buildExperienceTab() },
+        { title: 'Projects', content: buildProjectsTab() },
+        { title: 'Education & Skills', content: buildEducationTab() }
+      ]
+    });
+  }
+
+  function renderBadge() {
+    const slot = document.getElementById('tplBadgeMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    const map = { executive: 'Executive', modern: 'Modern Split', compact: 'Compact ATS' };
+    UILib.createBadge(slot, { text: map[state.template] || 'Executive', variant: 'primary' });
+  }
+
+  function renderPreview() {
+    const sheet = document.getElementById('resumeSheet');
+    if (!sheet) return;
+
+    const tpl = state.template || 'executive';
+    sheet.className = `sheet tpl-${tpl}`;
+    sheet.style.setProperty('--accent', state.accentColor || '#111827');
+    renderBadge();
+
+    const contacts = [state.email, state.phone, state.location, state.website].map(s => (s || '').trim()).filter(Boolean);
+
+    const expHtml = state.experience
+      .filter(e => (e.role || e.company || e.period || e.highlights || '').trim())
+      .map(e => {
+        const bullets = (e.highlights || '').split(/[;\n|]+/).map(b => b.trim()).filter(Boolean).map(b => `<li>${b}</li>`).join('');
+        return `
+          <div class="r-item">
+            <div class="r-item-head">
+              <div>
+                <span class="r-item-title">${e.role || 'Role'}</span>
+                ${e.company ? `<span class="r-item-sub"> · ${e.company}</span>` : ''}
+              </div>
+              ${e.period ? `<span class="r-item-date">${e.period}</span>` : ''}
+            </div>
+            ${bullets ? `<ul class="r-bullets">${bullets}</ul>` : ''}
+          </div>`;
+      }).join('');
+
+    const projHtml = state.projects
+      .filter(p => (p.name || p.tech || p.link || p.summary || '').trim())
+      .map(p => `
+        <div class="r-item">
+          <div class="r-item-head">
+            <div>
+              <span class="r-item-title">${p.name || 'Project'}</span>
+              ${p.tech ? `<span class="r-item-sub"> · ${p.tech}</span>` : ''}
+            </div>
+            ${p.link ? `<span class="r-item-link">${p.link}</span>` : ''}
+          </div>
+          ${p.summary ? `<p class="r-summary" style="margin-top:3px">${p.summary}</p>` : ''}
+        </div>`).join('');
+
+    const eduHtml = state.education
+      .filter(ed => (ed.degree || ed.school || ed.period || ed.details || '').trim())
+      .map(ed => `
+        <div class="r-item">
+          <div class="r-item-head">
+            <div>
+              <span class="r-item-title">${ed.degree || 'Degree'}</span>
+              ${ed.school ? `<span class="r-item-sub"> · ${ed.school}</span>` : ''}
+            </div>
+            ${ed.period ? `<span class="r-item-date">${ed.period}</span>` : ''}
+          </div>
+          ${ed.details ? `<div class="r-item-sub" style="margin-top:2px">${ed.details}</div>` : ''}
+        </div>`).join('');
+
+    const certHtml = state.certifications
+      .filter(c => (c.title || c.issuer || '').trim())
+      .map(c => `<div class="r-item"><span class="r-item-title">${c.title || 'Certification'}</span>${c.issuer ? `<span class="r-item-sub"> — ${c.issuer}</span>` : ''}</div>`)
+      .join('');
+
+    const skillsHtml = state.skills.length
+      ? `<div class="r-skills">${state.skills.map(s => `<span class="r-chip">${s}</span>`).join('')}</div>`
+      : '';
+
+    const sec = (title, body) => body ? `<section class="r-sec"><h3 class="r-sec-title">${title}</h3>${body}</section>` : '';
+    const sumSec = (state.summary || '').trim() ? sec('Summary', `<p class="r-summary">${state.summary.trim()}</p>`) : '';
+    const expSec = sec('Experience', expHtml);
+    const projSec = sec('Projects', projHtml);
+    const eduSec = sec('Education', eduHtml);
+    const certSec = sec('Certifications', certHtml);
+    const skillSec = sec('Skills', skillsHtml);
+
+    if (tpl === 'modern') {
+      sheet.innerHTML = `
+        <div class="tpl-modern-grid">
+          <aside class="r-side">
+            <h3 class="r-name">${state.fullName || 'Your Name'}</h3>
+            ${state.headline ? `<p class="r-role">${state.headline}</p>` : ''}
+            ${contacts.length ? `<div class="r-contact">${contacts.map(c => `<span>${c}</span>`).join('')}</div>` : ''}
+            ${skillsHtml ? `<div class="r-sec" style="margin-top:18px"><h3 class="r-sec-title">Skills</h3>${skillsHtml}</div>` : ''}
+            ${certHtml ? `<div class="r-sec" style="margin-top:16px"><h3 class="r-sec-title">Certifications</h3>${certHtml}</div>` : ''}
+          </aside>
+          <div class="r-main">${sumSec}${expSec}${projSec}${eduSec}</div>
+        </div>`;
+    } else {
+      sheet.innerHTML = `
+        <header class="r-head">
+          <div>
+            <h3 class="r-name">${state.fullName || 'Your Name'}</h3>
+            ${state.headline ? `<p class="r-role">${state.headline}</p>` : ''}
+          </div>
+          <div class="r-contact">${contacts.map(c => `<span>${c}</span>`).join('')}</div>
+        </header>
+        ${sumSec}${expSec}${projSec}${eduSec}${certSec}${skillSec}`;
+    }
+
+    const stat = document.getElementById('wordStat');
+    if (stat) {
+      const txt = (sheet.innerText || '').trim();
+      stat.textContent = `${txt ? txt.split(/\s+/).length : 0} words`;
+    }
+  }
+
+  function exportJson() {
+    UILib.promptDownload({
+      title: 'Export Resume JSON',
+      defaultName: 'resume_studio.json',
+      onConfirm: (name) => {
+        const clean = (name || 'resume_studio').replace(/\.json$/i, '') + '.json';
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = clean;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 800);
+        UILib.toast({ title: 'Exported', message: `Saved ${clean}`, type: 'success', duration: 2200 });
+      }
+    });
+  }
+
+  function openJsonModal() {
+    let draftJson = JSON.stringify(state, null, 2);
+    const holder = document.createElement('div');
+    holder.className = 'stack-sm';
+    addField(holder, {
+      label: 'Paste Resume JSON',
+      value: draftJson,
+      placeholder: '{"fullName":"..."}',
+      onChange: (v) => { draftJson = v; }
+    });
+    const dz = document.createElement('div');
+    dz.className = 'field';
+    holder.append(dz);
+    UILib.createFileDropzone(dz, {
+      label: 'Or upload JSON file',
+      accept: '.json,application/json',
+      placeholder: 'Drop resume .json here or browse',
+      onChange: (file) => {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => { draftJson = String(reader.result || ''); };
+        reader.readAsText(file);
+      }
+    });
+
+    UILib.modal({
+      title: 'Import Resume JSON',
+      message: holder,
+      confirmText: 'Import',
+      cancelText: 'Cancel',
+      onConfirm: () => {
+        try {
+          const p = JSON.parse(draftJson || '{}');
+          state = {
+            template: p.template || 'executive',
+            accentColor: p.accentColor || '#111827',
+            fullName: p.fullName || '',
+            headline: p.headline || '',
+            email: p.email || '',
+            phone: p.phone || '',
+            location: p.location || '',
+            website: p.website || '',
+            summary: p.summary || '',
+            skills: Array.isArray(p.skills) ? p.skills : [],
+            experience: Array.isArray(p.experience) ? p.experience : [],
+            projects: Array.isArray(p.projects) ? p.projects : [],
+            education: Array.isArray(p.education) ? p.education : [],
+            certifications: Array.isArray(p.certifications) ? p.certifications : []
+          };
+          buildControls();
+          renderPreview();
+          UILib.toast({ title: 'Imported', message: 'Resume data restored.', type: 'success', duration: 2200 });
+        } catch {
+          UILib.toast({ title: 'Invalid JSON', message: 'Please check your JSON format.', type: 'error', duration: 2800 });
+        }
+      }
+    });
+  }
+
+  function resetAll() {
+    UILib.modal({
+      title: 'Clear Resume',
+      message: 'Remove all current resume fields and start fresh?',
+      confirmText: 'Clear All',
+      cancelText: 'Keep',
+      onConfirm: () => {
+        state = makeEmpty(state.template || 'executive', state.accentColor || '#111827');
+        buildControls();
+        renderPreview();
+        UILib.toast({ title: 'Cleared', message: 'Resume fields reset.', type: 'info', duration: 2000 });
+      }
+    });
+  }
+
+  function loadSample() {
+    state = clone(SAMPLE);
+    buildControls();
+    renderPreview();
+    UILib.toast({ title: 'Sample Loaded', message: 'Sample resume ready to edit.', type: 'success', duration: 2000 });
+  }
+
+  function renderDataMenu() {
+    const mount = document.getElementById('dataMenuMount');
+    mount.innerHTML = '';
+    UILib.createSelect(mount, {
+      label: '',
+      value: '',
+      placeholder: 'Choose action…',
+      showClear: false,
+      options: [
+        { label: 'Load Sample', value: 'sample' },
+        { label: 'Import JSON', value: 'import' },
+        { label: 'Export JSON', value: 'export' },
+        { label: 'Clear All', value: 'clear' }
+      ],
+      onChange: (val) => {
+        if (!val) return;
+        if (val === 'sample') loadSample();
+        else if (val === 'import') openJsonModal();
+        else if (val === 'export') exportJson();
+        else if (val === 'clear') resetAll();
+        renderDataMenu();
+      }
+    });
+  }
+
+  /*UILib.createAlert(document.getElementById('alertMount'), {
+    title: 'ATS Tip',
+    message: 'Direct header references keep accordion titles synced live without re-rendering or losing keyboard focus.',
+    type: 'info'
+  });*/
+
+  buildControls();
+  renderDataMenu();
+
+  const topActions = document.getElementById('topActionsMount');
+  UILib.createButton(topActions, { label: 'Load Sample', variant: 'secondary', onClick: loadSample });
+  UILib.createButton(topActions, { label: 'Clear All', variant: 'outline', onClick: resetAll });
+
+  const bottomActions = document.getElementById('bottomActionsMount');
+  UILib.createButton(bottomActions, { label: 'Export JSON', variant: 'secondary', onClick: exportJson });
+  UILib.createButton(bottomActions, { label: 'Print / Save PDF', variant: 'primary', onClick: () => window.print() });
+
+  renderPreview();
+</script>
+</body>
+</html>
+

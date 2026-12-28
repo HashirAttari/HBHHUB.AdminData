@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Changelog & Release Notes Composer</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:72rem;margin:0 auto;padding:.875rem;display:flex;flex-direction:column;gap:.75rem}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.625rem}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch}
+.row-same>*{flex:1 1 11.25rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;align-items:center;width:100%}
+.btn-row>*{flex:0 1 auto;min-width:0}
+.full-drop{width:100%}
+.full-drop>*{width:100%}
+.acc-wrap{max-height:24rem;overflow-y:auto}
+.entry-pane{display:flex;flex-direction:column;gap:.5rem}
+.out-box{max-height:18rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:.78rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.pill{font-size:.75rem;padding:.125rem .375rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.split{display:flex;flex-wrap:wrap;gap:.75rem}
+.split>.pane{flex:1 1 22.5rem;min-width:0;display:flex;flex-direction:column;gap:.5rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div><h1 class="title">📝 Changelog & Release Notes Composer</h1><div class="sub">Compose release notes from features, fixes, breaking changes, and deprecations with SemVer bump rules</div></div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="row-inputs"></div>
+    <div id="row-selects"></div>
+    <div id="row-tags"></div>
+    <div id="row-switches"></div>
+    <div id="row-btns"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">Release Entries & Import (Accordion Controls)</span><span id="e-stat" class="pill">0 entries</span></div>
+      <div id="drop-slot" class="full-drop"></div>
+      <div id="entry-actions"></div>
+      <div id="entry-acc" class="acc-wrap"></div>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Generated Release Notes</span><span id="out-stat" class="pill">Ready</span></div>
+      <div id="out-select"></div>
+      <div id="out-btns"></div>
+      <pre id="out-pre" class="out-box"></pre>
+    </div>
+  </div>
+
+  <div id="alert-slot"></div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let uid=1,accApi=null;
+const mkId=()=>`ch_${uid++}`;
+
+const makeEntry=(category='feature',summary='',scope='',ref='',breaking=false,tags=[])=>({
+  id:mkId(),
+  category,
+  summary:String(summary??''),
+  scope:String(scope??''),
+  ref:String(ref??''),
+  breaking:Boolean(breaking),
+  tags:Array.isArray(tags)?tags.map(String):[]
+});
+
+const SAMPLE_ENTRIES=()=>[
+  makeEntry('feature','Added multi-region webhook delivery retries with exponential backoff','webhooks','#412',false,['delivery','reliability']),
+  makeEntry('fix','Resolved stale accordion header label after live title updates','uilib','#419',false,['ui','accordion']),
+  makeEntry('breaking','Renamed legacy `token` query parameter to `access_token`','auth','#425',true,['api','auth']),
+  makeEntry('deprecation','Deprecated `v1/events` polling endpoint ahead of 3.0 removal','api','#428',false,['v1','migration'])
+];
+
+const S={
+  currentVersion:'1.4.2',
+  releaseDate:'2026-12-04',
+  bumpMode:'auto',
+  contributors:['hashir','release-bot'],
+  groupByCategory:true,
+  includeDate:true,
+  outFmt:'markdown',
+  entries:SAMPLE_ENTRIES(),
+  openIds:new Set()
+};
+
+const CATEGORY_META={
+  feature:{label:'Features',prefix:'feat'},
+  fix:{label:'Bug Fixes',prefix:'fix'},
+  breaking:{label:'Breaking Changes',prefix:'BREAKING'},
+  deprecation:{label:'Deprecations',prefix:'deprecate'}
+};
+
+const fmtEntryTitle=(e,idx)=>`[${CATEGORY_META[e.category]?.prefix||'item'}] ${e.summary||`entry_${idx+1}`}`;
+
+function parseSemver(ver){
+  const m=String(ver||'').trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/i);
+  if(!m)return null;
+  return{major:Number(m[1]),minor:Number(m[2]),patch:Number(m[3])};
+}
+
+function computeNextVersion(){
+  const parsed=parseSemver(S.currentVersion);
+  if(!parsed)throw new Error('Current version must follow SemVer (e.g. 1.4.2).');
+  let bump=S.bumpMode;
+  if(bump==='auto'){
+    const hasBreaking=S.entries.some(e=>e.breaking||e.category==='breaking');
+    const hasFeature=S.entries.some(e=>e.category==='feature');
+    if(hasBreaking)bump='major';
+    else if(hasFeature)bump='minor';
+    else bump='patch';
+  }
+  const next={...parsed};
+  if(bump==='major'){next.major+=1;next.minor=0;next.patch=0;}
+  else if(bump==='minor'){next.minor+=1;next.patch=0;}
+  else{next.patch+=1;}
+  return{
+    bump,
+    nextVersion:`${next.major}.${next.minor}.${next.patch}`
+  };
+}
+
+function formatEntryLine(e,idx){
+  const title=e.summary.trim()||`Untitled entry ${idx+1}`;
+  const scopePart=e.scope.trim()?`**${e.scope.trim()}:** `:'';
+  const refPart=e.ref.trim()?` (${e.ref.trim().startsWith('#')||e.ref.trim().startsWith('PR')?e.ref.trim():`#${e.ref.trim()}`})`:'';
+  const tagPart=e.tags.length?` \`${e.tags.join(', ')}\``:'';
+  const brkBadge=e.breaking&&e.category!=='breaking'?' **[BREAKING]**':'';
+  return`- ${scopePart}${title}${refPart}${tagPart}${brkBadge}`;
+}
+
+function renderOut(){
+  $('alert-slot').innerHTML='';
+  $('badge-slot').innerHTML='';
+  $('e-stat').textContent=`${S.entries.length} entry(s)`;
+
+  try{
+    const{bump,nextVersion}=computeNextVersion();
+    const headerDate=S.includeDate&&S.releaseDate.trim()?` (${S.releaseDate.trim()})`:'';
+    const order=['breaking','feature','fix','deprecation'];
+
+    const grouped=new Map();
+    order.forEach(k=>grouped.set(k,[]));
+    S.entries.forEach((e,idx)=>{
+      const bucket=e.breaking&&S.groupByCategory?'breaking':(grouped.has(e.category)?e.category:'feature');
+      grouped.get(bucket).push({entry:e,idx});
+    });
+
+    if(S.outFmt==='markdown'){
+      const lines=[`## v${nextVersion}${headerDate}`,`> Bump type: **${bump.toUpperCase()}** (from \`v${S.currentVersion.trim()}\`)`];
+      if(S.contributors.length){
+        lines.push(`> Contributors: ${S.contributors.map(c=>`@${c.replace(/^@/,'')}`).join(', ')}`);
+      }
+      if(S.groupByCategory){
+        order.forEach(catKey=>{
+          const list=grouped.get(catKey)||[];
+          if(!list.length)return;
+          lines.push('',`### ${CATEGORY_META[catKey].label}`);
+          list.forEach(({entry,idx})=>lines.push(formatEntryLine(entry,idx)));
+        });
+      }else{
+        lines.push('');
+        S.entries.forEach((entry,idx)=>lines.push(formatEntryLine(entry,idx)));
+      }
+      $('out-pre').textContent=lines.join('\n');
+      $('out-stat').textContent=`v${nextVersion}`;
+    }else if(S.outFmt==='github'){
+      const lines=[`# Release v${nextVersion}${headerDate}`,''];
+      const brkList=S.entries.filter(e=>e.breaking||e.category==='breaking');
+      if(brkList.length){
+        lines.push('## ⚠️ Breaking Changes');
+        brkList.forEach((e,i)=>lines.push(formatEntryLine(e,i)));
+        lines.push('');
+      }
+      lines.push("## What's Changed");
+      S.entries.forEach((e,i)=>lines.push(formatEntryLine(e,i)));
+      if(S.contributors.length){
+        lines.push('',`**Full Changelog:** \`v${S.currentVersion.trim()}...v${nextVersion}\``);
+        lines.push(`**Thanks to:** ${S.contributors.map(c=>`@${c.replace(/^@/,'')}`).join(', ')}`);
+      }
+      $('out-pre').textContent=lines.join('\n');
+      $('out-stat').textContent='GH Release';
+    }else{
+      const payload={
+        previousVersion:S.currentVersion.trim(),
+        version:nextVersion,
+        bump,
+        date:S.includeDate?S.releaseDate.trim():null,
+        contributors:S.contributors,
+        entries:S.entries.map((e,i)=>({
+          id:e.id,
+          category:e.category,
+          breaking:Boolean(e.breaking||e.category==='breaking'),
+          scope:e.scope.trim(),
+          summary:e.summary.trim()||`entry_${i+1}`,
+          ref:e.ref.trim(),
+          tags:e.tags
+        }))
+      };
+      $('out-pre').textContent=JSON.stringify(payload,null,2);
+      $('out-stat').textContent='JSON';
+    }
+
+    UILib.createBadge($('badge-slot'),{text:`Next: v${nextVersion} (${bump})`,variant:'success'});
+  }catch(err){
+    UILib.createBadge($('badge-slot'),{text:'Version Error',variant:'danger'});
+    UILib.createAlert($('alert-slot'),{title:'Changelog Error',message:err.message||'Check version format.',type:'danger'});
+    $('out-pre').textContent=`Error: ${err.message||'Invalid changelog state'}`;
+    $('out-stat').textContent='Error';
+  }
+}
+
+function buildEntryAccordion(){
+  const act=$('entry-actions'),accBox=$('entry-acc');
+  act.innerHTML='';accBox.innerHTML='';accApi=null;
+
+  const actRow=document.createElement('div');actRow.className='btn-row';act.append(actRow);
+  const addWrap=document.createElement('div'),clrWrap=document.createElement('div');actRow.append(addWrap,clrWrap);
+  UILib.createButton(addWrap,{label:'+ Add Entry',variant:'primary',onClick:()=>{
+    const item=makeEntry('feature','','','',false,[]);
+    S.entries.push(item);
+    S.openIds.add(item.id);
+    buildEntryAccordion();renderOut();
+  }});
+  UILib.createButton(clrWrap,{label:'Clear Entries',variant:'outline',onClick:()=>{
+    S.entries=[];S.openIds.clear();
+    buildEntryAccordion();renderOut();
+  }});
+
+  if(!S.entries.length){
+    const empty=document.createElement('div');empty.className='sub';empty.textContent='No changelog entries yet. Click "+ Add Entry" to start.';
+    accBox.append(empty);return;
+  }
+
+  const accItems=S.entries.map((e,idx)=>{
+    const pane=document.createElement('div');pane.className='entry-pane';
+
+    const r1=document.createElement('div');r1.className='row-same';pane.append(r1);
+    const catSlot=document.createElement('div'),sumSlot=document.createElement('div');r1.append(catSlot,sumSlot);
+
+    UILib.createSelect(catSlot,{
+      label:'Category',searchable:false,showClear:false,value:e.category,
+      options:[
+        {label:'Feature',value:'feature'},
+        {label:'Bug Fix',value:'fix'},
+        {label:'Breaking Change',value:'breaking'},
+        {label:'Deprecation',value:'deprecation'}
+      ],
+      onChange:v=>{
+        if(!v)return;
+        e.category=v;
+        if(v==='breaking')e.breaking=true;
+        accApi?.setLabel(idx,fmtEntryTitle(e,idx),{silent:true});
+        renderOut();
+      }
+    });
+
+    UILib.createInput(sumSlot,{
+      label:'Summary',placeholder:'What changed in this release?',value:e.summary,showClear:true,
+      onChange:v=>{
+        e.summary=v;
+        accApi?.setLabel(idx,fmtEntryTitle(e,idx),{silent:true});
+        renderOut();
+      }
+    });
+
+    const r2=document.createElement('div');r2.className='row-same';pane.append(r2);
+    const scSlot=document.createElement('div'),rfSlot=document.createElement('div');r2.append(scSlot,rfSlot);
+    UILib.createInput(scSlot,{
+      label:'Scope',placeholder:'e.g. api, auth, ui',value:e.scope,showClear:true,
+      onChange:v=>{e.scope=v;renderOut();}
+    });
+    UILib.createInput(rfSlot,{
+      label:'Issue / PR Ref',placeholder:'e.g. #412',value:e.ref,showClear:true,
+      onChange:v=>{e.ref=v;renderOut();}
+    });
+
+    const r3=document.createElement('div');r3.className='row-same';pane.append(r3);
+    const tgSlot=document.createElement('div');r3.append(tgSlot);
+    UILib.createTagInput(tgSlot,{
+      label:'Entry Tags',tags:e.tags,placeholder:'Add tag & Enter...',
+      onChange:t=>{e.tags=t;renderOut();}
+    });
+
+    const r4=document.createElement('div');r4.className='row-same';pane.append(r4);
+    const brSlot=document.createElement('div');r4.append(brSlot);
+    UILib.createSwitch(brSlot,{
+      label:'Marks Breaking Change',checked:Boolean(e.breaking),
+      onChange:v=>{e.breaking=v;renderOut();}
+    });
+
+    return{
+      title:fmtEntryTitle(e,idx),
+      content:pane
+    };
+  });
+
+  const openIndices=S.entries
+    .map((e,i)=>S.openIds.has(e.id)?i:-1)
+    .filter(i=>i!==-1);
+
+  accApi=UILib.createAccordion(accBox,accItems,{
+    openIndices,
+    multiple:true,
+    showRemove:true,
+    onRemove:(_,idx)=>{
+      const removed=S.entries.splice(idx,1)[0];
+      if(removed)S.openIds.delete(removed.id);
+      buildEntryAccordion();
+      renderOut();
+    },
+    onChange:st=>{
+      S.openIds.clear();
+      (st.openIndices||[]).forEach(i=>{
+        if(S.entries[i])S.openIds.add(S.entries[i].id);
+      });
+    }
+  });
+}
+
+function applyImportedRelease(raw){
+  const txt=(raw||'').trim();
+  if(!txt)return;
+  try{
+    const obj=JSON.parse(txt);
+    if(typeof obj.previousVersion==='string')S.currentVersion=obj.previousVersion;
+    else if(typeof obj.version==='string')S.currentVersion=obj.version;
+    if(typeof obj.date==='string')S.releaseDate=obj.date;
+    if(Array.isArray(obj.contributors))S.contributors=obj.contributors.map(String);
+    if(Array.isArray(obj.entries)){
+      S.entries=obj.entries.map(x=>makeEntry(
+        x.category||'feature',x.summary||'',x.scope||'',x.ref||'',Boolean(x.breaking),x.tags||[]
+      ));
+      S.openIds.clear();
+    }
+    return;
+  }catch(_){}
+
+  const lines=txt.split(/\r?\n/).map(l=>l.trim()).filter(l=>/^[-*]\s+/.test(l));
+  if(lines.length){
+    S.entries=lines.map(l=>makeEntry('feature',l.replace(/^[-*]\s+/,''),'','',false,[]));
+    S.openIds.clear();
+  }
+}
+
+function buildControls(){
+  const rIn=$('row-inputs'),rSl=$('row-selects'),rTg=$('row-tags'),rSw=$('row-switches'),rBt=$('row-btns'),oSl=$('out-select'),oBt=$('out-btns'),drp=$('drop-slot');
+  [rIn,rSl,rTg,rSw,rBt,oSl,oBt,drp].forEach(n=>n.innerHTML='');
+
+  const inRow=document.createElement('div');inRow.className='row-same';rIn.append(inRow);
+  const i1=document.createElement('div'),i2=document.createElement('div');inRow.append(i1,i2);
+  UILib.createInput(i1,{label:'Current SemVer',placeholder:'1.4.2',value:S.currentVersion,showClear:true,onChange:v=>{S.currentVersion=v;renderOut();}});
+  UILib.createDateTimePicker(i2,{label:'Release Date',placeholder:'2026-12-04',value:S.releaseDate,showClear:true,onChange:v=>{S.releaseDate=v;renderOut();}});
+
+  const slRow=document.createElement('div');slRow.className='row-same';rSl.append(slRow);
+  const s1=document.createElement('div');slRow.append(s1);
+  UILib.createSelect(s1,{
+    label:'Version Bump Rule',searchable:false,showClear:false,value:S.bumpMode,
+    options:[
+      {label:'Auto (Breaking -> Major, Feat -> Minor, Else Patch)',value:'auto'},
+      {label:'Force Major (x.0.0)',value:'major'},
+      {label:'Force Minor (0.x.0)',value:'minor'},
+      {label:'Force Patch (0.0.x)',value:'patch'}
+    ],
+    onChange:v=>{if(v){S.bumpMode=v;renderOut();}}
+  });
+
+  const tgRow=document.createElement('div');tgRow.className='row-same';rTg.append(tgRow);
+  const t1=document.createElement('div');tgRow.append(t1);
+  UILib.createTagInput(t1,{label:'Contributors',tags:S.contributors,placeholder:'Add handle & Enter...',onChange:t=>{S.contributors=t;renderOut();}});
+
+  const swRow=document.createElement('div');swRow.className='row-same';rSw.append(swRow);
+  const w1=document.createElement('div'),w2=document.createElement('div');swRow.append(w1,w2);
+  UILib.createSwitch(w1,{label:'Group By Category',checked:S.groupByCategory,onChange:v=>{S.groupByCategory=v;renderOut();}});
+  UILib.createSwitch(w2,{label:'Include Release Date',checked:S.includeDate,onChange:v=>{S.includeDate=v;renderOut();}});
+
+  const btRow=document.createElement('div');btRow.className='btn-row';rBt.append(btRow);
+  const b1=document.createElement('div'),b2=document.createElement('div'),b3=document.createElement('div');btRow.append(b1,b2,b3);
+  UILib.createButton(b1,{label:'⚡ Compose Notes',variant:'primary',onClick:renderOut});
+  UILib.createButton(b2,{label:'📄 Load Sample',variant:'secondary',onClick:()=>{
+    S.entries=SAMPLE_ENTRIES();S.openIds.clear();
+    buildEntryAccordion();renderOut();
+  }});
+  UILib.createButton(b3,{label:'↺ Reset',variant:'outline',onClick:()=>{
+    Object.assign(S,{
+      currentVersion:'1.4.2',releaseDate:'2026-12-04',bumpMode:'auto',
+      contributors:['hashir','release-bot'],groupByCategory:true,includeDate:true,
+      outFmt:'markdown',entries:SAMPLE_ENTRIES()
+    });
+    S.openIds.clear();
+    buildControls();buildEntryAccordion();renderOut();
+    UILib.toast({title:'Reset',message:'Restored changelog defaults.',type:'info',duration:1500});
+  }});
+
+  const osRow=document.createElement('div');osRow.className='row-same';oSl.append(osRow);
+  const os1=document.createElement('div');osRow.append(os1);
+  UILib.createSelect(os1,{
+    label:'Output Format',searchable:false,showClear:false,value:S.outFmt,
+    options:[
+      {label:'Changelog Markdown (.md)',value:'markdown'},
+      {label:'GitHub Release Notes',value:'github'},
+      {label:'Release Payload JSON',value:'json'}
+    ],
+    onChange:v=>{if(v){S.outFmt=v;renderOut();}}
+  });
+
+  const obRow=document.createElement('div');obRow.className='btn-row';oBt.append(obRow);
+  const cBtn=document.createElement('div'),dBtn=document.createElement('div');obRow.append(cBtn,dBtn);
+  UILib.createButton(cBtn,{label:'📋 Copy',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('out-pre').textContent);
+    UILib.toast({title:'Copied',message:'Release notes copied.',type:'success',duration:1500});
+  }});
+  UILib.createButton(dBtn,{label:'⬇ Download',variant:'primary',onClick:()=>{
+    const ext=S.outFmt==='json'?'json':'md';
+    const defName=ext==='json'?'release-notes.json':'CHANGELOG.md';
+    UILib.promptDownload({
+      title:'Save Release Notes',
+      defaultName:defName,
+      onConfirm:name=>{
+        const blob=new Blob([$('out-pre').textContent],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+        UILib.toast({title:'Saved',message:name,type:'success',duration:1800});
+      }
+    });
+  }});
+
+  UILib.createFileDropzone(drp,{
+    accept:'.json,.md,.txt',
+    placeholder:'Import release JSON or Markdown bullets',
+    onChange:f=>{
+      if(!f)return;
+      const r=new FileReader();
+      r.onload=()=>{
+        applyImportedRelease(String(r.result||''));
+        buildControls();buildEntryAccordion();renderOut();
+        UILib.toast({title:'Imported',message:'Loaded release data.',type:'success',duration:1600});
+      };
+      r.readAsText(f);
+    }
+  });
+}
+
+buildControls();
+buildEntryAccordion();
+renderOut();
+})();
+</script>
+</body>
+</html>

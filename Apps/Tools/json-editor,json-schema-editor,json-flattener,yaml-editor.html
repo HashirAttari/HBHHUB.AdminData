@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JSON Studio</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<script src="./dist/uilib.json.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;padding:.75rem;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+.app{max-width:78rem;margin:0 auto;display:flex;flex-direction:column;gap:.5rem}
+.top,.card,.col,.row-btns,.row-sw,.row-sel,.row-inp,.stats,.code-wrap{display:flex;flex-wrap:wrap;gap:.35rem;min-width:0}
+.top{justify-content:space-between;align-items:center}
+.brand{display:flex;flex-direction:column;gap:.06rem}
+.title{font-size:1.15rem;font-weight:700;letter-spacing:-.01em}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.main{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-start}
+.col{flex:1 1 23rem;flex-direction:column;gap:.5rem}
+.card{flex-direction:column;padding:.6rem;gap:.3rem;border:.0625rem solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card))}
+.row-sel,.row-inp,.row-btns,.row-sw{align-items:flex-start;width:100%}
+.row-sel>*,.row-inp>*{flex:1 1 15rem;min-width:0}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:.4rem;font-weight:700;font-size:.9rem}
+.row-btns>*,.row-sw>*,.stats>*{flex:0 0 auto}
+.code-wrap{position:relative;flex-direction:column;width:100%}
+.code-act{position:absolute;top:.45rem;right:.45rem;z-index:2;display:flex;gap:.3rem}
+.pre{margin:0;padding:.65rem;padding-top:2.45rem;border:.0625rem solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--muted)/.32);font:.78rem/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:24rem;overflow:auto;width:100%}
+.hist{display:flex;flex-direction:column;gap:.3rem;max-height:13rem;overflow-y:auto;padding:.45rem;border:.0625rem solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--muted)/.2);font:.76rem/1.35 ui-monospace,monospace}
+.h-row{display:flex;justify-content:space-between;gap:.4rem;padding:.22rem .35rem;border-radius:calc(var(--radius)*.7);background:hsl(var(--background))}
+.muted{color:hsl(var(--muted-foreground))}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <div class="title" id="app-title">JSON Studio</div>
+      <div class="sub" id="app-sub">Visual Editor, Schema, Flattener, YAML, Minifier, Diff &amp; History</div>
+    </div>
+    <div class="stats" id="top-badges"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><span id="ws-title">Workspace</span></div>
+    <div id="file-slot"></div>
+    <div class="row-sel" id="select-row"></div>
+    <div class="row-inp" id="search-row"></div>
+    <div class="row-btns" id="btn-row"></div>
+    <div class="row-sw" id="sw-row"></div>
+  </div>
+
+  <div class="main">
+    <div class="col">
+      <div class="card">
+        <div class="card-h"><span id="editor-title">Editor</span><span id="editor-meta"></span></div>
+        <div id="editor-host"></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <div class="card-h"><span id="out-title">Output</span><span id="out-meta"></span></div>
+        <div id="tabs-host"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const UI = window.UILib;
+  const $ = id => document.getElementById(id);
+
+  const PRESETS = {
+    appConfig: {
+      appName: 'ElementRecorder',
+      version: 2.4,
+      autosave: true,
+      tags: ['video', 'canvas', 'export'],
+      viewport: { width: 1920, height: 1080, retina: true },
+      theme: { accent: 'emerald', compact: false }
+    },
+    apiPayload: {
+      endpoint: '/v1/render/jobs',
+      method: 'POST',
+      retries: 3,
+      headers: { authorization: 'Bearer token_live', compress: true },
+      formats: ['mp4', 'webm', 'gif']
+    },
+    userProfile: {
+      username: 'dev_studio',
+      active: true,
+      points: 420,
+      roles: ['admin', 'creator'],
+      preferences: { notifications: true, language: 'en' }
+    },
+    empty: {}
+  };
+
+  // Single-variable mode config: change `mode` (or switch target tab) and the UI follows.
+  const MODES = {
+    json:   { title: 'JSON Studio',           outTitle: 'JSON Output',      badge: 'JSON',   ext: 'json',        mime: 'application/json;charset=utf-8' },
+    schema: { title: 'JSON Schema Inspector', outTitle: 'Schema Output',    badge: 'Schema', ext: 'schema.json', mime: 'application/json;charset=utf-8' },
+    flat:   { title: 'JSON Flattener',        outTitle: 'Flattened Output', badge: 'Flat',   ext: 'flat.json',   mime: 'application/json;charset=utf-8' },
+    yaml:   { title: 'YAML Studio',           outTitle: 'YAML Output',      badge: 'YAML',   ext: 'yaml',        mime: 'text/yaml;charset=utf-8' },
+    minify: { title: 'JSON Minifier',         outTitle: 'Minified Output',  badge: 'Minify', ext: 'min.json',    mime: 'application/json;charset=utf-8' }
+  };
+  const TAB_MODES = ['json', 'schema', 'flat', 'yaml', 'minify'];
+const ROUTE_CONFIG = {
+  'json-editor': { mode: 'json' },
+  'json-schema-editor': { mode: 'schema' },
+  'json-flattener': { mode: 'flat' },
+  'yaml-editor': { mode: 'yaml' }
+};
+
+const requestedSlug = '{{params._slug}}';
+const activeRoute = ROUTE_CONFIG[requestedSlug] || null;
+const initialMode = activeRoute?.mode || 'json';
+const slugBasedControls = Boolean(activeRoute && activeRoute?.mode);
+let mode = initialMode;
+
+  let doc = structuredClone(PRESETS.appConfig);
+  let baseline = structuredClone(doc);
+  let docBaseName = 'project';
+  let filterQuery = '';
+  let prettyOut = true;
+  let sortKeys = false;
+  let activeTab = 0;
+  let editorApi = null;
+  let undoStack = [];
+  let redoStack = [];
+  let historyLog = [];
+
+  const cfg = () => MODES[mode] || MODES.json;
+  const cleanBase = name => (name || 'project')
+    .replace(/\.(schema\.json|flat\.json|min\.json|json|ya?ml)$/i, '')
+    .trim() || 'project';
+  const fileName = () => `${cleanBase(docBaseName)}.${cfg().ext}`;
+
+  const bFile = UI.createBadge($('top-badges'), { text: fileName(), variant: 'primary' });
+  const bKeys = UI.createBadge($('top-badges'), { text: '0 keys', variant: 'default' });
+  const bSize = UI.createBadge($('top-badges'), { text: '0 B', variant: 'default' });
+  const bStatus = UI.createBadge($('editor-meta'), { text: 'Synced', variant: 'success' });
+  const bOutMeta = UI.createBadge($('out-meta'), { text: 'JSON', variant: 'default' });
+
+  const countKeys = obj => {
+    let n = 0;
+    const walk = v => {
+      if (!v || typeof v !== 'object') return;
+      if (Array.isArray(v)) v.forEach(walk);
+      else Object.values(v).forEach(x => { n++; walk(x); });
+    };
+    walk(obj);
+    return n;
+  };
+
+  const sortDeep = v => {
+    if (Array.isArray(v)) return v.map(sortDeep);
+    if (v && typeof v === 'object') {
+      return Object.keys(v).sort().reduce((a, k) => ((a[k] = sortDeep(v[k])), a), {});
+    }
+    return v;
+  };
+
+  const filterObj = (obj, q) => {
+    if (!q) return obj;
+    const needle = q.toLowerCase();
+    const walk = v => {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+      const out = {};
+      Object.entries(v).forEach(([k, val]) => {
+        const hit = k.toLowerCase().includes(needle) || (typeof val === 'object' ? JSON.stringify(val) : String(val)).toLowerCase().includes(needle);
+        if (val && typeof val === 'object' && !Array.isArray(val)) {
+          const sub = walk(val);
+          if (hit || Object.keys(sub).length) out[k] = hit ? val : sub;
+        } else if (hit) out[k] = val;
+      });
+      return out;
+    };
+    return walk(obj);
+  };
+
+  const flattenObj = (obj, prefix = '', out = {}) => {
+    Object.entries(obj || {}).forEach(([k, v]) => {
+      const p = prefix ? `${prefix}.${k}` : k;
+      if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length) flattenObj(v, p, out);
+      else out[p] = v;
+    });
+    return out;
+  };
+
+  const unflattenObj = flat => {
+    const out = {};
+    Object.entries(flat || {}).forEach(([path, val]) => {
+      const parts = path.split('.');
+      let cur = out;
+      for (let i = 0; i < parts.length; i++) {
+        const key = parts[i];
+        if (i === parts.length - 1) {
+          cur[key] = val;
+        } else {
+          if (!cur[key] || typeof cur[key] !== 'object' || Array.isArray(cur[key])) cur[key] = {};
+          cur = cur[key];
+        }
+      }
+    });
+    return out;
+  };
+
+  const sampleFromSchema = schemaNode => {
+    if (!schemaNode || typeof schemaNode !== 'object') return '';
+    const t = schemaNode.type;
+    if (t === 'object' || schemaNode.properties) {
+      const obj = {};
+      Object.entries(schemaNode.properties || {}).forEach(([k, v]) => {
+        obj[k] = sampleFromSchema(v);
+      });
+      return obj;
+    }
+    if (t === 'array') {
+      return schemaNode.items ? [sampleFromSchema(schemaNode.items)] : [];
+    }
+    if (t === 'number' || t === 'integer') return 0;
+    if (t === 'boolean') return false;
+    return '';
+  };
+
+  const parseScalar = rawVal => {
+    const s = rawVal.trim();
+    if (s === 'true') return true;
+    if (s === 'false') return false;
+    if (s === 'null' || s === '~') return null;
+    if (s === '[]') return [];
+    if (s === '{}') return {};
+    if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+    if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+      try { return JSON.parse(s.startsWith("'") ? `"${s.slice(1, -1).replace(/"/g, '\\"')}"` : s); }
+      catch { return s.slice(1, -1); }
+    }
+    return s;
+  };
+
+  const parseYamlSimple = text => {
+    const lines = text.replace(/\r\n/g, '\n').split('\n').filter(l => l.trim() && !l.trim().startsWith('#'));
+    if (!lines.length) return {};
+    const root = {};
+    const stack = [{ indent: -1, ref: root, key: null }];
+
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i];
+      const indent = raw.match(/^\s*/)[0].length;
+      const body = raw.trim();
+
+      while (stack.length > 1 && indent <= stack[stack.length - 1].indent) stack.pop();
+      const top = stack[stack.length - 1];
+
+      if (body.startsWith('- ')) {
+        const itemStr = body.slice(2).trim();
+        if (!Array.isArray(top.ref)) {
+          const arr = [];
+          if (top.key !== null && top.parent && typeof top.parent === 'object') top.parent[top.key] = arr;
+          top.ref = arr;
+        }
+        top.ref.push(parseScalar(itemStr));
+        continue;
+      }
+
+      const colonIdx = body.indexOf(':');
+      if (colonIdx === -1) throw new Error(`Invalid YAML line ${i + 1}: ${body}`);
+      const key = body.slice(0, colonIdx).trim();
+      const rest = body.slice(colonIdx + 1).trim();
+      const target = Array.isArray(top.ref) ? null : top.ref;
+      if (!target) throw new Error(`Unexpected mapping on line ${i + 1}`);
+
+      if (rest === '') {
+        const nextLine = lines[i + 1] || '';
+        const nextIndent = nextLine.match(/^\s*/)[0].length;
+        const nextTrim = nextLine.trim();
+        const container = (nextIndent > indent && nextTrim.startsWith('- ')) ? [] : {};
+        target[key] = container;
+        stack.push({ indent, ref: container, key, parent: target });
+      } else {
+        target[key] = parseScalar(rest);
+      }
+    }
+    return root;
+  };
+
+  const normalizeImportedObject = (raw, fileHint = '') => {
+    const lowerHint = fileHint.toLowerCase();
+    const trimmed = raw.trim();
+
+    if (lowerHint.endsWith('.yaml') || lowerHint.endsWith('.yml') || (!trimmed.startsWith('{') && !trimmed.startsWith('['))) {
+      const yObj = parseYamlSimple(trimmed);
+      if (!yObj || typeof yObj !== 'object' || Array.isArray(yObj)) {
+        throw new Error('Root must be a mapping/object');
+      }
+      return yObj;
+    }
+
+    const parsed = JSON.parse(trimmed);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Root must be an object { ... }');
+    }
+
+    if (lowerHint.endsWith('.schema.json') || (parsed.$schema && parsed.type === 'object' && parsed.properties && typeof parsed.properties === 'object')) {
+      return sampleFromSchema(parsed);
+    }
+
+    if (lowerHint.endsWith('.flat.json')) {
+      return unflattenObj(parsed);
+    }
+
+    const keys = Object.keys(parsed);
+    if (keys.length && keys.every(k => k.includes('.')) && !Object.values(parsed).some(v => v && typeof v === 'object')) {
+      return unflattenObj(parsed);
+    }
+
+    return parsed;
+  };
+
+  const inferSchema = val => {
+    if (Array.isArray(val)) return { type: 'array', items: val.length ? inferSchema(val[0]) : { type: 'string' } };
+    if (val !== null && typeof val === 'object') {
+      const properties = {};
+      Object.entries(val).forEach(([k, v]) => { properties[k] = inferSchema(v); });
+      return { type: 'object', properties };
+    }
+    return { type: typeof val };
+  };
+
+  const toYaml = (val, indent = 0) => {
+    const pad = '  '.repeat(indent);
+    if (Array.isArray(val)) {
+      if (!val.length) return '[]';
+      return val.map(x => typeof x === 'object' && x !== null ? `${pad}-\n${toYaml(x, indent + 1)}` : `${pad}- ${JSON.stringify(x)}`).join('\n');
+    }
+    if (val && typeof val === 'object') {
+      const entries = Object.entries(val);
+      if (!entries.length) return '{}';
+      return entries.map(([k, v]) => (v && typeof v === 'object' ? `${pad}${k}:\n${toYaml(v, indent + 1)}` : `${pad}${k}: ${typeof v === 'string' ? JSON.stringify(v) : String(v)}`)).join('\n');
+    }
+    return String(val);
+  };
+
+  const computeDiff = (a, b) => {
+    const fa = flattenObj(a), fb = flattenObj(b);
+    const lines = [...new Set([...Object.keys(fa), ...Object.keys(fb)])].flatMap(k => {
+      if (!(k in fa)) return [`+ ${k}: ${JSON.stringify(fb[k])}`];
+      if (!(k in fb)) return [`- ${k}: ${JSON.stringify(fa[k])}`];
+      return JSON.stringify(fa[k]) !== JSON.stringify(fb[k]) ? [`~ ${k}: ${JSON.stringify(fa[k])} -> ${JSON.stringify(fb[k])}`] : [];
+    });
+    return lines.length ? lines.join('\n') : '';
+  };
+
+  const targetObj = () => sortKeys ? sortDeep(doc) : doc;
+  const fmtJSON = () => JSON.stringify(targetObj(), null, prettyOut ? 2 : 0);
+  const fmtSchema = () => JSON.stringify({ $schema: 'https://json-schema.org/draft/2020-12/schema', ...inferSchema(targetObj()) }, null, prettyOut ? 2 : 0);
+  const fmtFlat = () => JSON.stringify(flattenObj(targetObj()), null, prettyOut ? 2 : 0);
+  const fmtYAML = () => toYaml(targetObj());
+  const fmtMinify = () => JSON.stringify(targetObj());
+  const fmtDiff = () => computeDiff(baseline, doc);
+
+  const activeOutput = () => {
+    if (mode === 'schema') return fmtSchema();
+    if (mode === 'flat') return fmtFlat();
+    if (mode === 'yaml') return fmtYAML();
+    if (mode === 'minify') return fmtMinify();
+    return fmtJSON();
+  };
+
+  const logEdit = label => {
+    historyLog.unshift({ time: new Date().toLocaleTimeString(), label, keys: Object.keys(doc).length });
+    if (historyLog.length > 30) historyLog.pop();
+  };
+
+  function updateChrome() {
+    const c = cfg();
+    document.title = c.title;
+    $('app-title').textContent = c.title;
+    $('out-title').textContent = c.outTitle;
+    bOutMeta.setText(c.badge);
+    const raw = activeOutput();
+    const bytes = new Blob([raw]).size;
+    bFile.setText(fileName());
+    bKeys.setText(`${countKeys(doc)} keys`);
+    bSize.setText(bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
+  }
+
+  function pushUndo() {
+    undoStack.push(structuredClone(doc));
+    if (undoStack.length > 25) undoStack.shift();
+    redoStack = [];
+  }
+
+  function setMode(nextMode) {
+    const m = MODES[nextMode] ? nextMode : 'json';
+    if (mode === m) return;
+    mode = m;
+    const idx = TAB_MODES.indexOf(m);
+    if (idx !== -1) activeTab = idx;
+    applyUI();
+  }
+
+  function downloadText(text, defaultName, mime) {
+    UI.promptDownload({
+      title: 'Export',
+      message: 'Filename:',
+      defaultName,
+      confirmText: 'Download',
+      onConfirm: name => {
+        const url = URL.createObjectURL(new Blob([text], { type: mime }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+        UI.toast({ title: 'Downloaded', message: name, type: 'success' });
+      }
+    });
+  }
+
+  function makeCodeView(text, emptyMsg, dlName, mime) {
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    if (!text) {
+      const pre = document.createElement('pre');
+      pre.className = 'pre';
+      pre.style.paddingTop = '.65rem';
+      pre.textContent = emptyMsg;
+      wrap.appendChild(pre);
+      return wrap;
+    }
+    const act = document.createElement('div');
+    act.className = 'code-act';
+    const copySlot = document.createElement('div');
+    const expSlot = document.createElement('div');
+    act.append(copySlot, expSlot);
+
+    UI.createButton(copySlot, {
+      label: 'Copy',
+      variant: 'secondary',
+      onClick: () => {
+        navigator.clipboard?.writeText(text);
+        UI.toast({ title: 'Copied', message: 'Copied to clipboard', type: 'success' });
+      }
+    });
+    UI.createButton(expSlot, {
+      label: 'Export',
+      variant: 'primary',
+      onClick: () => downloadText(text, dlName, mime)
+    });
+
+    const pre = document.createElement('pre');
+    pre.className = 'pre';
+    pre.textContent = text;
+    wrap.append(act, pre);
+    return wrap;
+  }
+
+  let slugTab = 0;
+
+  function renderTabs() {
+    const host = $('tabs-host');
+    host.innerHTML = '';
+    const base = cleanBase(docBaseName);
+    const hasData = Object.keys(doc).length > 0;
+
+    const histWrap = document.createElement('div');
+    histWrap.className = 'hist';
+    if (!historyLog.length) {
+      const emp = document.createElement('div');
+      emp.className = 'muted';
+      emp.textContent = 'No edits recorded yet.';
+      histWrap.appendChild(emp);
+    } else {
+      historyLog.forEach(item => {
+        const r = document.createElement('div');
+        r.className = 'h-row';
+        const l = document.createElement('span'); l.textContent = item.label;
+        const m = document.createElement('span'); m.className = 'muted'; m.textContent = `${item.keys} root keys · ${item.time}`;
+        r.append(l, m);
+        histWrap.appendChild(r);
+      });
+    }
+
+    const modeTabMap = {
+      json:   { title: 'Live JSON',  content: makeCodeView(hasData ? fmtJSON() : '', 'Empty.', `${base}.json`, 'application/json;charset=utf-8') },
+      schema: { title: 'Schema',     content: makeCodeView(hasData ? fmtSchema() : '', 'Empty.', `${base}.schema.json`, 'application/json;charset=utf-8') },
+      flat:   { title: 'Flattened',  content: makeCodeView(hasData ? fmtFlat() : '', 'Empty.', `${base}.flat.json`, 'application/json;charset=utf-8') },
+      yaml:   { title: 'YAML',       content: makeCodeView(hasData ? fmtYAML() : '', 'Empty.', `${base}.yaml`, 'text/yaml;charset=utf-8') },
+      minify: { title: 'Minified JSON', content: makeCodeView(hasData ? fmtMinify() : '', 'Empty.', `${base}.min.json`, 'application/json;charset=utf-8') }
+    };
+
+    const tabsData = !slugBasedControls
+      ? [
+          modeTabMap.json,
+          modeTabMap.schema,
+          modeTabMap.flat,
+          modeTabMap.yaml,
+          modeTabMap.minify,
+          { title: 'Diff', content: makeCodeView(fmtDiff(), 'No changes.', `${base}.diff.txt`, 'text/plain;charset=utf-8') },
+          { title: 'History', content: histWrap }
+        ]
+      : [
+          modeTabMap[mode] || modeTabMap.json,
+          { title: 'Diff', content: makeCodeView(fmtDiff(), 'No changes.', `${base}.diff.txt`, 'text/plain;charset=utf-8') },
+          { title: 'History', content: histWrap }
+        ];
+
+    UI.createTabs(host, {
+      index: !slugBasedControls ? activeTab : slugTab,
+      onChange: idx => {
+        if (slugBasedControls) {
+          slugTab = idx;
+          updateChrome();
+          renderTabs();
+          return;
+        }
+        activeTab = idx;
+        const nextMode = TAB_MODES[idx];
+        if (nextMode && nextMode !== mode) {
+          mode = nextMode;
+          applyUI();
+        } else {
+          updateChrome();
+          renderTabs();
+        }
+      },
+      tabs: tabsData
+    });
+  }
+
+  function refresh() {
+    updateChrome();
+    renderTabs();
+  }
+
+  function commit(next, label) {
+    pushUndo();
+    doc = structuredClone(next);
+    logEdit(label);
+    mountEditor();
+    refresh();
+    bStatus.setText('Updated');
+    bStatus.setVariant('success');
+  }
+
+  function mountEditor() {
+    editorApi?.destroy?.();
+    editorApi = UI.createJSON($('editor-host'), {
+      label: fileName(),
+      value: filterObj(doc, filterQuery),
+      editable: !filterQuery,
+      crud: !filterQuery,
+      rootAccordion: true,
+      /*defaultOpen: true,*/
+      wrap: true,
+      onChange: next => {
+        if (filterQuery) return;
+        pushUndo();
+        doc = structuredClone(next);
+        logEdit('Field edited');
+        bStatus.setText('Modified');
+        bStatus.setVariant('primary');
+        refresh();
+      }
+    });
+  }
+
+  function parseAndLoadText(raw, name = 'imported.json', note = 'Loaded file') {
+    try {
+      const obj = normalizeImportedObject(raw, name);
+      docBaseName = cleanBase(name);
+      baseline = structuredClone(obj);
+      commit(obj, note);
+      buildControls();
+      UI.toast({ title: 'Loaded', message: fileName(), type: 'success' });
+      return true;
+    } catch (err) {
+      UI.toast({ title: 'Parse Error', message: err.message, type: 'error' });
+      return false;
+    }
+  }
+
+  function stepHistory(fromStack, toStack, verb) {
+    if (!fromStack.length) return UI.toast({ title: verb, message: 'Nothing to do', type: 'info' });
+    toStack.push(structuredClone(doc));
+    doc = structuredClone(fromStack.pop());
+    logEdit(verb);
+    mountEditor();
+    refresh();
+  }
+
+  function buildControls() {
+    ['file-slot', 'select-row', 'search-row', 'btn-row', 'sw-row'].forEach(id => { $(id).innerHTML = ''; });
+
+    UI.createFileDropzone($('file-slot'), {
+      label: '',
+      accept: '.json,.yaml,.yml,application/json,text/yaml,text/plain',
+      placeholder: 'Drop JSON, Schema, Flat, or YAML file',
+      onChange: async file => file && parseAndLoadText(await file.text(), file.name, `Loaded ${file.name}`)
+    });
+
+    const presetSlot = document.createElement('div');
+    const actionSlot = document.createElement('div');
+    $('select-row').append(presetSlot, actionSlot);
+
+    const presetSel = UI.createSelect(presetSlot, {
+      label: 'Templates',
+      placeholder: 'Select template...',
+      options: [
+        { label: 'App Config', value: 'appConfig' },
+        { label: 'API Payload', value: 'apiPayload' },
+        { label: 'User Profile', value: 'userProfile' },
+        { label: 'Blank Object', value: 'empty' }
+      ],
+      onChange: v => {
+        if (!v || !PRESETS[v]) return;
+        docBaseName = v;
+        baseline = structuredClone(PRESETS[v]);
+        commit(PRESETS[v], `Template: ${v}`);
+        buildControls();
+        presetSel.setValue('', true);
+      }
+    });
+
+    const actionSel = UI.createSelect(actionSlot, {
+      label: 'Actions',
+      placeholder: 'Select action...',
+      options: [
+        { label: 'Sort Keys A→Z', value: 'sort_az' },
+        { label: 'Set Diff Baseline', value: 'baseline' }
+      ],
+      onChange: v => {
+        if (!v) return;
+        if (v === 'sort_az') commit(sortDeep(doc), 'Sorted keys A→Z');
+        else if (v === 'baseline') {
+          baseline = structuredClone(doc);
+          refresh();
+          UI.toast({ title: 'Baseline Updated', message: 'Current state set as baseline', type: 'info' });
+        }
+        actionSel.setValue('', true);
+      }
+    });
+
+    const filterSlot = document.createElement('div');
+    const nameSlot = document.createElement('div');
+    $('search-row').append(filterSlot, nameSlot);
+
+    UI.createInput(filterSlot, {
+      label: 'Filter',
+      value: filterQuery,
+      placeholder: 'Search keys or values...',
+      showClear: true,
+      onChange: v => {
+        filterQuery = v.trim();
+        mountEditor();
+        bStatus.setText(filterQuery ? 'Filtered (Read-only)' : 'Synced');
+        bStatus.setVariant(filterQuery ? 'primary' : 'success');
+      }
+    });
+
+    UI.createInput(nameSlot, {
+      label: 'Document Name',
+      value: fileName(),
+      placeholder: `project.${cfg().ext}`,
+      onChange: v => {
+        docBaseName = cleanBase(v);
+        updateChrome();
+        mountEditor();
+      }
+    });
+
+    [
+      ['Undo', 'outline', () => stepHistory(undoStack, redoStack, 'Undo')],
+      ['Redo', 'outline', () => stepHistory(redoStack, undoStack, 'Redo')],
+      ['Reset', 'outline', () => {
+        UI.modal({
+          title: 'Reset',
+          message: 'Restore default data and reset controls?',
+          confirmText: 'Reset',
+          cancelText: 'Cancel',
+          onConfirm: () => {
+            mode = initialMode;docBaseName = 'project';
+            filterQuery = '';prettyOut = true;sortKeys = false;
+            undoStack = [];redoStack = [];historyLog = [];
+            doc = structuredClone(PRESETS.appConfig);
+            baseline = structuredClone(doc);
+            syncTabState(); updateChrome(); buildControls(); mountEditor(); refresh();
+            UI.toast({ title: 'Reset', message: 'Workspace restored', type: 'info' });
+          }
+
+        });
+      }]
+    ].forEach(([label, variant, onClick]) => {
+      const slot = document.createElement('div');
+      $('btn-row').appendChild(slot);
+      UI.createButton(slot, { label, variant, onClick });
+    });
+
+    [
+      ['Pretty Print', prettyOut, v => { prettyOut = v; refresh(); }],
+      ['Sort Keys', sortKeys, v => { sortKeys = v; refresh(); }]
+    ].forEach(([label, checked, onChange]) => {
+      const slot = document.createElement('div');
+      $('sw-row').appendChild(slot);
+      UI.createSwitch(slot, { label, checked, onChange });
+    });
+  }
+
+  function syncTabState() {
+    const idx = TAB_MODES.indexOf(mode);
+    if (idx !== -1) activeTab = idx;
+  }
+
+  function applyUI() {
+    syncTabState();
+    updateChrome();
+    buildControls();
+    mountEditor();
+    renderTabs();
+  }
+
+  window.setStudioMode = setMode;
+  applyUI();
+})();
+</script>
+</body>
+</html>

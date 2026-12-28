@@ -1,0 +1,12 @@
+{
+  "title": "API Mock & Webhook Payload Tester",
+  "description": "Simulate REST endpoints and webhook payloads with custom HTTP status codes, headers, response delays, and JSON bodies.",
+  "keywords": [
+    "api mock tester",
+    "api mock tester online",
+    "api utility",
+    "bundle: api-mock-tester",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🔌"
+}

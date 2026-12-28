@@ -1,0 +1,12 @@
+{
+  "title": "Roman Numeral Converter",
+  "description": "Convert integers to Roman numerals and decode Roman strings with validation checks.",
+  "keywords": [
+    "roman numeral converter",
+    "roman numeral converter online",
+    "roman utility",
+    "bundle: roman-numeral-converter",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🏛"
+}

@@ -1,0 +1,12 @@
+{
+  "title": "XML Minifier (Code Formatter & Minifier)",
+  "description": "Remove unnecessary inter-tag whitespace and blank lines from XML documents while preserving structure.",
+  "keywords": [
+    "xml minifier",
+    "xml minifier online",
+    "xml utility",
+    "bundle: code-formatter,code-minifier,json-formatter,json-minifier,xml-formatter,xml-minifier,css-formatter,css-minifier",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

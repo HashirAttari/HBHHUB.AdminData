@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slug Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <script src="./dist/auto-ls.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 0.75rem;
+      overflow-x: hidden;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.75rem; }
+    .header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem;
+      background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.75rem 0.95rem;
+    }
+    .header h1 { font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 0.45rem; }
+    .header p { font-size: 0.8rem; color: hsl(var(--muted-foreground)); margin-top: 0.1rem; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; font-size: .6rem; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; align-items: start; }
+    @media (max-width: 800px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+    .card {
+      background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+      padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.65rem; min-width: 0;
+    }
+    .card-title {
+      font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding-bottom: 0.45rem; border-bottom: 1px solid hsl(var(--border));
+    }
+    .ctrl-stack { display: flex; flex-direction: column; gap: 0.6rem; }
+    .ctrl-stack > div { min-width: 0; }
+    .slug-box, .batch-row {
+      background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+      padding: 0.5rem 0.65rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0;
+    }
+    .batch-list { display: flex; flex-direction: column; gap: 0.45rem; }
+    .slug-text, .batch-text { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
+    .slug-url, .batch-src {
+      font-size: 0.72rem; color: hsl(var(--muted-foreground)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .slug-value, .batch-slug {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem; font-weight: 700; color: hsl(var(--primary)); word-break: break-all;
+    }
+    .meta-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+    .meta-cell { background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.5rem 0.65rem; }
+    .meta-cell span { display: block; font-size: 0.72rem; color: hsl(var(--muted-foreground)); }
+    .meta-cell strong { font-size: 0.88rem; font-weight: 700; }
+    #historySlot [data-accordion-header], #historySlot .ui-accordion-header, #historySlot button[aria-expanded] {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; min-width: 0;
+    }
+    #historySlot [data-accordion-header] > *:first-child, #historySlot .ui-accordion-header > *:first-child, #historySlot button[aria-expanded] > *:first-child {
+      flex: 1 1 auto; min-width: 0; overflow: hidden;
+    }
+    #historySlot [data-accordion-header] > *:last-child, #historySlot .ui-accordion-header > *:last-child, #historySlot button[aria-expanded] > *:last-child {
+      flex: 0 0 auto; flex-shrink: 0; min-width: fit-content;
+    }
+    .acc-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex: 1 1 auto; width: auto; min-width: 0; }
+    .acc-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+    .acc-del { flex: 0 0 auto; flex-shrink: 0; margin-left: auto; }
+    .acc-del button { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+    .acc-body { display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.8rem; }
+    .acc-slug {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.78rem;
+      word-break: break-all; background: hsl(var(--background)); border: 1px solid hsl(var(--border));
+      padding: 0.4rem 0.55rem; border-radius: calc(var(--radius) * 0.75);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div>
+        <h1>🔗 Slug Generator</h1>
+        <p>Convert titles, headings, and phrases into clean, SEO-friendly URL slugs.</p>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+    <div id="alertSlot"></div>
+    <div class="grid">
+      <section class="card">
+        <div class="card-title"><span>⚙️ Source & Rules</span><span id="modeBadge"></span></div>
+        <div id="controlsSlot"></div>
+      </section>
+      <section class="card">
+        <div class="card-title"><span>✨ Generated Slug</span><span id="lengthBadge"></span></div>
+        <div id="outputSlot"></div>
+        <div id="copyBtnSlot"></div>
+        <div class="meta-row" id="statsSlot"></div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="card-title"><span>🕘 Saved Slugs</span><span id="savedCountBadge"></span></div>
+      <div id="historySlot"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const STOP_WORDS = new Set(['a','an','the','and','or','but','for','nor','on','at','to','from','by','in','of','with','is','are','was','were','be','been','as','into']);
+      const DEFAULT_BATCH_TAGS = ['10 Tips for Clean UI', 'How to Optimize SVG Icons', 'SEO Checklist for Developers'];
+      const $ = (id) => document.getElementById(id);
+      const SAVED_SLUGS_KEY = 'slug_generator_saved_v1';
+      let skipSavedRebuild = false;
+
+      const savedLS = createStorage(SAVED_SLUGS_KEY, [], (next) => {
+        state.saved = Array.isArray(next) ? next.map(item => ({ ...item })) : [];
+        if (!skipSavedRebuild) renderSaved();
+      });
+
+      const state = {
+        mode: 'single', sourceText: 'Building Fast, Zero-Dependency Web Tools in 2026!',
+        batchTags: [...DEFAULT_BATCH_TAGS], separator: '-', maxLength: 75,
+        lowercase: true, stripDiacritics: true, removeStopWords: false,
+        prefix: 'blog/', headerNodes: [], saved: savedLS.value.map(item => ({ ...item }))
+      };
+
+      const extractVal = (v) => (v && typeof v === 'object' ? (v.value ?? v.id ?? '') : v);
+      const cleanPrefix = () => String(state.prefix || '').replace(/^\/+|\/+$/g, '');
+
+      function normalizeText(str) {
+        let out = String(str || '');
+        if (state.stripDiacritics) out = out.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+        out = out.replace(/['’]/g, '').replace(/[^a-zA-Z0-9]+/g, ' ').trim();
+        let words = out.split(/\s+/).filter(Boolean);
+        if (state.removeStopWords && words.length > 1) {
+          const f = words.filter(w => !STOP_WORDS.has(w.toLowerCase()));
+          if (f.length) words = f;
+        }
+        const sep = state.separator === 'none' ? '' : state.separator;
+        let slug = words.join(sep);
+        if (state.lowercase) slug = slug.toLowerCase();
+        if (state.maxLength > 0 && slug.length > state.maxLength) {
+          slug = slug.slice(0, state.maxLength);
+          if (sep) {
+            const lastSep = slug.lastIndexOf(sep);
+            if (lastSep > Math.floor(state.maxLength * 0.6)) slug = slug.slice(0, lastSep);
+            slug = slug.replace(new RegExp(`^\\${sep}+|\\${sep}+$`, 'g'), '');
+          }
+        }
+        return slug;
+      }
+
+      const getBatchEntries = () => state.batchTags.map(src => ({ source: src, slug: normalizeText(src) })).filter(e => e.slug.length > 0);
+      const getSlugs = () => (state.mode === 'single' ? (normalizeText(state.sourceText) ? [normalizeText(state.sourceText)] : []) : getBatchEntries().map(e => e.slug));
+
+      function copyValue(text, label) {
+        if (!text) return UILib.toast({ title: 'Nothing to Copy', message: 'Generate a slug first.', type: 'info' });
+        navigator.clipboard?.writeText(text).catch(() => {});
+        UILib.toast({ title: 'Copied', message: label || text, type: 'success' });
+      }
+
+      function fixAccordionFlex(slot) {
+        slot.querySelectorAll('.acc-row').forEach(row => {
+          let el = row.parentElement;
+          while (el && el !== slot) {
+            if (getComputedStyle(el).display.includes('flex')) {
+              el.style.cssText += ';justify-content:space-between;align-items:center;gap:0.5rem;width:100%;';
+              Array.from(el.children).forEach(ch => {
+                if (ch === row || ch.contains(row)) { ch.style.flex = '1 1 auto'; ch.style.minWidth = '0'; ch.style.overflow = 'hidden'; }
+                else { ch.style.flex = '0 0 auto'; ch.style.flexShrink = '0'; ch.style.minWidth = 'fit-content'; }
+              });
+              break;
+            }
+            el = el.parentElement;
+          }
+        });
+      }
+
+      function renderOutput() {
+        const alertSlot = $('alertSlot'); alertSlot.innerHTML = '';
+        const pfx = cleanPrefix(), isBatch = state.mode === 'batch';
+        const batchEntries = getBatchEntries(), slugs = getSlugs(), primary = slugs[0] || '';
+        const primaryFull = pfx ? `${pfx}/${primary}` : primary;
+
+        $('modeBadge').innerHTML = ''; $('lengthBadge').innerHTML = '';
+        UILib.createBadge($('modeBadge'), { text: isBatch ? `Batch (${batchEntries.length})` : 'Single', variant: 'primary' });
+        UILib.createBadge($('lengthBadge'), { text: isBatch ? `${batchEntries.length} slugs` : `${primary.length} chars`, variant: slugs.length ? 'success' : 'danger' });
+
+        const outSlot = $('outputSlot'); outSlot.innerHTML = '';
+        if (!isBatch) {
+          const box = document.createElement('div'); box.className = 'slug-box';
+          const txt = document.createElement('div'); txt.className = 'slug-text';
+          txt.innerHTML = `<span class="slug-url">https://example.com/${pfx ? pfx + '/' : ''}</span><span class="slug-value">${primary || '(empty — enter text on the left)'}</span>`;
+          const cp = document.createElement('div');
+          UILib.createButton(cp, { label: '📋', variant: 'outline', onClick: () => copyValue(primaryFull, primaryFull) });
+          box.append(txt, cp); outSlot.appendChild(box);
+        } else if (!batchEntries.length) {
+          outSlot.innerHTML = `<div class="slug-box"><div class="slug-text"><span class="slug-url">https://example.com/${pfx ? pfx + '/' : ''}</span><span class="slug-value">(no batch items — add tags on the left)</span></div></div>`;
+        } else {
+          const list = document.createElement('div'); list.className = 'batch-list';
+          batchEntries.forEach(entry => {
+            const fullPath = pfx ? `${pfx}/${entry.slug}` : entry.slug;
+            const row = document.createElement('div'); row.className = 'batch-row';
+            const txt = document.createElement('div'); txt.className = 'batch-text';
+            txt.innerHTML = `<span class="batch-src">${entry.source}</span><span class="batch-slug">${fullPath}</span>`;
+            const cp = document.createElement('div');
+            UILib.createButton(cp, { label: '📋', variant: 'outline', onClick: () => copyValue(fullPath, fullPath) });
+            row.append(txt, cp); list.appendChild(row);
+          });
+          outSlot.appendChild(list);
+        }
+
+        const copyBtnSlot = $('copyBtnSlot'); copyBtnSlot.innerHTML = '';
+        if (isBatch) {
+          UILib.createButton(copyBtnSlot, {
+            label: '📋 Copy All Batch Slugs', variant: 'primary',
+            onClick: () => copyValue(slugs.map(s => (pfx ? `${pfx}/${s}` : s)).join('\n'), `Copied ${slugs.length} slug(s).`)
+          });
+        }
+
+        if (!slugs.length) UILib.createAlert(alertSlot, { title: 'Empty Input', message: 'Provide text or batch items to generate valid slugs.', type: 'warning' });
+
+        const statsSlot = $('statsSlot'); statsSlot.innerHTML = '';
+        const wordCount = primary ? primary.split(state.separator === 'none' ? /\s+/ : (state.separator || '-')).filter(Boolean).length : 0;
+        [{ label: isBatch ? 'Generated Count' : 'Slug Tokens', val: isBatch ? String(batchEntries.length) : String(wordCount) }, { label: 'Max Limit', val: `${state.maxLength} chars` }].forEach(st => {
+          const cell = document.createElement('div'); cell.className = 'meta-cell';
+          cell.innerHTML = `<span>${st.label}</span><strong>${st.val}</strong>`;
+          statsSlot.appendChild(cell);
+        });
+      }
+
+      function renderSaved() {
+        const slugs = getSlugs();
+        $('savedCountBadge').innerHTML = '';
+        UILib.createBadge($('savedCountBadge'), { text: `${state.saved.length} Saved`, variant: 'primary' });
+
+        const slot = $('historySlot'); slot.innerHTML = ''; state.headerNodes = [];
+        if (!state.saved.length) {
+          return UILib.createAlert(slot, { title: 'No Saved Slugs', message: slugs.length ? 'Use "Save Slug" in the header to bookmark generated slugs.' : 'Generate and save slugs to keep a session list.', type: 'info' });
+        }
+
+        const items = state.saved.map((item, idx) => {
+          const row = document.createElement('div'); row.className = 'acc-row';
+          const lbl = document.createElement('span'); lbl.className = 'acc-label'; lbl.textContent = `${item.slug} — ${item.source}`;
+          state.headerNodes[idx] = lbl;
+
+          const rm = document.createElement('div'); rm.className = 'acc-del';
+          rm.addEventListener('click', e => e.stopPropagation());
+          UILib.createButton(rm, { label: '🗑️', onClick: () => { savedLS.set(prev => prev.filter((_, i) => i !== idx)); UILib.toast({ title: 'Removed', message: 'Slug removed.', type: 'info' }); } });
+          row.append(lbl, rm);
+
+          const body = document.createElement('div'); body.className = 'acc-body';
+          UILib.createInput(body, { 
+            label: 'Label / Source Note', type: 'text', value: item.source, 
+            onChange: val => {
+              item.source = extractVal(val) || 'Saved Slug';
+              lbl.textContent = `${item.slug} — ${item.source}`;
+              skipSavedRebuild = true;
+              try { Store.set(SAVED_SLUGS_KEY,state.saved.map((entry, i) => (i === idx ? { ...entry, source: item.source } : entry))); } 
+              finally { skipSavedRebuild = false; }
+            }
+          });
+          const slugBox = document.createElement('div'); slugBox.className = 'acc-slug'; slugBox.textContent = item.fullPath;
+          const btnWrap = document.createElement('div');
+          UILib.createButton(btnWrap, { label: '📋 Copy Path', variant: 'outline', onClick: () => copyValue(item.fullPath, item.fullPath) });
+          body.append(slugBox, btnWrap);
+          return { title: row, content: body };
+        });
+
+        UILib.createAccordion(slot, items);
+        fixAccordionFlex(slot);
+      }
+
+      function buildDynamicInput(container) {
+        container.innerHTML = '';
+        const w = document.createElement('div'); container.appendChild(w);
+        if (state.mode === 'single') {
+          UILib.createInput(w, {
+            label: 'Source Text / Title', type: 'text', placeholder: 'Type a title or phrase...', value: state.sourceText,
+            onChange: val => { state.sourceText = extractVal(val); renderOutput(); }
+          });
+          return;
+        }
+
+        const tagCtrl = UILib.createTagInput(w, {
+          label: 'Batch Titles (press Enter after each)',
+          tags: [...state.batchTags],
+          placeholder: 'Add title and press Enter...',
+          onChange: tags => {
+            state.batchTags = Array.isArray(tags) ? tags : [];
+            renderOutput();
+            setTimeout(() => {
+              const nextInp = tagCtrl.el.querySelector('input');
+              if (nextInp) nextInp.focus();
+            }, 0);
+          }
+        });
+      }
+
+      function buildControls() {
+        const slot = $('controlsSlot'); slot.innerHTML = ''; slot.className = 'ctrl-stack';
+        const divs = Array.from({ length: 8 }, () => document.createElement('div'));
+        const [lenWrap, sepWrap, prefixWrap, lowerWrap, accentWrap, stopWrap, modeWrap, inputSlot] = divs;
+        inputSlot.className = 'ctrl-stack';
+        slot.append(...divs);
+        UILib.createSelect(sepWrap, { label: 'Word Separator', options: [{ label: 'Hyphen (-)', value: '-' }, { label: 'Underscore (_)', value: '_' }, { label: 'Dot (.)', value: '.' }, { label: 'None (joined)', value: 'none' }], value: state.separator, searchable: false, showClear: false, onChange: val => { const v = extractVal(val); if (v) { state.separator = v; renderOutput(); } } });
+        UILib.createInput(prefixWrap, { label: 'URL Path Prefix (Optional)', type: 'text', placeholder: 'e.g. blog/ or articles/', value: state.prefix, onChange: val => { state.prefix = extractVal(val); renderOutput(); } });
+        UILib.createSlider(lenWrap, { label: 'Max Slug Length', min: 15, max: 150, step: 5, value: state.maxLength, suffix: ' chars', onChange: val => { state.maxLength = Number(extractVal(val)) || 75; renderOutput(); } });
+        UILib.createSwitch(lowerWrap, { label: 'Force lowercase characters', checked: state.lowercase, onChange: chk => { state.lowercase = Boolean(extractVal(chk)); renderOutput(); } });
+        UILib.createSwitch(accentWrap, { label: 'Transliterate / strip accents & diacritics', checked: state.stripDiacritics, onChange: chk => { state.stripDiacritics = Boolean(extractVal(chk)); renderOutput(); } });
+        UILib.createSwitch(stopWrap, { label: 'Remove common English stop words', checked: state.removeStopWords, onChange: chk => { state.removeStopWords = Boolean(extractVal(chk)); renderOutput(); } });
+
+        UILib.createSelect(modeWrap, { label: 'Generator Mode', options: [{ label: 'Single Title', value: 'single' }, { label: 'Batch List', value: 'batch' }], value: state.mode, searchable: false, showClear: false, onChange: val => { const v = extractVal(val); if (v) { state.mode = v; buildDynamicInput(inputSlot); renderOutput(); } } });
+        buildDynamicInput(inputSlot);
+      }
+
+      function buildHeaderActions() {
+        const actions = $('headerActions'); actions.innerHTML = '';
+        const [saveWrap, exportWrap, resetWrap] = [0, 1, 2].map(() => document.createElement('div'));
+        actions.append(saveWrap, exportWrap, resetWrap);
+
+        UILib.createButton(saveWrap, {
+          label: state.mode === 'batch' ? '💾 Save Batch' : '💾 Save Slug', variant: 'outline',
+          onClick: () => {
+            const pfx = cleanPrefix();
+            if (state.mode === 'batch') {
+              const entries = getBatchEntries();
+              if (!entries.length) return UILib.toast({ title: 'Nothing to Save', message: 'Add batch items first.', type: 'info' });
+              const additions = entries.slice().reverse().map(e => ({
+                slug: e.slug, source: e.source,
+                fullPath: pfx ? `${pfx}/${e.slug}` : e.slug,
+              }));
+              savedLS.set(prev => [...additions, ...prev]);
+              UILib.toast({ title: 'Batch Saved', message: `Saved ${entries.length} slug(s).`, type: 'success' });
+              return;
+            }
+            const slugs = getSlugs();
+            if (!slugs.length) return UILib.toast({ title: 'Nothing to Save', message: 'Enter text to generate a slug first.', type: 'info' });
+            savedLS.set(prev => [{ slug: slugs[0], fullPath: pfx ? `${pfx}/${slugs[0]}` : slugs[0], source: state.sourceText.trim() || 'Single Input' },...prev]);
+            UILib.toast({ title: 'Saved', message: `Saved "${slugs[0]}".`, type: 'success' });
+          }
+        });
+
+        const renderExportSelect = () => {
+          exportWrap.innerHTML = '';
+          UILib.createSelect(exportWrap, {
+            label: '', options: [{ label: '📤 Export...', value: '' }, { label: 'Plain Text (.txt)', value: 'txt' }, { label: 'JSON (.json)', value: 'json' }],
+            value: '', searchable: false, showClear: false,
+            onChange: val => {
+              const fmt = extractVal(val);
+              if (!fmt) return;
+              const slugs = getSlugs();
+              if (!slugs.length) { UILib.toast({ title: 'Nothing to Export', message: 'Generate at least one slug first.', type: 'info' }); return renderExportSelect(); }
+              const pfx = cleanPrefix(), fulls = slugs.map(s => (pfx ? `${pfx}/${s}` : s));
+              const content = fmt === 'json' ? JSON.stringify({ slugs, paths: fulls }, null, 2) : fulls.join('\n');
+              UILib.promptDownload({
+                title: `Download Slugs (${fmt.toUpperCase()})`, defaultName: `slugs.${fmt}`,
+                onConfirm: fileName => {
+                  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a'); a.href = url; a.download = fileName || `slugs.${fmt}`; a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  UILib.toast({ title: 'Exported', message: `Saved ${a.download}`, type: 'success' });
+                }
+              });
+              renderExportSelect();
+            }
+          });
+        };
+        renderExportSelect();
+
+        UILib.createButton(resetWrap, {
+          label: '🔄 Reset', variant: 'outline',
+          onClick: () => UILib.modal({
+            title: 'Reset Slug Generator?', message: 'Restore default options, sample text, and clear saved slugs?', confirmText: 'Reset', cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, { mode: 'single', sourceText: 'Building Fast, Zero-Dependency Web Tools in 2026!', batchTags: [...DEFAULT_BATCH_TAGS], separator: '-', maxLength: 75, lowercase: true, stripDiacritics: true, removeStopWords: false, prefix: 'blog/', saved: [] });
+              savedLS.remove(); buildControls(); renderOutput(); renderSaved();
+              UILib.toast({ title: 'Reset Complete', message: 'Slug Generator restored to defaults.', type: 'info' });
+            }
+          })
+        });
+      }
+
+      buildHeaderActions(); buildControls(); renderOutput(); renderSaved();
+    })();
+  </script>
+</body>
+</html>
+

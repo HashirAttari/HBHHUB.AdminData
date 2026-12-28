@@ -1,0 +1,12 @@
+{
+  "title": "MarkFlow — Live Markdown Editor & Previewer",
+  "description": "Write GitHub-flavored Markdown alongside a live rendered preview with headings, lists, and code blocks.",
+  "keywords": [
+    "markdown previewer",
+    "markdown previewer online",
+    "markdown utility",
+    "bundle: markdown-previewer",
+    "json schema validation"
+  ],
+  "emoji_icon": "🛠️"
+}

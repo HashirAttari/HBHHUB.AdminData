@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch File Renamer & Previewer</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:14px/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:1120px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:10px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.row-same>*{flex:1 1 180px;min-width:0}
+.btn-row{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;width:100%}
+.btn-row>:not(:last-child){flex:0 0 auto}
+.btn-row>:last-child{flex:1 1 140px;min-width:0}
+.btn-row .ui-btn{width:100%}
+.ta{width:100%;max-height:150px;overflow:auto;padding:10px;border-radius:var(--radius);border:1px solid hsl(var(--input));background:hsl(var(--background));color:hsl(var(--foreground));font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.tbl-wrap{max-height:310px;overflow:auto;border:1px solid hsl(var(--border));border-radius:var(--radius)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid hsl(var(--border));font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
+th{background:hsl(var(--muted)/.6);font-family:inherit;font-weight:600;position:sticky;top:0;z-index:1}
+.st-ok{color:hsl(var(--primary));font-weight:600}
+.st-dup{color:hsl(var(--destructive));font-weight:700}
+.st-same{color:hsl(var(--muted-foreground))}
+.out-box{max-height:220px;overflow:auto;padding:10px;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.split{display:flex;flex-wrap:wrap;gap:12px}
+.split>.pane{flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div><h1 class="title">📁 Batch File Renamer & Previewer</h1><div class="sub">Pick files or paste filenames, apply prefix/suffix/replace/case/numbering rules & export rename scripts</div></div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="row-inputs"></div>
+    <div id="row-selects"></div>
+    <div id="row-sliders"></div>
+    <div id="row-switches"></div>
+    <div id="row-btns"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">Source Files (Drop or Paste One Per Line)</span><span id="cnt-pill" class="sub">0 files</span></div>
+      <div id="drop-slot"></div>
+      <textarea id="files-ta" class="ta" spellcheck="false" placeholder="IMG_001.jpg&#10;Project Notes Final.docx&#10;Invoice 2026-01.pdf"></textarea>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Generated Rename Script / Manifest</span></div>
+      <div id="exp-select"></div>
+      <div id="exp-btns"></div>
+      <pre id="script-pre" class="out-box"></pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><span class="sub">Live Before → After Preview</span><span id="stat-txt" class="sub">0 changed</span></div>
+    <div id="alert-slot"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Original</th><th>New Name</th><th>Status</th></tr></thead>
+        <tbody id="prev-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const SAMPLE=[
+  'IMG_2026_001.JPG',
+  'IMG_2026_002.JPG',
+  'Project Proposal Final.docx',
+  'Project Proposal Final (1).docx',
+  'Invoice March 2026.PDF',
+  'raw_notes_draft.txt'
+];
+
+const S={
+  prefix:'',suffix:'',find:'',replace:'',extOverride:'',
+  caseMode:'keep',numMode:'none',scriptFmt:'sh',
+  startNum:1,padWidth:3,
+  useRegex:false,cleanSpaces:true,lowerExt:true,
+  files:[...SAMPLE]
+};
+
+function splitName(fn){
+  const idx=fn.lastIndexOf('.');
+  if(idx<=0)return{base:fn,ext:''};
+  return{base:fn.slice(0,idx),ext:fn.slice(idx)};
+}
+
+function applyCase(str,mode){
+  if(mode==='lower')return str.toLowerCase();
+  if(mode==='upper')return str.toUpperCase();
+  if(mode==='title')return str.replace(/\w\S*/g,w=>w[0].toUpperCase()+w.slice(1).toLowerCase());
+  if(mode==='kebab')return str.trim().replace(/[\s_]+/g,'-').replace(/([a-z])([A-Z])/g,'$1-$2').toLowerCase();
+  if(mode==='snake')return str.trim().replace(/[\s-]+/g,'_').replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase();
+  return str;
+}
+
+function computeRenames(){
+  let rx=null,rxErr='';
+  if(S.find&&S.useRegex){
+    try{rx=new RegExp(S.find,'g');}catch(e){rxErr=e.message;}
+  }
+  const rows=S.files.map((orig,i)=>{
+    let{base,ext}=splitName(orig);
+    if(S.find){
+      if(S.useRegex&&rx)base=base.replace(rx,S.replace);
+      else if(!S.useRegex)base=base.split(S.find).join(S.replace);
+    }
+    if(S.cleanSpaces)base=base.trim().replace(/\s+/g,'_').replace(/[^a-zA-Z0-9._-]/g,'');
+    base=applyCase(base,S.caseMode);
+    const seq=String(S.startNum+i).padStart(S.padWidth,'0');
+    if(S.numMode==='prefix')base=`${seq}_${base}`;
+    else if(S.numMode==='suffix')base=`${base}_${seq}`;
+    else if(S.numMode==='replace')base=seq;
+    base=`${S.prefix}${base}${S.suffix}`;
+    if(!base)base=`file_${seq}`;
+    if(S.extOverride.trim()){
+      const cleanExt=S.extOverride.trim().replace(/^\.+/,'');
+      ext=cleanExt?`.${cleanExt}`:'';
+    }
+    if(S.lowerExt)ext=ext.toLowerCase();
+    return{idx:i+1,orig,next:`${base}${ext}`};
+  });
+
+  const counts=new Map();
+  rows.forEach(r=>counts.set(r.next,(counts.get(r.next)||0)+1));
+  rows.forEach(r=>{
+    if(counts.get(r.next)>1)r.status='dup';
+    else if(r.orig!==r.next)r.status='ok';
+    else r.status='same';
+  });
+  return{rows,rxErr};
+}
+
+function buildScript(rows){
+  const changed=rows.filter(r=>r.orig!==r.next);
+  if(!changed.length)return'# No filename changes to export.';
+  const escSh=s=>`'${s.replace(/'/g,"'\\''")}'`;
+  const escPs=s=>`"${s.replace(/`/g,'``').replace(/"/g,'`"')}"`;
+  const escCmd=s=>`"${s.replace(/"/g,'""')}"`;
+  if(S.scriptFmt==='sh'){
+    return['#!/usr/bin/env bash','set -e',...changed.map(r=>`mv -vn -- ${escSh(r.orig)} ${escSh(r.next)}`)].join('\n');
+  }
+  if(S.scriptFmt==='ps1'){
+    return['# PowerShell Batch Rename',...changed.map(r=>`Rename-Item -LiteralPath ${escPs(r.orig)} -NewName ${escPs(r.next)}`)].join('\n');
+  }
+  if(S.scriptFmt==='bat'){
+    return['@echo off',...changed.map(r=>`ren ${escCmd(r.orig)} ${escCmd(r.next)}`)].join('\n');
+  }
+  if(S.scriptFmt==='csv'){
+    return['original,renamed',...rows.map(r=>`"${r.orig.replace(/"/g,'""')}","${r.next.replace(/"/g,'""')}"`)].join('\n');
+  }
+  return JSON.stringify(rows.map(({orig,next,status})=>({original:orig,renamed:next,status})),null,2);
+}
+
+function render(){
+  S.files=$('files-ta').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  $('cnt-pill').textContent=`${S.files.length} file(s)`;
+  const{rows,rxErr}=computeRenames();
+  const changed=rows.filter(r=>r.status==='ok').length;
+  const dups=rows.filter(r=>r.status==='dup').length;
+  $('stat-txt').textContent=`${changed} changed · ${dups} collision(s)`;
+
+  $('badge-slot').innerHTML='';
+  UILib.createBadge($('badge-slot'),{
+    text:rxErr?'Regex Error':dups?`${dups} Collision(s)`:`${changed} Ready`,
+    variant:rxErr||dups?'danger':changed?'success':'default'
+  });
+
+  $('alert-slot').innerHTML='';
+  if(rxErr)UILib.createAlert($('alert-slot'),{title:'Invalid Regular Expression',message:rxErr,type:'danger'});
+  else if(dups)UILib.createAlert($('alert-slot'),{title:'Duplicate Target Filenames',message:'Multiple files resolve to the same output name. Enable numbering or adjust rules.',type:'warning'});
+  else if(!rows.length)UILib.createAlert($('alert-slot'),{title:'No Files Loaded',message:'Drop files above or enter filenames one per line.',type:'info'});
+
+  const tb=$('prev-body');
+  tb.innerHTML='';
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    const stCls=r.status==='dup'?'st-dup':r.status==='ok'?'st-ok':'st-same';
+    const stTxt=r.status==='dup'?'COLLISION':r.status==='ok'?'RENAMED':'UNCHANGED';
+    tr.innerHTML=`<td>${r.idx}</td><td>${escHtml(r.orig)}</td><td>${escHtml(r.next)}</td><td class="${stCls}">${stTxt}</td>`;
+    tb.append(tr);
+  });
+
+  $('script-pre').textContent=buildScript(rows);
+}
+
+function escHtml(s){
+  return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function buildControls(){
+  const rIn=$('row-inputs'),rSl=$('row-selects'),rSd=$('row-sliders'),rSw=$('row-switches'),rBt=$('row-btns'),eSl=$('exp-select'),eBt=$('exp-btns'),drp=$('drop-slot');
+  [rIn,rSl,rSd,rSw,rBt,eSl,eBt,drp].forEach(n=>n.innerHTML='');
+
+  const inRow=document.createElement('div');inRow.className='row-same';rIn.append(inRow);
+  const i1=document.createElement('div'),i2=document.createElement('div'),i3=document.createElement('div'),i4=document.createElement('div'),i5=document.createElement('div');
+  inRow.append(i1,i2,i3,i4,i5);
+  UILib.createInput(i1,{label:'Prefix',placeholder:'e.g. 2026_',value:S.prefix,showClear:true,onChange:v=>{S.prefix=v;render();}});
+  UILib.createInput(i2,{label:'Suffix',placeholder:'e.g. _v2',value:S.suffix,showClear:true,onChange:v=>{S.suffix=v;render();}});
+  UILib.createInput(i3,{label:'Find',placeholder:'Text or regex',value:S.find,showClear:true,onChange:v=>{S.find=v;render();}});
+  UILib.createInput(i4,{label:'Replace With',placeholder:'Replacement',value:S.replace,showClear:true,onChange:v=>{S.replace=v;render();}});
+  UILib.createInput(i5,{label:'New Ext (opt)',placeholder:'e.g. webp',value:S.extOverride,showClear:true,onChange:v=>{S.extOverride=v;render();}});
+
+  const selRow=document.createElement('div');selRow.className='row-same';rSl.append(selRow);
+  const s1=document.createElement('div'),s2=document.createElement('div');selRow.append(s1,s2);
+  UILib.createSelect(s1,{
+    label:'Case Transform',searchable:false,showClear:false,value:S.caseMode,
+    options:[
+      {label:'Keep Original',value:'keep'},
+      {label:'lowercase',value:'lower'},
+      {label:'UPPERCASE',value:'upper'},
+      {label:'Title Case',value:'title'},
+      {label:'kebab-case',value:'kebab'},
+      {label:'snake_case',value:'snake'}
+    ],
+    onChange:v=>{if(v){S.caseMode=v;render();}}
+  });
+  UILib.createSelect(s2,{
+    label:'Auto Numbering',searchable:false,showClear:false,value:S.numMode,
+    options:[
+      {label:'None',value:'none'},
+      {label:'Prefix (001_name)',value:'prefix'},
+      {label:'Suffix (name_001)',value:'suffix'},
+      {label:'Replace Name (001)',value:'replace'}
+    ],
+    onChange:v=>{if(v){S.numMode=v;render();}}
+  });
+
+  const sdRow=document.createElement('div');sdRow.className='row-same';rSd.append(sdRow);
+  const d1=document.createElement('div'),d2=document.createElement('div');sdRow.append(d1,d2);
+  UILib.createSlider(d1,{label:'Start Index',min:0,max:100,step:1,value:S.startNum,onChange:v=>{S.startNum=v;render();}});
+  UILib.createSlider(d2,{label:'Zero Padding',min:1,max:6,step:1,value:S.padWidth,suffix:' digits',onChange:v=>{S.padWidth=v;render();}});
+
+  const swRow=document.createElement('div');swRow.className='row-same';rSw.append(swRow);
+  const w1=document.createElement('div'),w2=document.createElement('div'),w3=document.createElement('div');swRow.append(w1,w2,w3);
+  UILib.createSwitch(w1,{label:'Regex Find',checked:S.useRegex,onChange:v=>{S.useRegex=v;render();}});
+  UILib.createSwitch(w2,{label:'Sanitize Spaces/Symbols',checked:S.cleanSpaces,onChange:v=>{S.cleanSpaces=v;render();}});
+  UILib.createSwitch(w3,{label:'Lowercase Extension',checked:S.lowerExt,onChange:v=>{S.lowerExt=v;render();}});
+
+  const btRow=document.createElement('div');btRow.className='btn-row';rBt.append(btRow);
+  const b1=document.createElement('div'),b2=document.createElement('div'),b3=document.createElement('div');btRow.append(b1,b2,b3);
+  UILib.createButton(b1,{label:'📄 Sample',variant:'secondary',onClick:()=>{
+    S.files=[...SAMPLE];$('files-ta').value=S.files.join('\n');render();
+    UILib.toast({title:'Loaded',message:'Sample filenames restored.',type:'info',duration:1500});
+  }});
+  UILib.createButton(b2,{label:'🧹 Clear Files',variant:'secondary',onClick:()=>{
+    S.files=[];$('files-ta').value='';render();
+  }});
+  UILib.createButton(b3,{label:'↺ Reset',variant:'outline',onClick:()=>{
+    Object.assign(S,{prefix:'',suffix:'',find:'',replace:'',extOverride:'',caseMode:'keep',numMode:'none',startNum:1,padWidth:3,useRegex:false,cleanSpaces:true,lowerExt:true});
+    buildControls();render();
+    UILib.toast({title:'Reset',message:'Rename rules cleared.',type:'info',duration:1500});
+  }});
+
+  const esRow=document.createElement('div');esRow.className='row-same';eSl.append(esRow);
+  const es1=document.createElement('div');esRow.append(es1);
+  UILib.createSelect(es1,{
+    label:'Export Format',searchable:false,showClear:false,value:S.scriptFmt,
+    options:[
+      {label:'Bash / macOS / Linux (.sh)',value:'sh'},
+      {label:'PowerShell (.ps1)',value:'ps1'},
+      {label:'Windows Batch (.bat)',value:'bat'},
+      {label:'CSV Mapping (.csv)',value:'csv'},
+      {label:'JSON Manifest (.json)',value:'json'}
+    ],
+    onChange:v=>{if(v){S.scriptFmt=v;render();}}
+  });
+
+  const ebRow=document.createElement('div');ebRow.className='btn-row';eBt.append(ebRow);
+  const cBtn=document.createElement('div'),dBtn=document.createElement('div');ebRow.append(cBtn,dBtn);
+  UILib.createButton(cBtn,{label:'📋 Copy Script',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('script-pre').textContent);
+    UILib.toast({title:'Copied',message:'Script copied to clipboard.',type:'success',duration:1600});
+  }});
+  UILib.createButton(dBtn,{label:'⬇ Download',variant:'primary',onClick:()=>{
+    UILib.promptDownload({
+      title:'Save Rename Script / Manifest',
+      defaultName:`batch-rename.${S.scriptFmt}`,
+      onConfirm:name=>{
+        const blob=new Blob([$('script-pre').textContent],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+        UILib.toast({title:'Exported',message:name,type:'success',duration:1800});
+      }
+    });
+  }});
+
+  UILib.createFileDropzone(drp,{
+    placeholder:'Drop files here or click to pick',
+    onChange:fl=>{
+      const list=Array.isArray(fl)?fl:fl?[fl]:[];
+      if(!list.length)return;
+      const names=list.map(f=>f.name);
+      const merged=[...new Set([...S.files,...names])];
+      $('files-ta').value=merged.join('\n');
+      render();
+      UILib.toast({title:'Files Added',message:`${names.length} file(s) loaded.`,type:'success',duration:1600});
+    }
+  });
+}
+
+$('files-ta').value=SAMPLE.join('\n');
+$('files-ta').addEventListener('input',render);
+buildControls();
+render();
+})();
+</script>
+</body>
+</html>
+

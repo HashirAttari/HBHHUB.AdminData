@@ -1,0 +1,12 @@
+{
+  "title": "CSS Minifier (Code Formatter & Minifier)",
+  "description": "Compress CSS rules and delimiters to reduce stylesheet weight and speed up page rendering.",
+  "keywords": [
+    "css minifier",
+    "css minifier online",
+    "css utility",
+    "bundle: code-formatter,code-minifier,json-formatter,json-minifier,xml-formatter,xml-minifier,css-formatter,css-minifier",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

@@ -1,298 +1,638 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PDF Compressor</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:hsl(var(--background));color:hsl(var(--foreground))}button,input,select{font:inherit}.app{width:min(1080px,100%);margin:auto;padding:clamp(18px,4vw,42px) clamp(12px,4vw,28px)}.hero{margin-bottom:22px}.eyebrow{display:inline-flex;align-items:center;gap:7px;color:hsl(var(--primary));font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em}.eyebrow i{width:7px;height:7px;border-radius:50%;background:hsl(var(--primary))}.hero h1{font-size:clamp(29px,5vw,43px);line-height:1.05;letter-spacing:-.04em;margin:8px 0}.hero p{margin:0;max-width:700px;color:hsl(var(--muted-foreground));font-size:14px;line-height:1.6}.panel{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:calc(var(--radius) + 6px);box-shadow:0 15px 45px hsl(var(--foreground)/.06);overflow:hidden}.drop{margin:18px;border:2px dashed hsl(var(--border));border-radius:var(--radius);padding:clamp(30px,7vw,58px) 18px;text-align:center;transition:.2s}.drop.drag{border-color:hsl(var(--primary));background:hsl(var(--primary)/.07)}.icon{width:54px;height:54px;margin:0 auto 14px;border-radius:16px;background:hsl(var(--primary)/.1);color:hsl(var(--primary));display:grid;place-items:center;font-size:25px}.drop h2{margin:0 0 6px;font-size:19px}.drop p{margin:0 0 17px;color:hsl(var(--muted-foreground));font-size:13px}.btn{border:1px solid hsl(var(--border));background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));padding:10px 16px;border-radius:calc(var(--radius) - 2px);font-weight:750;font-size:13px;cursor:pointer;transition:.15s}.btn:hover{filter:brightness(.97)}.btn.primary{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:hsl(var(--primary))}.btn:disabled{opacity:.5;cursor:not-allowed}.body{display:none;padding:0 18px 18px}.body.show{display:block}.file{display:flex;align-items:center;gap:12px;border:1px solid hsl(var(--border));border-radius:var(--radius);padding:13px}.pdf{width:40px;height:44px;flex:0 0 40px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-radius:8px;display:grid;place-items:center;font-size:10px;font-weight:900}.filemain{min-width:0;flex:1}.fname{font-size:14px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.meta{font-size:12px;color:hsl(var(--muted-foreground));margin-top:3px}.x{border:0;background:transparent;color:hsl(var(--muted-foreground));font-size:22px;width:34px;height:34px;border-radius:8px;cursor:pointer}.x:hover{background:hsl(var(--secondary));color:hsl(var(--foreground))}.settings{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:13px}.box{border:1px solid hsl(var(--border));border-radius:var(--radius);padding:15px}.box h3{font-size:13px;margin:0}.box p{font-size:12px;color:hsl(var(--muted-foreground));margin:4px 0 13px;line-height:1.45}.select{width:100%;padding:10px;border:1px solid hsl(var(--input));background:hsl(var(--background));color:hsl(var(--foreground));border-radius:calc(var(--radius) - 2px);outline:none}.quality{display:grid;grid-template-columns:1fr auto;gap:10px}.quality button{min-width:0}.mode{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.mode button{padding:9px 6px;font-size:12px}.mode button.active{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:hsl(var(--primary))}.run{margin-top:14px;display:flex;justify-content:flex-end}.progress{display:none;margin-top:14px}.progress.show{display:block}.ptop{display:flex;justify-content:space-between;font-size:12px;font-weight:750;margin-bottom:7px}.track{height:7px;border-radius:20px;background:hsl(var(--secondary));overflow:hidden}.track i{display:block;height:100%;width:0;background:hsl(var(--primary));transition:width .25s}.status{margin-top:7px;font-size:11px;color:hsl(var(--muted-foreground))}.result{display:none;margin-top:14px;border:1px solid hsl(var(--success)/.35);background:hsl(var(--success)/.07);border-radius:var(--radius);padding:15px}.result.show{display:block}.rgrid{display:grid;grid-template-columns:1fr auto;gap:15px;align-items:center}.result h3{margin:0;font-size:14px}.result p{margin:5px 0 0;color:hsl(var(--muted-foreground));font-size:12px;line-height:1.5}.saved{color:hsl(var(--success));font-weight:850}.error{display:none;margin-top:14px;border:1px solid hsl(var(--primary)/.3);background:hsl(var(--primary)/.06);border-radius:var(--radius);padding:13px;font-size:12px;line-height:1.5}.error.show{display:block}.loader{display:inline-block;width:12px;height:12px;border:2px solid hsl(var(--primary)/.25);border-top-color:hsl(var(--primary));border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:7px}@keyframes spin{to{transform:rotate(360deg)}}.note{text-align:center;color:hsl(var(--muted-foreground));font-size:11px;line-height:1.55;margin:15px auto 0;max-width:760px}@media(max-width:650px){.settings{grid-template-columns:1fr}.rgrid{grid-template-columns:1fr}.rgrid .btn{width:100%}.run .btn{width:100%}}@media(max-width:420px){.app{padding:17px 10px}.drop{margin:10px;padding:29px 13px}.body{padding:0 10px 10px}.file{padding:11px}.mode{grid-template-columns:1fr}}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🗜️ PDF Compressor</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; max-width: 100vw; overflow-x: clip;
+      background: hsl(var(--background)); color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, sans-serif; font-size: 0.85rem; line-height: 1.4;
+    }
+    .shell { display: flex; flex-direction: column; gap: 0.7rem; padding: 0.7rem; max-width: 82rem; margin: 0 auto; }
+    .panel { background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); }
+    .topbar, .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .topbar { padding: 0.55rem 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; }
+    .title { margin: 0; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+    .row-flex { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: normal; }
+    .main-grid { display: grid; grid-template-columns: minmax(22rem, 27rem) minmax(0, 1fr); gap: 0.7rem; align-items: start; }
+    @media (max-width: 920px) { .main-grid { grid-template-columns: 1fr; } }
+    .col { display: flex; flex-direction: column; gap: 0.65rem; padding: 0.75rem; min-width: 0; }
+    .sec-head { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+    .slot { min-width: 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .drop-zone {
+      padding: 1rem; border-radius: var(--radius);
+      border: 1.5px dashed hsl(var(--border)); background: hsl(var(--muted) / 0.22);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 0.45rem; text-align: center; transition: border-color 0.15s, background 0.15s;
+    }
+    .drop-zone.dragover { border-color: hsl(var(--primary)); background: hsl(var(--primary) / 0.08); }
+    .drop-zone.locked { opacity: 0.65; pointer-events: none; }
+    .drop-title { font-weight: 700; font-size: 0.86rem; }
+    .drop-sub { font-size: 0.73rem; color: hsl(var(--muted-foreground)); }
+
+    .meta-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; }
+    @media (max-width: 560px) { .meta-strip { grid-template-columns: 1fr; } }
+    .meta-pill {
+      padding: 0.55rem 0.65rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--background));
+      display: flex; flex-direction: column; gap: 0.15rem; overflow-wrap: anywhere;
+    }
+    .meta-pill span:first-child { font-size: 0.68rem; color: hsl(var(--muted-foreground)); }
+    .meta-pill strong { font: 700 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .meta-pill.primary { background: hsl(var(--primary) / 0.1); border-color: hsl(var(--primary) / 0.35); }
+    .meta-pill.primary strong { color: hsl(var(--primary)); }
+
+    .file-card {
+      display: flex; flex-direction: column; gap: 0.55rem;
+      padding: 0.7rem 0.8rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.22);
+    }
+    .file-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+    .file-name { font-weight: 700; font-size: 0.82rem; word-break: break-all; }
+    .empty-state {
+      padding: 2.2rem 1rem; text-align: center; color: hsl(var(--muted-foreground));
+      border: 1px dashed hsl(var(--border)); border-radius: var(--radius); font-size: 0.8rem;
+    }
+    .note-box {
+      padding: 0.6rem 0.75rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.18);
+      font-size: 0.75rem; color: hsl(var(--muted-foreground)); line-height: 1.6;
+    }
+  </style>
 </head>
 <body>
-<main class="app">
-<section class="hero">
-<div class="eyebrow"><i></i> Local PDF compressor</div>
-<h1>Make your PDF smaller.</h1>
-<p>Real PDF recompression powered by Ghostscript WebAssembly. Your file is processed in your browser instead of being uploaded to a server.</p>
-</section>
+  <div class="shell">
+    <header class="panel topbar">
+      <div class="brand">
+        <h1 class="title">🗜️ PDF Compressor</h1>
+        <div id="statusBadge"></div>
+      </div>
+      <div class="row-flex" id="topActions"></div>
+    </header>
 
-<section class="panel">
-<div class="drop" id="drop">
-<div class="icon">↑</div>
-<h2>Drop your PDF here</h2>
-<p>or choose a PDF from your device · maximum 100 MB</p>
-<button class="btn primary" id="choose" type="button">Choose PDF</button>
-<input id="input" type="file" accept=".pdf,application/pdf" hidden>
-</div>
+    <div class="main-grid">
+      <aside class="panel col" id="ctrlCol"></aside>
 
-<div class="body" id="body">
-<div class="file">
-<div class="pdf">PDF</div>
-<div class="filemain">
-<div class="fname" id="fname"></div>
-<div class="meta" id="fmeta"></div>
-</div>
-<button class="x" id="remove" type="button" aria-label="Remove PDF">×</button>
-</div>
+      <main class="panel col">
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-title">Drop a PDF file here</div>
+          <div class="drop-sub">Re-encode embedded images &amp; stream objects locally in your browser with zero external libraries</div>
+          <div class="row-flex" id="pickBtns"></div>
+        </div>
 
-<div class="settings">
-<div class="box">
-<h3>Compression level</h3>
-<p>Choose how aggressively Ghostscript should optimize images, streams and resources.</p>
-<div class="mode">
-<button class="btn" data-mode="screen" type="button">Maximum</button>
-<button class="btn active" data-mode="ebook" type="button">Recommended</button>
-<button class="btn" data-mode="printer" type="button">High quality</button>
-</div>
-</div>
+        <div class="meta-strip" id="metaStrip"></div>
 
-<div class="box">
-<h3>Processing</h3>
-<p>The first compression may take a little longer while the PDF engine loads.</p>
-<div id="engineStatus" style="font-size:13px;font-weight:750"><span class="loader"></span>Engine not loaded</div>
-<div style="margin-top:8px;color:hsl(var(--muted-foreground));font-size:11px">The WASM engine is downloaded once and then reused by this page.</div>
-</div>
-</div>
+        <div class="sec-head">
+          <span>Compression Log &amp; Status</span>
+          <span id="statusTxt" class="mono">Ready</span>
+        </div>
+        <div class="file-card" id="fileCard">
+          <div class="empty-state">No PDF selected yet. Pick or drop a `.pdf` file to inspect and compress.</div>
+        </div>
 
-<div class="run">
-<button class="btn primary" id="compress" type="button">Compress PDF</button>
-</div>
+        <div class="note-box">
+          <strong>How it works:</strong> Scans PDF streams and embedded JPEG/raw RGB/Gray image XObjects, re-encodes large or uncompressed raster images to JPEG at your chosen quality/max dimension, rebuilds clean object offsets (`xref`), and save. Scanned or image-heavy PDFs see the largest size reduction; vector-only or encrypted/compressed Flate text PDFs may stay similar or slightly larger if re-wrapped.
+        </div>
+      </main>
+    </div>
+  </div>
 
-<div class="progress" id="progress">
-<div class="ptop"><span id="pct">0%</span><span id="stage">Preparing…</span></div>
-<div class="track"><i id="bar"></i></div>
-<div class="status" id="status"></div>
-</div>
+  <input type="file" id="pdfInput" accept="application/pdf,.pdf" hidden />
 
-<div class="result" id="result">
-<div class="rgrid">
-<div>
-<h3 id="rtitle">Compression complete</h3>
-<p id="rmeta"></p>
-</div>
-<button class="btn primary" id="download" type="button">Download compressed PDF</button>
-</div>
-</div>
+  <script>
+    (() => {
+      const DEFAULTS = {
+        quality: 0.72,
+        maxDim: 1600,
+        minBytesToReencode: 24576,
+        presetName: 'Balanced'
+      };
+      const PRESETS = [
+        { name: 'Light', quality: 0.86, maxDim: 2200, minBytesToReencode: 40960 },
+        { name: 'Balanced', quality: 0.72, maxDim: 1600, minBytesToReencode: 24576 },
+        { name: 'Aggressive', quality: 0.5, maxDim: 1100, minBytesToReencode: 8192 }
+      ];
 
-<div class="error" id="error"></div>
-</div>
-</section>
+      const $ = id => document.getElementById(id);
+      const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
+      const mount = (id, fn) => { const h = $(id); h.innerHTML = ''; fn(h); };
+      const addCtrl = (parent, fn) => { const d = el('div', 'slot'); parent.appendChild(d); return fn(d); };
+      const fmtBytes = b => !Number.isFinite(b) || b <= 0 ? '0 B' : b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(2)} MB`;
+      const nextFrame = () => new Promise(r => requestAnimationFrame(r));
 
-<div class="note">Real compression results depend on the PDF. Scanned/image-heavy PDFs can shrink dramatically; text/vector PDFs may have much smaller reductions.</div>
-</main>
+      let st = { ...DEFAULTS };
+      let sourceFile = null;
+      let compressedBlob = null;
+      let stats = null;
+      let busy = false;
 
-<script type="module">
-const CDN="https://cdn.jsdelivr.net/npm/@jspawn/ghostscript-wasm@0.0.2/";
-let gs=null,file=null,output=null,outputName="",selectedMode="ebook",loading=null;
+      const workCanvas = document.createElement('canvas');
+      const workCtx = workCanvas.getContext('2d');
 
-const $=id=>document.getElementById(id);
-const input=$("input"),choose=$("choose"),drop=$("drop"),body=$("body"),fname=$("fname"),fmeta=$("fmeta"),remove=$("remove"),compress=$("compress"),progress=$("progress"),bar=$("bar"),pct=$("pct"),stage=$("stage"),status=$("status"),result=$("result"),rtitle=$("rtitle"),rmeta=$("rmeta"),download=$("download"),errorBox=$("error"),engineStatus=$("engineStatus");
+      const setStatus = txt => { $('statusTxt').textContent = txt; };
+      const setBusy = flag => {
+        busy = flag;
+        $('dropZone').classList.toggle('locked', busy);
+        buildTopbar();
+      };
 
-const fmt=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB";
+      const updateState = (patch, rebuild = false) => {
+        Object.assign(st, patch, { presetName: patch.presetName || 'Custom' });
+        if (rebuild) buildControls();
+        renderAll();
+      };
 
-function error(msg){
- errorBox.textContent=msg;
- errorBox.classList.add("show");
-}
-function clearError(){errorBox.classList.remove("show");errorBox.textContent=""}
+      // Byte-level PDF object & stream parser/rebuilder
+      function latin1ToBytes(str) {
+        const out = new Uint8Array(str.length);
+        for (let i = 0; i < str.length; i++) out[i] = str.charCodeAt(i) & 0xff;
+        return out;
+      }
 
-function setFile(f){
- if(!f)return;
- if(f.type!=="application/pdf"&&!/\.pdf$/i.test(f.name))return error("Please select a valid PDF file.");
- if(f.size>100*1024*1024)return error("This PDF is larger than 100 MB.");
- clearError();
- file=f;
- fname.textContent=f.name;
- fmeta.textContent=fmt(f.size);
- body.classList.add("show");
- result.classList.remove("show");
- output=null;
-}
+      function bytesToLatin1(buf, start = 0, end = buf.length) {
+        let s = '';
+        const chunk = 8192;
+        for (let i = start; i < end; i += chunk) {
+          s += String.fromCharCode.apply(null, buf.subarray(i, Math.min(end, i + chunk)));
+        }
+        return s;
+      }
 
-choose.onclick=()=>input.click();
-input.onchange=()=>{if(input.files[0])setFile(input.files[0]);input.value=""};
+      function findToken(buf, tokenBytes, fromIdx = 0) {
+        const tLen = tokenBytes.length;
+        const limit = buf.length - tLen;
+        outer: for (let i = Math.max(0, fromIdx); i <= limit; i++) {
+          for (let j = 0; j < tLen; j++) {
+            if (buf[i + j] !== tokenBytes[j]) continue outer;
+          }
+          return i;
+        }
+        return -1;
+      }
 
-["dragenter","dragover"].forEach(e=>drop.addEventListener(e,x=>{
- x.preventDefault();
- drop.classList.add("drag");
-}));
-["dragleave","drop"].forEach(e=>drop.addEventListener(e,x=>{
- x.preventDefault();
- drop.classList.remove("drag");
-}));
-drop.addEventListener("drop",e=>{if(e.dataTransfer.files[0])setFile(e.dataTransfer.files[0])});
-drop.addEventListener("click",e=>{
- if(e.target===drop||e.target.closest(".icon"))input.click();
-});
+      function parseIntEntry(dictStr, key) {
+        const m = dictStr.match(new RegExp(`/${key}\\s+(\\d+)`));
+        return m ? parseInt(m[1], 10) : null;
+      }
 
-remove.onclick=()=>{
- file=null;
- output=null;
- body.classList.remove("show");
- clearError();
-};
+      function hasFilter(dictStr, filterName) {
+        return new RegExp(`/Filter\\s*(?:/${filterName}\\b|\\[[^\\]]*/${filterName}\\b)`).test(dictStr);
+      }
 
-document.querySelectorAll("[data-mode]").forEach(btn=>{
- btn.onclick=()=>{
-  document.querySelectorAll("[data-mode]").forEach(x=>x.classList.remove("active"));
-  btn.classList.add("active");
-  selectedMode=btn.dataset.mode;
- };
-});
+      function isImageXObject(dictStr) {
+        return /\/Subtype\s*\/Image\b/.test(dictStr);
+      }
 
-async function loadGhostscript(){
- if(gs)return gs;
- if(loading)return loading;
- loading=(async()=>{
-  engineStatus.innerHTML='<span class="loader"></span>Loading PDF engine…';
-  try{
-   const mod=await import(CDN+"gs.mjs");
-   const factory=mod.default||mod;
-   const instance=await factory({
-    locateFile:fileName=>CDN+fileName
-   });
-   gs=instance;
-   engineStatus.textContent="PDF engine ready";
-   return gs;
-  }catch(e){
-   engineStatus.textContent="Engine failed to load";
-   throw new Error("The PDF engine could not be loaded. Check your internet connection and try again.");
-  }finally{
-   loading=null;
-  }
- })();
- return loading;
-}
+      function rawPixelsToJpegBytes(rawBytes, width, height, components, quality) {
+        const expected = width * height * components;
+        if (!width || !height || !components || rawBytes.length < expected) return null;
 
-function setProgress(value,label,detail=""){
- bar.style.width=value+"%";
- pct.textContent=Math.round(value)+"%";
- stage.textContent=label;
- status.textContent=detail;
-}
+        const scale = Math.max(width, height) > st.maxDim ? st.maxDim / Math.max(width, height) : 1;
+        const outW = Math.max(1, Math.round(width * scale));
+        const outH = Math.max(1, Math.round(height * scale));
 
-async function compressPDF(){
- if(!file)return;
- clearError();
- result.classList.remove("show");
- compress.disabled=true;
- progress.classList.add("show");
- setProgress(2,"Loading PDF engine","Preparing Ghostscript WebAssembly…");
+        const srcCanvas = document.createElement('canvas');
+        srcCanvas.width = width;
+        srcCanvas.height = height;
+        const srcCtx = srcCanvas.getContext('2d');
+        const imgData = srcCtx.createImageData(width, height);
+        const dst = imgData.data;
 
- try{
-  const engine=await loadGhostscript();
+        if (components === 1) {
+          for (let i = 0, p = 0; i < width * height; i++, p += 4) {
+            const v = rawBytes[i];
+            dst[p] = v; dst[p + 1] = v; dst[p + 2] = v; dst[p + 3] = 255;
+          }
+        } else if (components === 3) {
+          for (let i = 0, s = 0, p = 0; i < width * height; i++, s += 3, p += 4) {
+            dst[p] = rawBytes[s]; dst[p + 1] = rawBytes[s + 1]; dst[p + 2] = rawBytes[s + 2]; dst[p + 3] = 255;
+          }
+        } else if (components === 4) {
+          // CMYK -> RGB approximation
+          for (let i = 0, s = 0, p = 0; i < width * height; i++, s += 4, p += 4) {
+            const k = rawBytes[s + 3] / 255;
+            dst[p] = Math.round(rawBytes[s] * (1 - k));
+            dst[p + 1] = Math.round(rawBytes[s + 1] * (1 - k));
+            dst[p + 2] = Math.round(rawBytes[s + 2] * (1 - k));
+            dst[p + 3] = 255;
+          }
+        } else {
+          return null;
+        }
 
-  setProgress(12,"Reading PDF","Loading your document into the browser…");
-  const bytes=new Uint8Array(await file.arrayBuffer());
+        srcCtx.putImageData(imgData, 0, 0);
+        workCanvas.width = outW;
+        workCanvas.height = outH;
+        workCtx.drawImage(srcCanvas, 0, 0, outW, outH);
 
-  if(bytes[0]!==37||bytes[1]!==80||bytes[2]!==68||bytes[3]!==70||bytes[4]!==45){
-   throw new Error("This file does not appear to be a valid PDF.");
-  }
+        const dataUrl = workCanvas.toDataURL('image/jpeg', quality);
+        const b64 = dataUrl.split(',')[1];
+        const bin = atob(b64);
+        const jpegBytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) jpegBytes[i] = bin.charCodeAt(i);
+        return { bytes: jpegBytes, width: outW, height: outH };
+      }
 
-  const inputName="input.pdf";
-  const outputNameGS="output.pdf";
+      async function jpegBlobToReencodedBytes(jpegBytes, quality) {
+        const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
+        const url = URL.createObjectURL(blob);
+        try {
+          const img = new Image();
+          await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+          const sw = img.naturalWidth || 1, sh = img.naturalHeight || 1;
+          const scale = Math.max(sw, sh) > st.maxDim ? st.maxDim / Math.max(sw, sh) : 1;
+          const outW = Math.max(1, Math.round(sw * scale));
+          const outH = Math.max(1, Math.round(sh * scale));
 
-  try{engine.FS.unlink(inputName)}catch(e){}
-  try{engine.FS.unlink(outputNameGS)}catch(e){}
+          workCanvas.width = outW;
+          workCanvas.height = outH;
+          workCtx.drawImage(img, 0, 0, outW, outH);
 
-  engine.FS.writeFile(inputName,bytes);
+          const dataUrl = workCanvas.toDataURL('image/jpeg', quality);
+          const b64 = dataUrl.split(',')[1];
+          const bin = atob(b64);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return { bytes: out, width: outW, height: outH };
+        } catch {
+          return null;
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
 
-  setProgress(20,"Compressing PDF","Ghostscript is optimizing images, streams and resources…");
+      async function compressPdfBuffer(arrayBuf) {
+        const buf = new Uint8Array(arrayBuf);
+        const headerText = bytesToLatin1(buf, 0, Math.min(buf.length, 1024));
+        if (!headerText.includes('%PDF-')) {
+          throw new Error('Invalid PDF file header.');
+        }
 
-  const args=[
-   "-dSAFER",
-   "-dBATCH",
-   "-dNOPAUSE",
-   "-dQUIET",
-   "-sDEVICE=pdfwrite",
-   "-dCompatibilityLevel=1.4",
-   "-dAutoRotatePages=/None",
-   "-dDetectDuplicateImages=true",
-   "-dCompressFonts=true",
-   "-dSubsetFonts=true",
-   "-dOptimize=true"
-  ];
+        const objRegex = /(\d+)\s+(\d+)\s+obj\b/g;
+        const latinAll = bytesToLatin1(buf, 0, buf.length);
+        const objMatches = [...latinAll.matchAll(objRegex)];
 
-  if(selectedMode==="screen"){
-   args.push("-dPDFSETTINGS=/screen");
-  }else if(selectedMode==="printer"){
-   args.push("-dPDFSETTINGS=/printer");
-  }else{
-   args.push("-dPDFSETTINGS=/ebook");
-  }
+        if (!objMatches.length) {
+          throw new Error('Could not parse PDF objects (file may use object streams/xref streams or encryption).');
+        }
 
-  args.push("-sOutputFile="+outputNameGS,inputName);
+        const streamStartTok = latin1ToBytes('stream');
+        const endstreamTok = latin1ToBytes('endstream');
+        const endobjTok = latin1ToBytes('endobj');
 
-  await new Promise(resolve=>setTimeout(resolve,30));
+        const objects = [];
+        let reencodedCount = 0;
+        let savedFromImages = 0;
 
-  let exitCode;
-  try{
-   exitCode=engine.callMain(args);
-  }catch(e){
-   throw new Error("Ghostscript could not process this PDF. It may be encrypted, damaged, or use an unsupported PDF feature.");
-  }
+        for (let i = 0; i < objMatches.length; i++) {
+          const m = objMatches[i];
+          const objNum = parseInt(m[1], 10);
+          const genNum = parseInt(m[2], 10);
+          const objStart = m.index;
+          const bodyStart = objStart + m[0].length;
+          const nextObjPos = i + 1 < objMatches.length ? objMatches[i + 1].index : buf.length;
+          const endobjPos = findToken(buf, endobjTok, bodyStart);
+          const objEnd = endobjPos !== -1 && endobjPos < nextObjPos ? endobjPos : nextObjPos;
 
-  if(exitCode!==undefined&&exitCode!==0){
-   throw new Error("Ghostscript reported an error while processing this PDF.");
-  }
+          if (i % 12 === 0) {
+            setStatus(`Scanning objects ${i + 1}/${objMatches.length}…`);
+            await nextFrame();
+          }
 
-  setProgress(88,"Finalizing","Reading the optimized PDF…");
+          const streamPos = findToken(buf, streamStartTok, bodyStart);
+          if (streamPos !== -1 && streamPos < objEnd) {
+            let dataStart = streamPos + streamStartTok.length;
+            if (buf[dataStart] === 13 && buf[dataStart + 1] === 10) dataStart += 2;
+            else if (buf[dataStart] === 10 || buf[dataStart] === 13) dataStart += 1;
 
-  let resultBytes;
-  try{
-   resultBytes=engine.FS.readFile(outputNameGS);
-  }catch(e){
-   throw new Error("The compressor finished without producing a valid output PDF.");
-  }
+            let dataEnd = findToken(buf, endstreamTok, dataStart);
+            if (dataEnd === -1 || dataEnd > objEnd) dataEnd = objEnd;
+            while (dataEnd > dataStart && (buf[dataEnd - 1] === 10 || buf[dataEnd - 1] === 13)) {
+              dataEnd--;
+            }
 
-  if(!resultBytes||resultBytes.length<20){
-   throw new Error("The generated PDF is empty or invalid.");
-  }
+            let dictStr = bytesToLatin1(buf, bodyStart, streamPos);
+            let streamBytes = buf.subarray(dataStart, dataEnd);
 
-  const original=file.size;
-  const compressed=resultBytes.length;
+            if (isImageXObject(dictStr) && streamBytes.length >= st.minBytesToReencode) {
+              const w = parseIntEntry(dictStr, 'Width');
+              const h = parseIntEntry(dictStr, 'Height');
+              const isJpeg = hasFilter(dictStr, 'DCTDecode');
+              const isUncompressed = !dictStr.includes('/Filter');
+              const bpc = parseIntEntry(dictStr, 'BitsPerComponent') || 8;
 
-  if(compressed>=original){
-   setProgress(100,"Finished","The original file is already smaller than the optimized result.");
-   rtitle.textContent="This PDF could not be made smaller";
-   rmeta.textContent=`Original: ${fmt(original)} · Optimized: ${fmt(compressed)}. The original was kept because it is smaller.`;
-   output=null;
-   result.classList.add("show");
-  }else{
-   output=new Blob([resultBytes],{type:"application/pdf"});
-   outputName=file.name.replace(/\.pdf$/i,"")+"_compressed.pdf";
-   const reduction=(1-compressed/original)*100;
-   setProgress(100,"Complete","Your compressed PDF is ready.");
-   rtitle.textContent="Compression complete";
-   rmeta.innerHTML=`${fmt(original)} → ${fmt(compressed)} · <span class="saved">${reduction.toFixed(1)}% smaller</span>`;
-   result.classList.add("show");
-  }
+              let candidate = null;
+              if (isJpeg) {
+                candidate = await jpegBlobToReencodedBytes(streamBytes, st.quality);
+              } else if (isUncompressed && bpc === 8 && w && h) {
+                const comps = /\/DeviceCMYK\b/.test(dictStr) ? 4 : (/\/DeviceGray\b/.test(dictStr) ? 1 : 3);
+                candidate = rawPixelsToJpegBytes(streamBytes, w, h, comps, st.quality);
+              }
 
-  try{engine.FS.unlink(inputName)}catch(e){}
-  try{engine.FS.unlink(outputNameGS)}catch(e){}
+              if (candidate && candidate.bytes.length < streamBytes.length * 0.96) {
+                savedFromImages += (streamBytes.length - candidate.bytes.length);
+                reencodedCount++;
+                streamBytes = candidate.bytes;
+                dictStr = dictStr
+                  .replace(/\/Width\s+\d+/, `/Width ${candidate.width}`)
+                  .replace(/\/Height\s+\d+/, `/Height ${candidate.height}`)
+                  .replace(/\/ColorSpace\s+\/Device(CMYK|Gray)\b/, '/ColorSpace /DeviceRGB')
+                  .replace(/\/BitsPerComponent\s+\d+/, '/BitsPerComponent 8')
+                  .replace(/\/DecodeParms\s*<<[\s\S]*?>>/, '')
+                  .replace(/\/Filter\s*(?:\/[A-Za-z0-9]+|\[[^\]]*\])/, '/Filter /DCTDecode');
 
- }catch(e){
-  console.error(e);
-  setProgress(0,"Compression failed","");
-  error(e.message||"Something went wrong while compressing the PDF.");
- }finally{
-  compress.disabled=false;
- }
-}
+                if (!/\/Filter\b/.test(dictStr)) {
+                  dictStr = dictStr.replace(/>>\s*$/, ' /Filter /DCTDecode >>');
+                }
+              }
+            }
 
-compress.onclick=compressPDF;
+            dictStr = dictStr.replace(/\/Length\s+\d+/, `/Length ${streamBytes.length}`);
+            if (!/\/Length\b/.test(dictStr)) {
+              dictStr = dictStr.replace(/>>\s*$/, ` /Length ${streamBytes.length} >>`);
+            }
 
-download.onclick=()=>{
- if(!output)return;
- const url=URL.createObjectURL(output);
- const a=document.createElement("a");
- a.href=url;
- a.download=outputName;
- document.body.appendChild(a);
- a.click();
- a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1500);
-};
-</script>
+            objects.push({ objNum, genNum, hasStream: true, dictStr, streamBytes });
+          } else {
+            const rawBody = bytesToLatin1(buf, bodyStart, objEnd).trim();
+            objects.push({ objNum, genNum, hasStream: false, rawBody });
+          }
+        }
+
+        setStatus('Rebuilding PDF structure…');
+        await nextFrame();
+
+        const enc = new TextEncoder();
+        const chunks = [];
+        const offsets = new Map();
+        let pos = 0;
+
+        const pushStr = s => { const b = enc.encode(s); chunks.push(b); pos += b.length; };
+        const pushBytes = b => { chunks.push(b); pos += b.length; };
+
+        pushStr('%PDF-1.4\n');
+
+        let maxObjNum = 0;
+        for (const o of objects) {
+          if (o.objNum > maxObjNum) maxObjNum = o.objNum;
+          offsets.set(o.objNum, pos);
+          pushStr(`${o.objNum} ${o.genNum} obj\n`);
+          if (o.hasStream) {
+            pushStr(`${o.dictStr.trim()}\nstream\n`);
+            pushBytes(o.streamBytes);
+            pushStr(`\nendstream\n`);
+          } else {
+            pushStr(`${o.rawBody}\n`);
+          }
+          pushStr(`endobj\n`);
+        }
+
+        const xrefPos = pos;
+        const size = maxObjNum + 1;
+        pushStr(`xref\n0 ${size}\n0000000000 65535 f \n`);
+        for (let id = 1; id < size; id++) {
+          const off = offsets.get(id);
+          if (off !== undefined) {
+            pushStr(`${String(off).padStart(10, '0')} 00000 n \n`);
+          } else {
+            pushStr(`0000000000 65535 f \n`);
+          }
+        }
+
+        // Preserve Root/Info from original trailer if present
+        const rootMatch = latinAll.match(/\/Root\s+(\d+\s+\d+\s+R)/);
+        const infoMatch = latinAll.match(/\/Info\s+(\d+\s+\d+\s+R)/);
+        const rootLine = rootMatch ? `/Root ${rootMatch[1]}` : '/Root 1 0 R';
+        const infoLine = infoMatch ? ` /Info ${infoMatch[1]}` : '';
+
+        pushStr(`trailer\n<< /Size ${size} ${rootLine}${infoLine} >>\nstartxref\n${xrefPos}\n%%EOF`);
+
+        const outBlob = new Blob(chunks, { type: 'application/pdf' });
+        return {
+          blob: outBlob,
+          originalBytes: buf.length,
+          compressedBytes: outBlob.size,
+          reencodedCount,
+          savedFromImages,
+          objectCount: objects.length
+        };
+      }
+
+      async function handleFile(file) {
+        if (!file || busy) return;
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+        if (!isPdf) {
+          UILib.toast({ title: 'Invalid file', message: 'Please select a valid .pdf file.', type: 'error' });
+          return;
+        }
+        sourceFile = file;
+        compressedBlob = null;
+        stats = null;
+        await runCompression();
+      }
+
+      async function runCompression() {
+        if (!sourceFile || busy) return;
+        setBusy(true);
+        setStatus('Reading PDF…');
+        await nextFrame();
+        try {
+          const ab = await sourceFile.arrayBuffer();
+          const res = await compressPdfBuffer(ab);
+          compressedBlob = res.blob;
+          stats = res;
+          const pct = res.originalBytes > 0 ? (((res.originalBytes - res.compressedBytes) / res.originalBytes) * 100).toFixed(1) : '0.0';
+          setStatus(`Done • ${pct}% delta`);
+          UILib.toast({
+            title: 'PDF processed',
+            message: `${fmtBytes(res.originalBytes)} → ${fmtBytes(res.compressedBytes)}`,
+            type: 'success'
+          });
+        } catch (err) {
+          compressedBlob = null;
+          stats = null;
+          setStatus('Error');
+          UILib.toast({ title: 'Compression error', message: err.message || 'Failed to parse PDF.', type: 'error' });
+        } finally {
+          setBusy(false);
+          renderAll();
+        }
+      }
+
+      function saveCompressedPdf() {
+        if (!compressedBlob || !sourceFile || busy) return;
+        const base = sourceFile.name.replace(/\.pdf$/i, '') || 'document';
+        const defName = `${base}-compressed.pdf`;
+        UILib.promptDownload({
+          title: 'Save Compressed PDF',
+          defaultName: defName,
+          onConfirm: name => {
+            const clean = String(name || defName).trim() || defName;
+            const fileName = clean.toLowerCase().endsWith('.pdf') ? clean : `${clean}.pdf`;
+            const url = URL.createObjectURL(compressedBlob);
+            Object.assign(el('a'), { href: url, download: fileName }).click();
+            setTimeout(() => URL.revokeObjectURL(url), 1200);
+          }
+        });
+      }
+
+      function clearAll() {
+        sourceFile = null;
+        compressedBlob = null;
+        stats = null;
+        setStatus('Ready');
+        renderAll();
+      }
+
+      function buildTopbar() {
+        mount('statusBadge', b => UILib.createBadge(b, {
+          text: stats ? `${stats.reencodedCount} images re-encoded • ${st.presetName}` : st.presetName,
+          variant: compressedBlob ? 'primary' : 'secondary'
+        }));
+
+        mount('topActions', row => {
+          addCtrl(row, s => UILib.createButton(s, {
+            label: busy ? '⏳ Working…' : '↻ Re-compress',
+            variant: 'secondary',
+            disabled: !sourceFile || busy,
+            onClick: runCompression
+          }));
+          addCtrl(row, s => UILib.createButton(s, {
+            label: '⬇️ Download PDF',
+            variant: 'primary',
+            disabled: !compressedBlob || busy,
+            onClick: saveCompressedPdf
+          }));
+          addCtrl(row, s => UILib.createButton(s, {
+            label: '🗑 Clear',
+            variant: 'outline',
+            disabled: (!sourceFile && !compressedBlob) || busy,
+            onClick: clearAll
+          }));
+        });
+
+        mount('pickBtns', row => {
+          addCtrl(row, s => UILib.createButton(s, {
+            label: '📄 Pick PDF',
+            variant: 'primary',
+            disabled: busy,
+            onClick: () => $('pdfInput').click()
+          }));
+        });
+      }
+
+      function buildControls() {
+        mount('ctrlCol', col => {
+          col.appendChild(el('div', 'sec-head', 'Compression Settings'));
+
+          addCtrl(col, s => UILib.createSlider(s, {
+            label: 'JPEG Quality', min: 0.25, max: 0.95, step: 0.02, value: st.quality,
+            onChange: v => {
+              updateState({ quality: +v });
+              if (sourceFile && !busy) runCompression();
+            }
+          }));
+
+          addCtrl(col, s => UILib.createSlider(s, {
+            label: 'Max Image Dimension (px)', min: 600, max: 3000, step: 100, value: st.maxDim,
+            onChange: v => {
+              updateState({ maxDim: +v });
+              if (sourceFile && !busy) runCompression();
+            }
+          }));
+
+          addCtrl(col, s => UILib.createSlider(s, {
+            label: 'Min Image Size Threshold (KB)', min: 4, max: 128, step: 4, value: Math.round(st.minBytesToReencode / 1024), suffix: ' KB',
+            onChange: v => {
+              updateState({ minBytesToReencode: (+v) * 1024 });
+              if (sourceFile && !busy) runCompression();
+            }
+          }));
+
+          col.appendChild(el('div', 'sec-head', 'Presets'));
+          const pRow = el('div', 'row-flex');
+          PRESETS.forEach(p => addCtrl(pRow, s => UILib.createButton(s, {
+            label: p.name,
+            variant: st.presetName === p.name ? 'primary' : 'outline',
+            onClick: () => {
+              updateState({ ...p, presetName: p.name }, true);
+              if (sourceFile && !busy) runCompression();
+            }
+          })));
+          col.appendChild(pRow);
+        });
+      }
+
+      function renderMeta() {
+        const orig = stats ? stats.originalBytes : (sourceFile ? sourceFile.size : 0);
+        const comp = stats ? stats.compressedBytes : 0;
+        const diff = orig - comp;
+        const pct = orig > 0 && stats ? ((diff / orig) * 100).toFixed(1) : '0.0';
+
+        mount('metaStrip', strip => {
+          [
+            ['Original Size', fmtBytes(orig), false],
+            ['Output Size', stats ? fmtBytes(comp) : '—', true],
+            ['Space Saved', stats ? `${fmtBytes(Math.max(0, diff))} (${pct}%)` : '—', false]
+          ].forEach(([k, v, pri]) => {
+            const pill = el('div', pri ? 'meta-pill primary' : 'meta-pill');
+            pill.append(el('span', null, k), el('strong', null, v));
+            strip.appendChild(pill);
+          });
+        });
+      }
+
+      function renderFileCard() {
+        mount('fileCard', card => {
+          if (!sourceFile) {
+            card.appendChild(el('div', 'empty-state', 'No PDF selected yet. Pick or drop a `.pdf` file to inspect and compress.'));
+            return;
+          }
+          const top = el('div', 'file-top');
+          top.appendChild(el('div', 'file-name mono', sourceFile.name));
+          if (stats) {
+            top.appendChild(el('div', 'mono', `Objects: ${stats.objectCount} • Re-encoded Images: ${stats.reencodedCount} • Image Bytes Saved: ${fmtBytes(stats.savedFromImages)}`));
+          }
+          card.appendChild(top);
+
+          if (stats && stats.compressedBytes >= stats.originalBytes) {
+            card.appendChild(el('div', 'note-box', 'Output size is equal to or slightly larger than input—this PDF likely has mostly compressed text/vector streams or already-optimized images. Try lower JPEG quality or smaller max dimension.'));
+          }
+        });
+      }
+
+      function renderAll() {
+        buildTopbar();
+        renderMeta();
+        renderFileCard();
+      }
+
+      $('pdfInput').addEventListener('change', e => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (f) handleFile(f);
+      });
+
+      const dz = $('dropZone');
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); if (!busy) dz.classList.add('dragover'); }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+      dz.addEventListener('drop', e => {
+        if (busy) return;
+        const f = e.dataTransfer?.files?.[0];
+        if (f) handleFile(f);
+      });
+
+      buildControls();
+      renderAll();
+    })();
+  </script>
 </body>
 </html>

@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Encoder & Decoder Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .header-actions>* {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      flex: 1;
+    }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        justify-content: center;
+      }
+    }
+
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 460px;
+    }
+
+    .pane-header {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .pane-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .pane-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .editor-surface {
+      flex: 1;
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      color: hsl(var(--foreground));
+      background: hsl(var(--background) / 0.4);
+      outline: none;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 310px;
+      max-height: 700px;
+    }
+
+    .editor-surface:empty::before {
+      content: attr(data-placeholder);
+      color: hsl(var(--muted-foreground));
+      pointer-events: none;
+    }
+
+    .pane-footer {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .inspector-wrap {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      overflow: auto;
+      max-height: 420px;
+    }
+
+    .parts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.65rem;
+    }
+
+    .part-card {
+      background: hsl(var(--muted) / 0.35);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.65rem 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .part-key {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: hsl(var(--muted-foreground));
+    }
+
+    .part-val {
+      font-family: ui-monospace, monospace;
+      font-size: 0.82rem;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    table.params-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    table.params-tbl th,
+    table.params-tbl td {
+      padding: 0.55rem 0.75rem;
+      border: 1px solid hsl(var(--border));
+      text-align: left;
+      word-break: break-all;
+    }
+
+    table.params-tbl th {
+      background: hsl(var(--muted) / 0.5);
+      font-weight: 600;
+    }
+
+    .empty-state {
+      padding: 2rem 1rem;
+      text-align: center;
+      color: hsl(var(--muted-foreground));
+      font-size: 0.85rem;
+    }
+
+    #alertBox:empty {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>URL Encoder & Decoder</h1>
+        <span id="modeBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="settingsControls"></section>
+    <section class="toolbar-card" id="settingsControls1"></section>
+
+    <section class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="inputLabel">Decoded / Raw URL Input</span>
+            <span id="inputBadge"></span>
+          </div>
+          <div class="pane-actions" id="inputActions"></div>
+        </div>
+        <div id="sourceEditor" class="editor-surface" contenteditable="true" spellcheck="false"
+          data-placeholder="Paste a URL, query string, or percent-encoded text here..."></div>
+        <div class="pane-footer">
+          <span id="sourceStats">0 chars · 0 bytes</span>
+          <span id="methodHint">encodeURIComponent</span>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="outputLabel">Encoded Output</span>
+            <span id="outputBadge"></span>
+          </div>
+          <div class="pane-actions" id="outputActions"></div>
+        </div>
+        <div id="outputTabsContainer" style="display:flex;flex-direction:column;flex:1;"></div>
+        <div class="pane-footer">
+          <span id="outputStats">0 chars · 0 bytes</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLE_DECODED = `https://api.example.com/v2/search?q=coffee & croissants&city=Karachi, Pakistan&redirect=https://example.com/welcome?ref=email#top`;
+    const SAMPLE_ENCODED = `https%3A%2F%2Fapi.example.com%2Fv2%2Fsearch%3Fq%3Dcoffee%20%26%20croissants%26city%3DKarachi%2C%20Pakistan%26redirect%3Dhttps%3A%2F%2Fexample.com%2Fwelcome%3Fref%3Demail%23top`;
+    const ROUTE_CONFIG = {
+      'url-encoder': {
+        mode: 'encode',
+        outputTabIndex: 0,
+        title: 'URL Encoder',
+        badge: 'ENCODE'
+      },
+      'url-decoder': {
+        mode: 'decode',
+        outputTabIndex: 0,
+        title: 'URL Decoder',
+        badge: 'DECODE'
+      }
+    };
+
+    const requestedSlug = '{{params._slug}}';
+    const activeRoute = ROUTE_CONFIG[requestedSlug] || null;
+    const initialMode = activeRoute.mode || 'encode';
+    const slugBasedControls = Boolean(activeRoute);
+
+    const state = {
+      mode: initialMode,          // 'encode' | 'decode'
+      strategy: 'component',   // 'component' | 'uri' | 'rfc3986'
+      plusForSpace: false,
+      lineByLine: false,
+      outputText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    const rawOutputEl = document.createElement('div');
+    rawOutputEl.className = 'editor-surface';
+    rawOutputEl.setAttribute('data-placeholder', 'Result will appear here automatically...');
+
+    const inspectorEl = document.createElement('div');
+    inspectorEl.className = 'inspector-wrap';
+
+    function showError(msg) {
+      const box = $('alertBox');
+      box.innerHTML = '';
+      if (!msg) return;
+      UILib.createAlert(box, { title: 'Encoding / Decoding Notice', message: msg, type: 'danger' });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function encodeSegment(str) {
+      let out = '';
+      if (state.strategy === 'uri') {
+        out = encodeURI(str);
+      } else if (state.strategy === 'rfc3986') {
+        out = encodeURIComponent(str).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+      } else {
+        out = encodeURIComponent(str);
+      }
+      if (state.plusForSpace) out = out.replace(/%20/g, '+');
+      return out;
+    }
+
+    function decodeSegment(str) {
+      const prepared = state.plusForSpace ? str.replace(/\+/g, '%20') : str;
+      return state.strategy === 'uri' ? decodeURI(prepared) : decodeURIComponent(prepared);
+    }
+
+    function updateUrlInspector(src, out) {
+      const candidate = state.mode === 'encode' ? src.trim() : out.trim();
+      let parsed = null;
+      try {
+        parsed = new URL(candidate);
+      } catch (_) {
+        try {
+          if (candidate.startsWith('?') || candidate.includes('=')) {
+            parsed = new URL('https://placeholder.local/' + (candidate.startsWith('?') ? candidate : '?' + candidate));
+          }
+        } catch (__) { }
+      }
+
+      if (!parsed) {
+        inspectorEl.innerHTML = `<div class="empty-state">Enter a valid full URL or query string (e.g., <code>?key=value&amp;tag=1</code>) to inspect its protocol, host, path, and query parameters.</div>`;
+        return;
+      }
+
+      const isPlaceholder = parsed.hostname === 'placeholder.local';
+      const partsHtml = isPlaceholder ? '' : `
+        <div class="parts-grid">
+          <div class="part-card"><span class="part-key">Protocol</span><span class="part-val">${escapeHtml(parsed.protocol)}</span></div>
+          <div class="part-card"><span class="part-key">Host</span><span class="part-val">${escapeHtml(parsed.host || '—')}</span></div>
+          <div class="part-card"><span class="part-key">Pathname</span><span class="part-val">${escapeHtml(parsed.pathname || '/')}</span></div>
+          <div class="part-card"><span class="part-key">Hash / Fragment</span><span class="part-val">${escapeHtml(parsed.hash || '—')}</span></div>
+        </div>
+      `;
+
+      const entries = Array.from(parsed.searchParams.entries());
+      const paramsHtml = entries.length
+        ? `<table class="params-tbl">
+            <thead><tr><th>Query Key</th><th>Decoded Value</th><th>Encoded Value</th></tr></thead>
+            <tbody>
+              ${entries.map(([k, v]) => `
+                <tr>
+                  <td><strong>${escapeHtml(k)}</strong></td>
+                  <td>${escapeHtml(v)}</td>
+                  <td><code>${escapeHtml(encodeURIComponent(v))}</code></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`
+        : `<div class="empty-state" style="padding:1rem;">No query parameters found in this URL.</div>`;
+
+      inspectorEl.innerHTML = `${partsHtml}<div>${paramsHtml}</div>`;
+    }
+
+    function processTransform() {
+      const src = $('sourceEditor').innerText;
+      const srcBytes = new TextEncoder().encode(src).length;
+      $('sourceStats').textContent = `${src.length.toLocaleString()} chars · ${srcBytes.toLocaleString()} bytes`;
+      showError('');
+
+      if (!src) {
+        state.outputText = '';
+        rawOutputEl.textContent = '';
+        $('outputStats').textContent = '0 chars · 0 bytes';
+        $('statusText').textContent = 'Ready';
+        updateUrlInspector('', '');
+        return;
+      }
+
+      try {
+        const fn = state.mode === 'encode' ? encodeSegment : decodeSegment;
+        const result = state.lineByLine
+          ? src.split(/\r?\n/).map(line => fn(line)).join('\n')
+          : fn(src);
+
+        state.outputText = result;
+        rawOutputEl.textContent = result;
+
+        const outBytes = new TextEncoder().encode(result).length;
+        $('outputStats').textContent = `${result.length.toLocaleString()} chars · ${outBytes.toLocaleString()} bytes`;
+        $('statusText').textContent = state.mode === 'encode' ? 'Encoded successfully' : 'Decoded successfully';
+        updateUrlInspector(src, result);
+      } catch (err) {
+        showError('Malformed percent-encoding sequence (e.g., incomplete %XX hex code).');
+        state.outputText = '';
+        rawOutputEl.textContent = '';
+        $('statusText').textContent = 'Malformed URI Error';
+      }
+    }
+
+    function syncBadges() {
+      if (activeRoute?.title) {
+        document.title = activeRoute.title;
+        document.querySelector('.brand h1').textContent = activeRoute.title;
+      }
+
+      const isEnc = state.mode === 'encode';
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: isEnc ? 'ENCODE' : 'DECODE', variant: isEnc ? 'success' : 'primary' });
+
+      $('inputLabel').textContent = isEnc ? 'Decoded / Raw Input' : 'Percent-Encoded Input';
+      $('outputLabel').textContent = isEnc ? 'Percent-Encoded Output' : 'Decoded Output';
+
+      $('inputBadge').innerHTML = '';
+      UILib.createBadge($('inputBadge'), { text: isEnc ? 'RAW' : '%XX', variant: 'primary' });
+
+      $('outputBadge').innerHTML = '';
+      UILib.createBadge($('outputBadge'), { text: isEnc ? '%XX' : 'UTF-8', variant: 'success' });
+
+      const hints = { component: 'encodeURIComponent', uri: 'encodeURI (Preserves URL structure)', rfc3986: 'RFC 3986 Strict' };
+      $('methodHint').textContent = state.mode === 'encode' ? hints[state.strategy] : (state.strategy === 'uri' ? 'decodeURI' : 'decodeURIComponent');
+    }
+
+    function buildControls() {
+      $('headerControls').innerHTML = '';
+      $('settingsControls').innerHTML = '';
+      $('settingsControls1').innerHTML = '';
+      $('inputActions').innerHTML = '';
+      $('outputActions').innerHTML = '';
+      $('outputTabsContainer').innerHTML = '';
+
+      // Single-row centered header buttons
+      if (!slugBasedControls) UILib.createButton($('headerControls'), {
+        label: `⇄ Swap ${state.mode === 'encode' ? 'Decode' : 'Encode'}`,
+        variant: 'primary',
+        onClick: () => {
+          state.mode = state.mode === 'encode' ? 'decode' : 'encode';
+          if (state.outputText) $('sourceEditor').innerText = state.outputText;
+          buildControls();
+          processTransform();
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample',
+        variant: 'outline',
+        onClick: () => {
+          $('sourceEditor').innerText = state.mode === 'encode' ? SAMPLE_DECODED : SAMPLE_ENCODED;
+          processTransform();
+          UILib.toast({ title: 'Sample Loaded', message: 'Sample URL inserted.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Tool',
+            message: 'Clear input and restore default URL encoding settings?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, { mode: initialMode, strategy: 'component', plusForSpace: false, lineByLine: false, outputText: '' });
+              $('sourceEditor').innerText = '';
+              showError('');
+              buildControls();
+              processTransform();
+            }
+          });
+        }
+      });
+
+      // Settings toolbar with working mode change handler rebuilding controls
+      if (!slugBasedControls) UILib.createSelect($('settingsControls'), {
+        label: 'Operation Mode',
+        options: [
+          { label: 'Encode', value: 'encode' },
+          { label: 'Decode', value: 'decode' }
+        ],
+        value: state.mode,
+        onChange: (val) => {
+          if (!val) return;
+          state.mode = val;
+          buildControls();
+          processTransform();
+        }
+      });
+
+      UILib.createSelect($('settingsControls'), {
+        label: 'URI Scope',
+        options: [
+          { label: 'Component (All Special Chars)', value: 'component' },
+          { label: 'Full URI (Keep : / ? & = #)', value: 'uri' },
+          { label: 'RFC 3986 Strict (! \' ( ) *)', value: 'rfc3986' }
+        ],
+        value: state.strategy,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          state.strategy = val || 'component';
+          syncBadges();
+          processTransform();
+        }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Space as + (Form Query Style)',
+        checked: state.plusForSpace,
+        onChange: (v) => { state.plusForSpace = v; processTransform(); }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Batch Process Line-by-Line',
+        checked: state.lineByLine,
+        onChange: (v) => { state.lineByLine = v; processTransform(); }
+      });
+
+      // Input actions
+      UILib.createButton($('inputActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => {
+          $('sourceEditor').innerText = '';
+          showError('');
+          processTransform();
+        }
+      });
+
+      // Output actions
+      if (!slugBasedControls) UILib.createButton($('outputActions'), {
+        label: 'Use as Input',
+        variant: 'secondary',
+        onClick: () => {
+          if (!state.outputText) return;
+          $('sourceEditor').innerText = state.outputText;
+          state.mode = state.mode === 'encode' ? 'decode' : 'encode';
+          buildControls();
+          processTransform();
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to copy yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          await navigator.clipboard.writeText(state.outputText);
+          UILib.toast({ title: 'Copied', message: 'Result copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to download yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          UILib.promptDownload({
+            title: 'Download Result',
+            defaultName: state.mode === 'encode' ? 'encoded-url.txt' : 'decoded-url.txt',
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.outputText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || 'url-output.txt';
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 2000 });
+            }
+          });
+        }
+      });
+
+      // Output Tabs
+      UILib.createTabs($('outputTabsContainer'), {
+        index: activeRoute?.outputTabIndex ?? 0,
+        tabs: [
+          { title: 'Result Output', content: rawOutputEl },
+          { title: 'URL & Query Inspector', content: inspectorEl }
+        ]
+      });
+
+      $('outputTabsContainer').addEventListener('click', () => {
+        rawOutputEl.textContent = state.outputText;
+        updateUrlInspector($('sourceEditor').innerText, state.outputText);
+      });
+
+      syncBadges();
+    }
+
+    $('sourceEditor').addEventListener('input', processTransform);
+    $('sourceEditor').addEventListener('paste', () => setTimeout(processTransform, 0));
+
+    $('sourceEditor').innerText = state.mode === 'decode' ? SAMPLE_ENCODED : SAMPLE_DECODED;
+    buildControls();
+    processTransform();
+  </script>
+</body>
+
+</html>

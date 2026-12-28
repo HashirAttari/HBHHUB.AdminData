@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Full Mobile Keyboard — Letters, Numbers, Symbols & Emojis</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0.75rem;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .header {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+    .title { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 0.1rem 0 0; font-size: 0.78rem; color: hsl(var(--muted-foreground)); }
+
+    /* Phone Simulator Frame */
+    .phone-wrap {
+      max-width: 520px;
+      width: 100%;
+      margin: 0 auto;
+      background: hsl(var(--card));
+      border: 2px solid hsl(var(--border));
+      border-radius: 1.5rem;
+      overflow: hidden;
+      box-shadow: 0 18px 40px -14px hsl(var(--foreground) / 0.18);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* App Screen Top Bar */
+    .app-topbar {
+      padding: 0.65rem 0.9rem;
+      background: hsl(var(--card));
+      border-bottom: 1px solid hsl(var(--border));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .app-contact {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .app-status {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: hsl(var(--muted-foreground));
+    }
+
+    /* Live Inspector Strip */
+    .inspector-bar {
+      padding: 0.45rem 0.75rem;
+      background: hsl(var(--muted) / 0.45);
+      border-bottom: 1px solid hsl(var(--border));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      min-height: 2.65rem;
+    }
+    .insp-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+    .insp-glyph {
+      font-size: 1.35rem;
+      line-height: 1;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui, sans-serif;
+    }
+    .insp-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      color: hsl(var(--muted-foreground));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .insp-copy-btn {
+      appearance: none;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      border-radius: var(--radius);
+      padding: 0.22rem 0.5rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .insp-copy-btn:hover { background: hsl(var(--muted)); }
+
+    /* Sent Messages Feed */
+    .chat-feed {
+      background: hsl(var(--background));
+      padding: 0.7rem 0.85rem;
+      height: 7.5rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .chat-bubble {
+      align-self: flex-end;
+      max-width: 86%;
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      padding: 0.48rem 0.72rem;
+      border-radius: 1rem 1rem 0.25rem 1rem;
+      font-size: 1.15rem;
+      line-height: 1.4;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .chat-empty {
+      margin: auto;
+      text-align: center;
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    /* Custom Non-Native Multiline Input Box */
+    .custom-input-dock {
+      padding: 0.5rem 0.65rem;
+      background: hsl(var(--card));
+      border-top: 1px solid hsl(var(--border));
+      border-bottom: 1px solid hsl(var(--border));
+      display: flex;
+      align-items: flex-end;
+      gap: 0.45rem;
+    }
+    .custom-editor {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 2.5rem;
+      max-height: 6.2rem;
+      overflow-y: auto;
+      background: hsl(var(--background));
+      border: 1.5px solid hsl(var(--primary) / 0.65);
+      border-radius: 1rem;
+      padding: 0.48rem 0.72rem;
+      font-size: 1.15rem;
+      line-height: 1.42;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+      cursor: text;
+      outline: none;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui, sans-serif;
+      display: block;
+    }
+    .custom-editor:focus {
+      border-color: hsl(var(--primary));
+      box-shadow: 0 0 0 2px hsl(var(--primary) / 0.16);
+    }
+    .editor-placeholder-layer {
+      position: absolute;
+      left: 0.72rem;
+      top: 0.52rem;
+      font-size: 0.84rem;
+      line-height: 1.4;
+      color: hsl(var(--muted-foreground));
+      font-family: system-ui, -apple-system, sans-serif;
+      pointer-events: none;
+      user-select: none;
+    }
+    .editor-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1.12em;
+      background: hsl(var(--primary));
+      vertical-align: -0.14em;
+      margin: 0 1px;
+      animation: blinkCaret 1s steps(1) infinite;
+    }
+    @keyframes blinkCaret {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .send-circle-btn {
+      appearance: none;
+      border: none;
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      width: 2.45rem;
+      height: 2.45rem;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .send-circle-btn:active { transform: scale(0.92); }
+    .send-circle-btn:disabled { opacity: 0.45; cursor: default; }
+
+    /* Mobile Keyboard Chassis */
+    .kb-surface {
+      background: hsl(var(--muted) / 0.55);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Mode Switcher Bar: ABC | 123 | #+= | 😀 */
+    .kb-mode-bar {
+      padding: 0.36rem 0.45rem 0.25rem;
+      background: hsl(var(--muted) / 0.75);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.28rem;
+    }
+    .mode-pill {
+      appearance: none;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      border-radius: 0.48rem;
+      height: 1.95rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.28rem;
+      cursor: pointer;
+      box-shadow: 0 1px 0 hsl(var(--foreground) / 0.12);
+    }
+    .mode-pill.active {
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      border-color: hsl(var(--primary));
+    }
+
+    /* Emoji Search Row (Shown when Emoji mode is active) */
+    .kb-search-row {
+      padding: 0.28rem 0.45rem 0.22rem;
+      background: hsl(var(--muted) / 0.75);
+      min-width: 0;
+    }
+    .kb-search-row[hidden] { display: none; }
+    #kbSearchInputSlot {
+      width: 100%;
+      min-width: 0;
+    }
+    #kbSearchInputSlot input,
+    #kbSearchInputSlot [class*="input"] {
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+    }
+
+    /* Emoji Top Strip (Shown when Emoji mode is active) */
+    .kb-top-strip {
+      padding: 0.28rem 0.45rem 0.34rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.35rem;
+      border-bottom: 1px solid hsl(var(--border) / 0.65);
+      background: hsl(var(--muted) / 0.75);
+      min-width: 0;
+    }
+    .kb-top-strip[hidden] { display: none; }
+    .tone-group {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.2rem;
+      min-width: 0;
+      max-width: 13.5rem;
+    }
+    .tone-key {
+      appearance: none;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      border-radius: 0.42rem;
+      height: 1.72rem;
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.88rem;
+      cursor: pointer;
+      padding: 0;
+      box-shadow: 0 1px 0 hsl(var(--foreground) / 0.12);
+    }
+    .tone-key.active {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.16);
+      transform: translateY(-1px);
+    }
+    .kb-mini-tools {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.24rem;
+      flex-shrink: 0;
+    }
+    .kb-tool-btn {
+      appearance: none;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      border-radius: 0.42rem;
+      height: 1.72rem;
+      padding: 0 0.45rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.2rem;
+      cursor: pointer;
+      box-shadow: 0 1px 0 hsl(var(--foreground) / 0.12);
+      white-space: nowrap;
+    }
+    .kb-tool-btn:active {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+
+    /* Text / Number / Symbol QWERTY Deck */
+    .qwerty-panel {
+      padding: 0.45rem 0.35rem 0.35rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.36rem;
+      min-height: 13.6rem;
+      justify-content: center;
+    }
+    .qwerty-panel[hidden] { display: none; }
+    .qwerty-row {
+      display: flex;
+      justify-content: center;
+      gap: 0.24rem;
+      width: 100%;
+    }
+    .alpha-key {
+      appearance: none;
+      flex: 1;
+      max-width: 3.1rem;
+      height: 2.65rem;
+      border: 1px solid hsl(var(--border) / 0.8);
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      border-radius: 0.48rem;
+      font-size: 1.02rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      box-shadow: 0 1.5px 0 hsl(var(--foreground) / 0.16);
+      touch-action: manipulation;
+    }
+    .alpha-key:hover { background: hsl(var(--accent)); }
+    .alpha-key:active {
+      transform: translateY(1.5px) scale(0.96);
+      box-shadow: none;
+    }
+    .shift-key {
+      appearance: none;
+      flex: 1.35;
+      max-width: 4.1rem;
+      height: 2.65rem;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--secondary));
+      color: hsl(var(--secondary-foreground));
+      border-radius: 0.48rem;
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 1.5px 0 hsl(var(--foreground) / 0.16);
+    }
+    .shift-key.active {
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      border-color: hsl(var(--primary));
+    }
+
+    /* Emoji Grid Area */
+    .emoji-panel-wrap {
+      display: flex;
+      flex-direction: column;
+    }
+    .emoji-panel-wrap[hidden] { display: none; }
+    .kb-grid-scroll {
+      height: 15.2rem;
+      overflow-y: auto;
+      padding: 0.38rem 0.42rem 0.48rem;
+    }
+    .kb-sec-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: hsl(var(--muted-foreground));
+      padding: 0.12rem 0.2rem 0.32rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .kb-matrix {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.24rem;
+    }
+    @media (min-width: 440px) {
+      .kb-matrix {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+    }
+    .keycap {
+      appearance: none;
+      position: relative;
+      border: 1px solid hsl(var(--border) / 0.75);
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      border-radius: 0.5rem;
+      height: 2.9rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.08rem;
+      padding: 0.15rem 0.1rem;
+      cursor: pointer;
+      box-shadow: 0 1.5px 0 hsl(var(--foreground) / 0.16);
+      transition: transform 0.06s ease, background 0.1s ease;
+    }
+    .keycap:hover { background: hsl(var(--accent)); }
+    .keycap:active {
+      transform: translateY(1.5px) scale(0.95);
+      box-shadow: none;
+    }
+    .keycap-emoji {
+      font-size: 1.38rem;
+      line-height: 1.05;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
+    .keycap-hex {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.5rem;
+      line-height: 1;
+      color: hsl(var(--muted-foreground));
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .keycap-corner {
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-bottom: 5px solid hsl(var(--primary));
+      pointer-events: none;
+    }
+    .kb-empty {
+      grid-column: 1 / -1;
+      padding: 2rem 0.75rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    /* Bottom Hardware Control Row */
+    .kb-system-row {
+      display: grid;
+      grid-template-columns: 1.15fr 2.3fr 1.15fr 1.25fr;
+      gap: 0.3rem;
+      padding: 0.35rem 0.45rem;
+      background: hsl(var(--muted) / 0.85);
+      border-top: 1px solid hsl(var(--border) / 0.7);
+    }
+    .sys-key {
+      appearance: none;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      border-radius: 0.5rem;
+      height: 2.35rem;
+      font-size: 0.78rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      cursor: pointer;
+      box-shadow: 0 1.5px 0 hsl(var(--foreground) / 0.18);
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .sys-key.func {
+      background: hsl(var(--secondary));
+      color: hsl(var(--secondary-foreground));
+    }
+    .sys-key.back {
+      background: hsl(var(--destructive) / 0.12);
+      border-color: hsl(var(--destructive) / 0.35);
+      color: hsl(var(--foreground));
+      font-size: 1rem;
+    }
+    .sys-key:active {
+      transform: translateY(1.5px);
+      box-shadow: none;
+    }
+
+    /* Bottom Category Navigation Tab Bar (Emoji Mode) */
+    .kb-cat-dock {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      background: hsl(var(--card));
+      border-top: 1px solid hsl(var(--border));
+      height: 2.65rem;
+      padding: 0.16rem 0.25rem;
+      gap: 0.12rem;
+    }
+    .kb-cat-dock[hidden] { display: none; }
+    .cat-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: hsl(var(--muted-foreground));
+      border-radius: 0.45rem;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      cursor: pointer;
+      position: relative;
+      padding: 0;
+    }
+    .cat-tab:hover { background: hsl(var(--muted)); }
+    .cat-tab.active {
+      color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.1);
+    }
+    .cat-tab.active::after {
+      content: "";
+      position: absolute;
+      bottom: 2px;
+      width: 48%;
+      height: 2.5px;
+      border-radius: 99px;
+      background: hsl(var(--primary));
+    }
+
+    /* Floating Long-Press Modifier Popup */
+    .mod-popup {
+      position: absolute;
+      left: 0.5rem;
+      right: 0.5rem;
+      bottom: 5.5rem;
+      z-index: 25;
+      background: hsl(var(--card));
+      border: 1.5px solid hsl(var(--primary) / 0.55);
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.6rem;
+      box-shadow: 0 14px 30px -6px hsl(var(--foreground) / 0.32);
+      display: grid;
+      gap: 0.4rem;
+    }
+    .mod-popup[hidden] { display: none; }
+    .mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: hsl(var(--muted-foreground));
+    }
+    .mod-close {
+      appearance: none;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--muted));
+      color: hsl(var(--foreground));
+      border-radius: 0.35rem;
+      padding: 0.1rem 0.42rem;
+      font-size: 0.7rem;
+      cursor: pointer;
+    }
+    .mod-list {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.28rem;
+    }
+    .mod-item {
+      appearance: none;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      border-radius: 0.45rem;
+      padding: 0.28rem 0.2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.08rem;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .mod-item:hover {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.12);
+    }
+    .mod-item-g {
+      font-size: 1.38rem;
+      line-height: 1.05;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
+    .mod-item-c {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.5rem;
+      color: hsl(var(--muted-foreground));
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bottom-export-bar {
+      max-width: 520px;
+      width: 100%;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.35rem;
+    }
+    .bottom-export-bar > div { min-width: 0; }
+    .bottom-export-bar button {
+      width: 100%;
+      min-width: 0;
+      padding-left: 0.4rem !important;
+      padding-right: 0.4rem !important;
+      font-size: 0.78rem !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bottom-export-bar [class*="select"] { width: 100%; min-width: 0; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div id="avatarSlot"></div>
+        <div>
+          <h1 class="title">⌨️ Full Mobile Keyboard</h1>
+          <p class="subtitle">Letters (a-z / A-Z) • Numbers (0-9) • Symbols &amp; Punctuation • Emojis with skin tones &amp; search.</p>
+        </div>
+      </div>
+      <div id="headerBadgeSlot"></div>
+    </header>
+
+    <div class="phone-wrap" role="region" aria-label="Full Mobile Keyboard Simulator">
+      <!-- App Top Header -->
+      <div class="app-topbar">
+        <div class="app-contact">
+          <span>💬 Full Keyboard</span>
+          <span class="app-status" id="charCountLabel">0 tokens</span>
+        </div>
+        <div id="topBadgeSlot"></div>
+      </div>
+
+      <!-- Live Unicode Code Inspector Strip -->
+      <div class="inspector-bar">
+        <div class="insp-left">
+          <span class="insp-glyph" id="inspGlyph">A</span>
+          <span class="insp-code" id="inspCode">U+0041 • \u0041</span>
+        </div>
+        <button type="button" class="insp-copy-btn" id="inspCopyBtn">Copy Code</button>
+      </div>
+
+      <!-- Sent Messages Feed -->
+      <div class="chat-feed" id="chatFeed" aria-label="Sent Messages"></div>
+
+      <!-- Custom Non-Native Multiline Input Bar -->
+      <div class="custom-input-dock">
+        <div
+          class="custom-editor"
+          id="customEditor"
+          tabindex="0"
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Multiline Keyboard Input"
+        ></div>
+        <button type="button" class="send-circle-btn" id="sendBtn" title="Send to Feed" aria-label="Send">➤</button>
+      </div>
+
+      <!-- Mobile Keyboard Chassis -->
+      <div class="kb-surface">
+        <!-- Top Mode Selector: Letters | Numbers | Symbols | Emoji -->
+        <div class="kb-mode-bar" role="tablist" aria-label="Keyboard Modes">
+          <button type="button" class="mode-pill active" id="modeAbc" role="tab">ABC</button>
+          <button type="button" class="mode-pill" id="modeNum" role="tab">123</button>
+          <button type="button" class="mode-pill" id="modeSym" role="tab">#+=</button>
+          <button type="button" class="mode-pill" id="modeEmoji" role="tab">😀 Emoji</button>
+        </div>
+
+        <!-- Emoji Search via UILib.createInput -->
+        <div class="kb-search-row" id="kbSearchRow" hidden>
+          <div id="kbSearchInputSlot"></div>
+        </div>
+
+        <!-- Emoji Top Strip: Tone Swatches + Compact Copy/Clear -->
+        <div class="kb-top-strip" id="kbTopStrip" hidden>
+          <div class="tone-group" id="toneGroup" role="group" aria-label="Skin Tone"></div>
+          <div class="kb-mini-tools">
+            <button type="button" class="kb-tool-btn" id="copyInputBtn" title="Copy Input">📋 Copy</button>
+            <button type="button" class="kb-tool-btn" id="clearInputBtn" title="Clear Input">🧹 Clear</button>
+          </div>
+        </div>
+
+        <!-- QWERTY / Numbers / Symbols Key Deck -->
+        <div class="qwerty-panel" id="qwertyPanel"></div>
+
+        <!-- Emoji Panel Grid -->
+        <div class="emoji-panel-wrap" id="emojiPanelWrap" hidden>
+          <div class="kb-grid-scroll" id="kbGridScroll">
+            <div class="kb-sec-label">
+              <span id="kbSecTitle">Smileys &amp; Emotion</span>
+              <span id="kbSecCount">0</span>
+            </div>
+            <div class="kb-matrix" id="kbMatrix" role="grid"></div>
+          </div>
+        </div>
+
+        <!-- Long-Press / Right-Click Skin-Tone Modifier Popover -->
+        <div class="mod-popup" id="modPopup" hidden>
+          <div class="mod-head">
+            <span id="modTitle">Skin Tone Modifiers</span>
+            <button type="button" class="mod-close" id="modClose">✕</button>
+          </div>
+          <div class="mod-list" id="modList"></div>
+        </div>
+
+        <!-- Bottom Hardware Control Row -->
+        <div class="kb-system-row">
+          <button type="button" class="sys-key func" id="keyReturn" title="New Line">↵ Line</button>
+          <button type="button" class="sys-key" id="keySpace" title="Insert Space">␣ Space</button>
+          <button type="button" class="sys-key func" id="keySelectAllCopy" title="Copy All">Copy All</button>
+          <button type="button" class="sys-key back" id="keyBackspace" title="Backspace (Hold to delete continuously)" aria-label="Backspace">⌫</button>
+        </div>
+
+        <!-- Bottom Category Navigation Dock (Emoji Mode) -->
+        <nav class="kb-cat-dock" id="kbCatDock" aria-label="Emoji Categories" hidden></nav>
+      </div>
+    </div>
+
+    <div class="bottom-export-bar" id="exportBarSlot"></div>
+  </div>
+
+  <script>
+    const SKIN_TONES = [
+      { code: '', label: 'Default', swatch: '🟡' },
+      { code: '\u{1F3FB}', label: 'Light', swatch: '🏻' },
+      { code: '\u{1F3FC}', label: 'Medium-Light', swatch: '🏼' },
+      { code: '\u{1F3FD}', label: 'Medium', swatch: '🏽' },
+      { code: '\u{1F3FE}', label: 'Medium-Dark', swatch: '🏾' },
+      { code: '\u{1F3FF}', label: 'Dark', swatch: '🏿' }
+    ];
+
+    const CATEGORIES = [
+      { id: 'recent', icon: '🕒', label: 'Frequently Used' },
+      { id: 'faces', icon: '😀', label: 'Smileys & Emotion' },
+      { id: 'people', icon: '👋', label: 'People & Body' },
+      { id: 'animals', icon: '🐻', label: 'Animals & Nature' },
+      { id: 'food', icon: '🍔', label: 'Food & Drink' },
+      { id: 'travel', icon: '🚀', label: 'Travel & Places' },
+      { id: 'objects', icon: '💡', label: 'Activities & Objects' },
+      { id: 'symbols', icon: '🔣', label: 'Symbols & Keycaps' },
+      { id: 'flags', icon: '🏁', label: 'Flags' }
+    ];
+
+    const ABC_ROWS = [
+      ['q','w','e','r','t','y','u','i','o','p'],
+      ['a','s','d','f','g','h','j','k','l'],
+      ['SHIFT','z','x','c','v','b','n','m',',','.']
+    ];
+
+    const NUM_ROWS = [
+      ['1','2','3','4','5','6','7','8','9','0'],
+      ['-','/',':',';','(',')','$','&','@','"'],
+      ['.','!','?','\'','+','=','%','*','#','_']
+    ];
+
+    const SYM_ROWS = [
+      ['[',']','{','}','#','%','^','*','+','='],
+      ['_','\\','|','~','<','>','€','£','¥','•'],
+      ['.',',','?','!','\'','`','§','©','®','™']
+    ];
+
+    const ZWJ = '\u200D';
+    const VS16 = '\uFE0F';
+
+    const state = {
+      kbMode: 'abc', // 'abc' | 'num' | 'sym' | 'emoji'
+      shifted: false,
+      activeCategory: 'faces',
+      globalTone: '',
+      searchQuery: ''
+    };
+
+    let catalog = [];
+    let editorTokens = [];
+    let caretPos = 0;
+
+    let messages = ['👋 Hi! Switch between ABC, 123, #+= and 😀 Emoji below'];
+    let recentGlyphs = ['😂', '❤️', '🔥', '👍', '🙌', '✨', '🚀', '🥳', '😍', '🙏', '💯', '🎉'];
+    let inspected = { glyph: 'A', full: 'U+0041', js: '\\u0041' };
+
+    let holdTimer = null;
+    let holdTriggered = false;
+    let backTimeout = null;
+    let backInterval = null;
+    let physicalBackTimeout = null;
+    let physicalBackInterval = null;
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, txt) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    };
+
+    function toHexFull(str) {
+      return Array.from(str)
+        .map(ch => 'U+' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'))
+        .join(' ');
+    }
+
+    function toHexShort(str) {
+      const cps = Array.from(str).map(ch => ch.codePointAt(0).toString(16).toUpperCase());
+      return cps.length === 1 ? `U+${cps[0].padStart(4, '0')}` : `${cps[0]}+${cps[0] && cps.length - 1}`;
+    }
+
+    function toJsEscape(str) {
+      return Array.from(str)
+        .map(ch => {
+          const cp = ch.codePointAt(0);
+          return cp > 0xFFFF ? `\\u{${cp.toString(16).toUpperCase()}}` : `\\u${cp.toString(16).toUpperCase().padStart(4, '0')}`;
+        })
+        .join('');
+    }
+
+    const isRenderable = (() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 36;
+      canvas.height = 36;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const font = '24px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+
+      function sig(glyph) {
+        if (!ctx) return null;
+        ctx.clearRect(0, 0, 36, 36);
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(glyph, 18, 19);
+        const d = ctx.getImageData(0, 0, 36, 36).data;
+        let nz = 0;
+        let h = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] > 0) {
+            nz++;
+            h = (h * 31 + d[i] + d[i + 1] + d[i + 2] + d[i + 3]) >>> 0;
+          }
+        }
+        return { nz, h };
+      }
+
+      const tofu = sig('\uFFFF');
+
+      return (glyph, isMulti = false) => {
+        if (!ctx || !tofu) return true;
+        const s = sig(glyph);
+        if (!s || s.nz === 0) return false;
+        if (s.nz === tofu.nz && s.h === tofu.h) return false;
+        if (isMulti && glyph.includes(ZWJ)) {
+          ctx.clearRect(0, 0, 36, 36);
+          ctx.font = font;
+          if (ctx.measureText(glyph).width > 34) return false;
+        }
+        return true;
+      };
+    })();
+
+    function categorizeCodepoint(cp) {
+      if ((cp >= 0x1F600 && cp <= 0x1F64F) || (cp >= 0x1F910 && cp <= 0x1F92F) || (cp >= 0x1F970 && cp <= 0x1F97A) || (cp >= 0x1FAE0 && cp <= 0x1FAE8)) return 'faces';
+      if ((cp >= 0x1F466 && cp <= 0x1F487) || (cp >= 0x1F9D1 && cp <= 0x1F9DF) || (cp >= 0x1F440 && cp <= 0x1F450) || (cp >= 0x1F90C && cp <= 0x1F90F) || (cp >= 0x1F9B5 && cp <= 0x1F9BF) || (cp >= 0x1FAF0 && cp <= 0x1FAF8)) return 'people';
+      if ((cp >= 0x1F400 && cp <= 0x1F43F) || (cp >= 0x1F980 && cp <= 0x1F9AE) || (cp >= 0x1F330 && cp <= 0x1F343) || (cp >= 0x1FAB0 && cp <= 0x1FABD)) return 'animals';
+      if ((cp >= 0x1F344 && cp <= 0x1F37F) || (cp >= 0x1F950 && cp <= 0x1F96F) || (cp >= 0x1F9C0 && cp <= 0x1F9CB) || (cp >= 0x1FAD0 && cp <= 0x1FADB)) return 'food';
+      if ((cp >= 0x1F680 && cp <= 0x1F6FF) || (cp >= 0x1F30D && cp <= 0x1F320) || (cp >= 0x1F3D4 && cp <= 0x1F3DF)) return 'travel';
+      if ((cp >= 0x1F380 && cp <= 0x1F3CF) || (cp >= 0x1F488 && cp <= 0x1F579) || (cp >= 0x1F9E0 && cp <= 0x1FA9F)) return 'objects';
+      return 'symbols';
+    }
+
+    function applyTone(glyph, toneCode) {
+      if (!toneCode) return glyph;
+      if (glyph.includes(ZWJ)) {
+        const parts = glyph.split(ZWJ);
+        parts[0] = parts[0].replace(VS16, '') + toneCode;
+        return parts.join(ZWJ);
+      }
+      return glyph.replace(VS16, '') + toneCode;
+    }
+
+    function buildCatalog() {
+      const list = [];
+      const seen = new Set();
+
+      let rePres = null;
+      let rePict = null;
+      let reToneBase = null;
+      try {
+        rePres = new RegExp('\\p{Emoji_Presentation}', 'u');
+        rePict = new RegExp('\\p{Extended_Pictographic}', 'u');
+        reToneBase = new RegExp('\\p{Emoji_Modifier_Base}', 'u');
+      } catch (_) {}
+
+      const register = (baseGlyph, category, canTone) => {
+        if (!baseGlyph || seen.has(baseGlyph)) return;
+        if (!isRenderable(baseGlyph, baseGlyph.length > 2)) return;
+        seen.add(baseGlyph);
+
+        const tonedMap = {};
+        const variants = [baseGlyph];
+
+        if (canTone) {
+          for (const t of SKIN_TONES) {
+            if (!t.code) continue;
+            const toned = applyTone(baseGlyph, t.code);
+            if (toned !== baseGlyph && isRenderable(toned, true)) {
+              tonedMap[t.code] = toned;
+              variants.push(toned);
+            }
+          }
+        }
+
+        list.push({
+          baseGlyph,
+          category,
+          canTone: Object.keys(tonedMap).length > 0,
+          tonedMap,
+          variants
+        });
+      };
+
+      const ranges = [
+        [0x231A, 0x23FA],
+        [0x2600, 0x27BF],
+        [0x2B05, 0x2B55],
+        [0x1F004, 0x1F0CF],
+        [0x1F170, 0x1F19A],
+        [0x1F201, 0x1F251],
+        [0x1F300, 0x1F5FF],
+        [0x1F600, 0x1F64F],
+        [0x1F680, 0x1F6FF],
+        [0x1F7E0, 0x1F7EB],
+        [0x1F90C, 0x1F9FF],
+        [0x1FA70, 0x1FAFF]
+      ];
+
+      for (const [start, end] of ranges) {
+        for (let cp = start; cp <= end; cp++) {
+          if (cp >= 0x1F3FB && cp <= 0x1F3FF) continue;
+          const raw = String.fromCodePoint(cp);
+          const isPres = rePres ? rePres.test(raw) : cp >= 0x1F300;
+          const isPict = rePict ? rePict.test(raw) : false;
+          if (!isPres && !isPict) continue;
+
+          const glyph = isPres ? raw : `${raw}${VS16}`;
+          const canTone = reToneBase ? reToneBase.test(raw) : false;
+          const cat = categorizeCodepoint(cp);
+          register(glyph, cat, canTone);
+        }
+      }
+
+      const peopleBases = ['\u{1F468}', '\u{1F469}', '\u{1F9D1}'];
+      const roles = ['\u{1F4BB}', '\u{1F680}', '\u{1F3A8}', '\u{1F373}', '\u{1F52C}', '\u{1F3EB}', '\u2695\uFE0F', '\u{1F692}'];
+      for (const p of peopleBases) {
+        for (const r of roles) {
+          register(`${p}${ZWJ}${r}`, 'people', true);
+        }
+      }
+
+      register(`\u2764${VS16}${ZWJ}\u{1F525}`, 'faces', false);
+      register(`\u2764${VS16}${ZWJ}\u{1FA79}`, 'faces', false);
+      register(`\u{1F408}${ZWJ}\u2B1B`, 'animals', false);
+      register(`\u{1F43B}${ZWJ}\u2744${VS16}`, 'animals', false);
+      register(`\u{1F426}${ZWJ}\u{1F525}`, 'animals', false);
+
+      for (const k of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '#', '*']) {
+        register(`${k}${VS16}\u20E3`, 'symbols', false);
+      }
+
+      const isoList = [
+        'AE','AR','AT','AU','BD','BE','BR','CA','CH','CL','CN','CO','CZ','DE','DK','EG','ES','FI','FR','GB',
+        'GR','HK','ID','IE','IL','IN','IQ','IR','IT','JP','KE','KR','KW','LK','MA','MX','MY','NG','NL','NO',
+        'NZ','OM','PE','PH','PK','PL','PT','QA','RO','RU','SA','SE','SG','TH','TR','TW','UA','US','VN','ZA'
+      ];
+      for (const iso of isoList) {
+        const flag = String.fromCodePoint(
+          0x1F1E6 + (iso.charCodeAt(0) - 65),
+          0x1F1E6 + (iso.charCodeAt(1) - 65)
+        );
+        register(flag, 'flags', false);
+      }
+
+      catalog = list;
+    }
+
+    function resolveGlyph(item) {
+      if (state.globalTone && item.canTone && item.tonedMap[state.globalTone]) {
+        return item.tonedMap[state.globalTone];
+      }
+      return item.baseGlyph;
+    }
+
+    function insertTokenAtCaret(token, trackRecentEmoji = false) {
+      editorTokens.splice(caretPos, 0, token);
+      caretPos++;
+
+      if (token.trim() !== '') {
+        if (trackRecentEmoji) {
+          recentGlyphs = [token, ...recentGlyphs.filter(x => x !== token)].slice(0, 32);
+        }
+        inspected = {
+          glyph: token,
+          full: toHexFull(token),
+          js: toJsEscape(token)
+        };
+      }
+      renderEditorAndScreen();
+    }
+
+    function deleteAtCaret() {
+      if (caretPos <= 0 || !editorTokens.length) return;
+      editorTokens.splice(caretPos - 1, 1);
+      caretPos--;
+      renderEditorAndScreen();
+    }
+
+    function sendMessage() {
+      const text = editorTokens.join('');
+      if (!text.trim() && !editorTokens.length) return;
+      messages.push(text);
+      editorTokens = [];
+      caretPos = 0;
+      renderEditorAndScreen();
+      const feed = $('chatFeed');
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function setKeyboardMode(mode) {
+      state.kbMode = mode;
+      closeModifierPopup();
+
+      $('modeAbc').classList.toggle('active', mode === 'abc');
+      $('modeNum').classList.toggle('active', mode === 'num');
+      $('modeSym').classList.toggle('active', mode === 'sym');
+      $('modeEmoji').classList.toggle('active', mode === 'emoji');
+
+      const isEmoji = mode === 'emoji';
+      $('qwertyPanel').hidden = isEmoji;
+      $('emojiPanelWrap').hidden = !isEmoji;
+      $('kbSearchRow').hidden = !isEmoji;
+      $('kbTopStrip').hidden = !isEmoji;
+      $('kbCatDock').hidden = !isEmoji;
+
+      if (!isEmoji) {
+        renderQwertyPanel();
+      } else {
+        renderMatrix();
+      }
+    }
+
+    function renderQwertyPanel() {
+      const panel = $('qwertyPanel');
+      panel.innerHTML = '';
+
+      const rows = state.kbMode === 'num' ? NUM_ROWS : state.kbMode === 'sym' ? SYM_ROWS : ABC_ROWS;
+
+      rows.forEach(r => {
+        const rowEl = el('div', 'qwerty-row');
+        r.forEach(k => {
+          if (k === 'SHIFT') {
+            const sb = el('button', `shift-key${state.shifted ? ' active' : ''}`, '⇧');
+            sb.type = 'button';
+            sb.title = 'Toggle Uppercase / Lowercase';
+            sb.addEventListener('click', () => {
+              state.shifted = !state.shifted;
+              renderQwertyPanel();
+            });
+            rowEl.appendChild(sb);
+            return;
+          }
+
+          const ch = (state.kbMode === 'abc' && state.shifted && /[a-z]/.test(k))
+            ? k.toUpperCase()
+            : k;
+
+          const kb = el('button', 'alpha-key', ch);
+          kb.type = 'button';
+          kb.addEventListener('click', () => {
+            insertTokenAtCaret(ch, false);
+            if (state.shifted && /[A-Z]/.test(ch)) {
+              state.shifted = false;
+              renderQwertyPanel();
+            }
+          });
+          rowEl.appendChild(kb);
+        });
+        panel.appendChild(rowEl);
+      });
+    }
+
+    function renderEditorAndScreen() {
+      const editor = $('customEditor');
+      editor.innerHTML = '';
+
+      if (!editorTokens.length) {
+        const ph = el('span', 'editor-placeholder-layer', 'Type letters, numbers, symbols or emojis...');
+        editor.appendChild(ph);
+      }
+
+      for (let i = 0; i <= editorTokens.length; i++) {
+        if (i === caretPos) {
+          const caret = el('span', 'editor-caret');
+          caret.id = 'activeCaretEl';
+          editor.appendChild(caret);
+        }
+        if (i < editorTokens.length) {
+          const tok = editorTokens[i];
+          if (tok === '\n') {
+            editor.appendChild(document.createElement('br'));
+          } else {
+            const span = el('span', '', tok);
+            span.style.cursor = 'pointer';
+            span.addEventListener('click', e => {
+              e.stopPropagation();
+              caretPos = i + 1;
+              renderEditorAndScreen();
+            });
+            editor.appendChild(span);
+          }
+        }
+      }
+
+      const caretNode = $('activeCaretEl');
+      if (caretNode) {
+        caretNode.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+
+      $('charCountLabel').textContent = `${editorTokens.length} tokens`;
+      $('sendBtn').disabled = editorTokens.length === 0;
+
+      $('inspGlyph').textContent = inspected.glyph;
+      $('inspCode').textContent = `${inspected.full} • ${inspected.js}`;
+
+      const feed = $('chatFeed');
+      feed.innerHTML = '';
+      if (!messages.length) {
+        feed.appendChild(el('div', 'chat-empty', 'No messages yet. Type anything and tap ➤'));
+      } else {
+        messages.forEach(msg => {
+          const b = el('div', 'chat-bubble', msg);
+          b.title = 'Tap bubble to copy message';
+          b.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(msg);
+              UILib.toast({ title: 'Copied', message: 'Message copied to clipboard!', type: 'success', duration: 1300 });
+            } catch (_) {}
+          });
+          feed.appendChild(b);
+        });
+      }
+
+      $('headerBadgeSlot').innerHTML = '';
+      UILib.createBadge($('headerBadgeSlot'), { text: `${catalog.length} Emojis`, variant: 'primary' });
+
+      $('topBadgeSlot').innerHTML = '';
+      UILib.createBadge($('topBadgeSlot'), { text: `${messages.length} Sent`, variant: 'success' });
+    }
+
+    function openModifierPopup(item, anchorGlyph) {
+      const pop = $('modPopup');
+      const list = $('modList');
+      list.innerHTML = '';
+
+      $('modTitle').textContent = `Skin Tones for ${anchorGlyph}`;
+      item.variants.forEach(opt => {
+        const b = el('button', 'mod-item');
+        b.type = 'button';
+        b.title = `${opt} (${toHexFull(opt)})`;
+        b.append(
+          el('span', 'mod-item-g', opt),
+          el('span', 'mod-item-c', toHexShort(opt))
+        );
+        b.addEventListener('click', () => {
+          insertTokenAtCaret(opt, true);
+          pop.hidden = true;
+        });
+        list.appendChild(b);
+      });
+      pop.hidden = false;
+    }
+
+    function closeModifierPopup() {
+      $('modPopup').hidden = true;
+    }
+
+    function renderToneBar() {
+      const group = $('toneGroup');
+      group.innerHTML = '';
+      SKIN_TONES.forEach(t => {
+        const btn = el('button', `tone-key${state.globalTone === t.code ? ' active' : ''}`, t.swatch);
+        btn.type = 'button';
+        btn.title = `Skin Tone: ${t.label}`;
+        btn.addEventListener('click', () => {
+          state.globalTone = t.code;
+          closeModifierPopup();
+          renderToneBar();
+          renderMatrix();
+        });
+        group.appendChild(btn);
+      });
+    }
+
+    function renderCategoryDock() {
+      const dock = $('kbCatDock');
+      dock.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const btn = el('button', `cat-tab${!state.searchQuery && state.activeCategory === cat.id ? ' active' : ''}`, cat.icon);
+        btn.type = 'button';
+        btn.title = cat.label;
+        btn.setAttribute('aria-label', cat.label);
+        btn.addEventListener('click', () => {
+          state.searchQuery = '';
+          state.activeCategory = cat.id;
+          closeModifierPopup();
+          buildSearchInput();
+          renderCategoryDock();
+          renderMatrix();
+          $('kbGridScroll').scrollTop = 0;
+        });
+        dock.appendChild(btn);
+      });
+    }
+
+    function renderMatrix() {
+      const matrix = $('kbMatrix');
+      matrix.innerHTML = '';
+
+      const q = String(state.searchQuery || '').trim().toLowerCase();
+      let items = [];
+
+      if (q) {
+        const normQ = q.replace(/^u\+/, '');
+        $('kbSecTitle').textContent = `Search: "${state.searchQuery}"`;
+        items = catalog
+          .map(c => ({ item: c, glyph: resolveGlyph(c) }))
+          .filter(({ glyph }) => {
+            const fullHex = toHexFull(glyph).toLowerCase();
+            const rawHex = Array.from(glyph).map(ch => ch.codePointAt(0).toString(16)).join(' ');
+            return glyph.toLowerCase().includes(q) || fullHex.includes(q) || rawHex.includes(normQ);
+          });
+      } else if (state.activeCategory === 'recent') {
+        $('kbSecTitle').textContent = 'Frequently Used';
+        items = recentGlyphs
+          .filter(g => isRenderable(g, g.length > 2))
+          .map(g => {
+            const found = catalog.find(c => c.baseGlyph === g || c.variants.includes(g));
+            return {
+              item: found || { baseGlyph: g, category: 'recent', canTone: false, tonedMap: {}, variants: [g] },
+              glyph: g
+            };
+          });
+      } else {
+        const catMeta = CATEGORIES.find(c => c.id === state.activeCategory);
+        $('kbSecTitle').textContent = catMeta ? catMeta.label : 'Emojis';
+        items = catalog
+          .filter(c => c.category === state.activeCategory)
+          .map(c => ({ item: c, glyph: resolveGlyph(c) }));
+      }
+
+      $('kbSecCount').textContent = `${items.length}`;
+
+      if (!items.length) {
+        matrix.appendChild(el('div', 'kb-empty', 'No matching emojis found in this panel.'));
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      items.forEach(({ item, glyph }) => {
+        const hasMods = item.variants && item.variants.length > 1;
+        const key = el('button', 'keycap');
+        key.type = 'button';
+        key.title = hasMods
+          ? `${glyph} • ${toHexFull(glyph)} (Hold or Right-Click for skin tones)`
+          : `${glyph} • ${toHexFull(glyph)}`;
+
+        key.append(
+          el('span', 'keycap-emoji', glyph),
+          el('span', 'keycap-hex', toHexShort(glyph))
+        );
+        if (hasMods) key.appendChild(el('span', 'keycap-corner'));
+
+        const startHold = () => {
+          holdTriggered = false;
+          if (!hasMods) return;
+          clearTimeout(holdTimer);
+          holdTimer = setTimeout(() => {
+            holdTriggered = true;
+            openModifierPopup(item, glyph);
+          }, 320);
+        };
+        const stopHold = () => clearTimeout(holdTimer);
+
+        key.addEventListener('pointerdown', startHold);
+        key.addEventListener('pointerup', stopHold);
+        key.addEventListener('pointerleave', stopHold);
+        key.addEventListener('pointercancel', stopHold);
+
+        key.addEventListener('contextmenu', e => {
+          if (hasMods) {
+            e.preventDefault();
+            openModifierPopup(item, glyph);
+          }
+        });
+
+        key.addEventListener('click', () => {
+          if (holdTriggered) {
+            holdTriggered = false;
+            return;
+          }
+          insertTokenAtCaret(glyph, true);
+        });
+
+        frag.appendChild(key);
+      });
+
+      matrix.appendChild(frag);
+    }
+
+    function bindHardwareBackspace() {
+      const btn = $('keyBackspace');
+
+      const stopPointerRepeat = () => {
+        clearTimeout(backTimeout);
+        clearInterval(backInterval);
+        backTimeout = null;
+        backInterval = null;
+      };
+
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        stopPointerRepeat();
+        deleteAtCaret();
+        backTimeout = setTimeout(() => {
+          backInterval = setInterval(() => {
+            if (!editorTokens.length || caretPos <= 0) {
+              stopPointerRepeat();
+              return;
+            }
+            deleteAtCaret();
+          }, 65);
+        }, 320);
+      });
+
+      btn.addEventListener('pointerup', stopPointerRepeat);
+      btn.addEventListener('pointerleave', stopPointerRepeat);
+      btn.addEventListener('pointercancel', stopPointerRepeat);
+      window.addEventListener('pointerup', stopPointerRepeat);
+    }
+
+    function stopPhysicalBackRepeat() {
+      clearTimeout(physicalBackTimeout);
+      clearInterval(physicalBackInterval);
+      physicalBackTimeout = null;
+      physicalBackInterval = null;
+    }
+
+    function buildSearchInput() {
+      const slot = $('kbSearchInputSlot');
+      slot.innerHTML = '';
+      UILib.createInput(slot, {
+        label: '',
+        type: 'text',
+        placeholder: '🔍 Search emoji or hex (e.g. 1F680)...',
+        value: state.searchQuery,
+        onChange: val => {
+          state.searchQuery = String(val ?? '');
+          closeModifierPopup();
+          renderCategoryDock();
+          renderMatrix();
+        }
+      });
+    }
+
+    $('modeAbc').addEventListener('click', () => setKeyboardMode('abc'));
+    $('modeNum').addEventListener('click', () => setKeyboardMode('num'));
+    $('modeSym').addEventListener('click', () => setKeyboardMode('sym'));
+    $('modeEmoji').addEventListener('click', () => setKeyboardMode('emoji'));
+
+    $('customEditor').addEventListener('click', () => {
+      caretPos = editorTokens.length;
+      renderEditorAndScreen();
+    });
+
+    $('customEditor').addEventListener('keydown', e => {
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        deleteAtCaret();
+        if (!e.repeat && !physicalBackTimeout && !physicalBackInterval) {
+          physicalBackTimeout = setTimeout(() => {
+            physicalBackInterval = setInterval(() => {
+              deleteAtCaret();
+            }, 65);
+          }, 320);
+        }
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        caretPos = Math.max(0, caretPos - 1);
+        renderEditorAndScreen();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        caretPos = Math.min(editorTokens.length, caretPos + 1);
+        renderEditorAndScreen();
+      } else if (e.key === 'Enter' && e.shiftKey) {
+        e.preventDefault();
+        insertTokenAtCaret('\n', false);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        sendMessage();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        insertTokenAtCaret(' ', false);
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        insertTokenAtCaret(e.key, false);
+      }
+    });
+
+    $('customEditor').addEventListener('keyup', e => {
+      if (e.key === 'Backspace') stopPhysicalBackRepeat();
+    });
+    window.addEventListener('blur', stopPhysicalBackRepeat);
+
+    $('keySpace').addEventListener('click', () => insertTokenAtCaret(' ', false));
+    $('keyReturn').addEventListener('click', () => insertTokenAtCaret('\n', false));
+    $('sendBtn').addEventListener('click', sendMessage);
+
+    $('copyInputBtn').addEventListener('click', async () => {
+      const txt = editorTokens.join('');
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        UILib.toast({ title: 'Copied', message: 'Input copied!', type: 'success', duration: 1300 });
+      } catch (_) {}
+    });
+
+    $('keySelectAllCopy').addEventListener('click', async () => {
+      const txt = editorTokens.join('') || messages.join('\n');
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        UILib.toast({ title: 'Copied All', message: 'Copied to clipboard!', type: 'success', duration: 1300 });
+      } catch (_) {}
+    });
+
+    $('clearInputBtn').addEventListener('click', () => {
+      editorTokens = [];
+      caretPos = 0;
+      renderEditorAndScreen();
+    });
+
+    $('inspCopyBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(`${inspected.glyph} ${inspected.full} (${inspected.js})`);
+        UILib.toast({ title: 'Code Copied', message: inspected.full, type: 'success', duration: 1300 });
+      } catch (_) {}
+    });
+
+    $('modClose').addEventListener('click', closeModifierPopup);
+    $('kbGridScroll').addEventListener('scroll', closeModifierPopup);
+
+    function downloadFile(content, defaultName, mime) {
+      UILib.promptDownload({
+        title: 'Export Keyboard Text',
+        defaultName,
+        onConfirm: name => {
+          const fileName = (name || defaultName).trim() || defaultName;
+          const blob = new Blob([content], { type: mime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          UILib.toast({ title: 'Exported', message: `Saved ${fileName}`, type: 'success', duration: 1500 });
+        }
+      });
+    }
+
+    function buildExportBar() {
+      const bar = $('exportBarSlot');
+      bar.innerHTML = '';
+      const [copyWrap, clearFeedWrap, exportWrap] = [el('div'), el('div'), el('div')];
+      bar.append(copyWrap, clearFeedWrap, exportWrap);
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy Feed',
+        variant: 'outline',
+        onClick: async () => {
+          if (!messages.length) return;
+          try {
+            await navigator.clipboard.writeText(messages.join('\n'));
+            UILib.toast({ title: 'Copied', message: 'All messages copied.', type: 'success', duration: 1400 });
+          } catch (_) {}
+        }
+      });
+
+      UILib.createButton(clearFeedWrap, {
+        label: '🗑️ Clear Feed',
+        variant: 'outline',
+        onClick: () => {
+          messages = [];
+          renderEditorAndScreen();
+        }
+      });
+
+      UILib.createSelect(exportWrap, {
+        label: '',
+        options: [
+          { label: 'Export TXT', value: 'txt' },
+          { label: 'Export JSON', value: 'json' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          if (!val) return;
+          const currentTxt = editorTokens.join('');
+          const allText = currentTxt || messages.join('\n');
+          if (!allText) {
+            UILib.toast({ title: 'Empty', message: 'Nothing to export.', type: 'error', duration: 1400 });
+            buildExportBar();
+            return;
+          }
+          if (val === 'json') {
+            downloadFile(JSON.stringify({
+              currentInput: currentTxt,
+              tokens: editorTokens.map(t => ({ char: t, unicode: toHexFull(t), js: toJsEscape(t) })),
+              messages
+            }, null, 2), 'full-keyboard.json', 'application/json;charset=utf-8');
+          } else {
+            downloadFile(allText, 'full-keyboard.txt', 'text/plain;charset=utf-8');
+          }
+          buildExportBar();
+        }
+      });
+    }
+
+    UILib.createAvatar($('avatarSlot'), { name: 'FK', size: '2.1rem' });
+    buildCatalog();
+    bindHardwareBackspace();
+    buildSearchInput();
+    renderToneBar();
+    renderCategoryDock();
+    renderQwertyPanel();
+    renderMatrix();
+    renderEditorAndScreen();
+    buildExportBar();
+  </script>
+</body>
+</html>

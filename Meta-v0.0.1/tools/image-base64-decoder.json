@@ -1,0 +1,12 @@
+{
+  "title": "Image Base64 Decoder (Base64 & Image Studio)",
+  "description": "Decode Base64 strings and data URIs back into previewable, downloadable image files.",
+  "keywords": [
+    "image base64 decoder",
+    "image base64 decoder online",
+    "image utility",
+    "bundle: image-base64-encoder,image-base64-decoder",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🛠️"
+}

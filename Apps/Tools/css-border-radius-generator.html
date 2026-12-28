@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSS Border Radius Studio</title>
+<link rel="stylesheet" href="./theme.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:14px/1.5 var(--font-body, system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
+button{cursor:pointer}
+.app{width:min(1160px,100%);margin:auto;padding:clamp(16px,4vw,40px)}
+header{margin-bottom:24px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;letter-spacing:-.04em;margin:0 0 8px}
+header p{margin:0;color:hsl(var(--muted-foreground));max-width:600px}
+.layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(290px,.92fr);gap:20px;align-items:start}
+.panel{min-width:0;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));padding:clamp(16px,2.5vw,24px);box-shadow:0 1px 2px hsl(var(--foreground)/.04)}
+.panel-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.panel-title{font-size:15px;font-weight:650;margin:0}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 14px}
+.field{min-width:0}
+.field.full{grid-column:1/-1}
+.preview-panel{position:sticky;top:16px}
+.preview{height:clamp(230px,35vw,350px);min-height:200px;border:1px dashed hsl(var(--border));border-radius:calc(var(--radius) - 2px);background-color:hsl(var(--muted)/.45);background-image:linear-gradient(45deg,hsl(var(--muted-foreground)/.06) 25%,transparent 25%),linear-gradient(-45deg,hsl(var(--muted-foreground)/.06) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,hsl(var(--muted-foreground)/.06) 75%),linear-gradient(-45deg,transparent 75%,hsl(var(--muted-foreground)/.06) 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;display:grid;place-items:center;overflow:hidden}
+.sample{width:min(60%,220px);aspect-ratio:1;border-radius:28px;background:linear-gradient(135deg,hsl(var(--primary)),hsl(var(--primary)/.75));display:grid;place-items:center;color:hsl(var(--primary-foreground));font-weight:600;box-shadow:0 20px 40px -10px hsl(var(--primary)/.35);transition:border-radius .15s ease,width .15s,height .15s;user-select:none}
+.sample-glass{background:linear-gradient(135deg,hsl(var(--primary)/.28),hsl(var(--card)/.65))!important;backdrop-filter:blur(14px);border:1.5px solid hsl(var(--primary)/.55);color:hsl(var(--foreground))!important}
+
+/* Actions Row: 4 buttons in 1 row perfectly wrapped */
+.actions{display:flex;gap:6px;flex-wrap:nowrap;margin-top:14px}
+.actions .ui-btn{flex:1;min-width:0;justify-content:center;white-space:nowrap;padding:0 6px;font-size:12px}
+
+.codebox{position:relative;margin-top:18px}
+.codebox label{display:block;font-weight:600;margin-bottom:7px}
+.code{min-height:84px;padding:12px 74px 12px 12px;border:1px solid hsl(var(--border));border-radius:calc(var(--radius) - 3px);background:hsl(var(--muted)/.45);font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.hint{margin:8px 0 0;color:hsl(var(--muted-foreground));font-size:12px}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid hsl(var(--border))}
+.preset-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;border:1px solid hsl(var(--border));border-radius:calc(var(--radius)*.75);background:hsl(var(--background));cursor:pointer;transition:.15s}
+.preset-card:hover{border-color:hsl(var(--primary));background:hsl(var(--muted)/.5)}
+.preset-thumb{width:26px;height:26px;background:hsl(var(--primary)/.2);border:1.5px solid hsl(var(--primary))}
+
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr}
+  .preview-panel{position:static}
+  .preview{height:260px}
+}
+@media(max-width:480px){
+  .actions{flex-wrap:wrap}
+  .actions .ui-btn{flex:100%}
+}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+  <h1>CSS Border Radius Studio</h1>
+  <p>Design modern fluid shapes, organic blobs, or precise corner radii with live preview and instant CSS output.</p>
+</header>
+
+<div class="layout">
+  <section class="panel" aria-label="Radius settings">
+    <div class="panel-header">
+      <h2 class="panel-title">Geometry Mode</h2>
+      <div id="unit-slot" style="display:flex;gap:6px"></div>
+    </div>
+
+    <div class="field full" id="mode-dropdown-slot" style="margin-bottom:16px"></div>
+
+    <div class="controls" id="controls-grid"></div>
+
+    <div class="panel-header" style="margin-top:20px;margin-bottom:10px">
+      <h3 class="panel-title">Box Dimensions</h3>
+    </div>
+    <div class="controls">
+      <div class="field" id="f-width"></div>
+      <div class="field" id="f-height"></div>
+    </div>
+
+    <div class="presets" id="presets-container" aria-label="Shape presets"></div>
+  </section>
+
+  <section class="panel preview-panel" aria-label="Live preview and CSS">
+    <h2 class="panel-title" style="margin-bottom:18px">Live preview</h2>
+    <div class="preview"><div class="sample" id="sample">220 × 220</div></div>
+    <div class="actions" id="action-btns"></div>
+    <div class="codebox" id="codebox">
+      <label for="cssOutput">CSS output</label>
+      <div class="code" id="cssOutput" role="textbox" aria-readonly="true"></div>
+    </div>
+    <p class="hint">Adjust sliders or pick a preset to customize shape geometry instantly.</p>
+  </section>
+</div>
+</main>
+
+<script src="./dist/uilib.js"></script>
+<script>
+(()=>{
+"use strict";
+
+const initialState = {
+  mode: "uniform",
+  unit: "px",
+  w: 220,
+  h: 220,
+  glass: false,
+  uni: 28,
+  c: { tl: 36, tr: 12, br: 48, bl: 12 },
+  eh: { tl: 63, tr: 37, br: 54, bl: 46 },
+  ev: { tl: 55, tr: 48, br: 52, bl: 45 }
+};
+
+let state = JSON.parse(JSON.stringify(initialState));
+
+const presets = [
+  { name: "Squircle", mode: "uniform", unit: "px", uni: 44, rad: "44px" },
+  { name: "Organic", mode: "ellipsis", unit: "%", eh: { tl: 63, tr: 37, br: 54, bl: 46 }, ev: { tl: 55, tr: 48, br: 52, bl: 45 }, rad: "63% 37% 54% 46% / 55% 48% 52% 45%" },
+  { name: "Leaf", mode: "percorner", unit: "px", c: { tl: 72, tr: 8, br: 72, bl: 8 }, rad: "72px 8px 72px 8px" },
+  { name: "Drop", mode: "percorner", unit: "%", c: { tl: 50, tr: 50, br: 50, bl: 6 }, rad: "50% 50% 50% 6%" },
+  { name: "Pill", mode: "uniform", unit: "px", uni: 99, rad: "99px" },
+  { name: "Ticket", mode: "percorner", unit: "px", c: { tl: 24, tr: 24, br: 4, bl: 4 }, rad: "24px 24px 4px 4px" },
+  { name: "Sharp", mode: "uniform", unit: "px", uni: 0, rad: "0px" }
+];
+
+const getRadius = () => {
+  const u = state.unit;
+  if (state.mode === "uniform") return `${state.uni}${u}`;
+  if (state.mode === "percorner") return `${state.c.tl}${u} ${state.c.tr}${u} ${state.c.br}${u} ${state.c.bl}${u}`;
+  return `${state.eh.tl}% ${state.eh.tr}% ${state.eh.br}% ${state.eh.bl}% / ${state.ev.tl}% ${state.ev.tr}% ${state.ev.br}% ${state.ev.bl}%`;
+};
+
+// Unit Selector Buttons
+const unitSlot = document.getElementById('unit-slot');
+let unitButtons = [];
+["px", "%", "rem"].forEach(u => {
+  const btn = UILib.createButton(unitSlot, {
+    label: u,
+    variant: state.unit === u ? 'primary' : 'outline',
+    onClick: () => {
+      state.unit = u;
+      unitButtons.forEach(b => {
+        b.className = `ui-btn ${b.textContent === u ? 'ui-pri' : 'ui-out'}`;
+      });
+      renderControls();
+      update();
+    }
+  });
+  unitButtons.push(btn);
+});
+
+// Mode Dropdown using UILib
+const modeDropdownSlot = document.getElementById('mode-dropdown-slot');
+let modeSelectControl = null;
+
+function initModeDropdown() {
+  modeDropdownSlot.replaceChildren();
+  if (typeof UILib.createSelect === 'function') {
+    modeSelectControl = UILib.createSelect(modeDropdownSlot, {
+      label: 'Select Radius Mode',
+      value: state.mode,
+      options: [
+        { label: 'Uniform Radius (All Corners)', value: 'uniform' },
+        { label: 'Per-Corner (4 Distinct Sides)', value: 'percorner' },
+        { label: 'Elliptical Slash (H / V Axes)', value: 'ellipsis' }
+      ],
+      onChange: val => {
+        state.mode = val;
+        renderControls();
+        update();
+      }
+    });
+  } else {
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+    wrap.innerHTML = `
+      <label style="font-weight:600;font-size:12.5px;color:hsl(var(--muted-foreground))">Select Radius Mode</label>
+      <select id="mode-native-sel" style="width:100%;padding:9px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--background));color:hsl(var(--foreground));font:inherit;outline:none">
+        <option value="uniform" ${state.mode==='uniform'?'selected':''}>Uniform Radius (All Corners)</option>
+        <option value="percorner" ${state.mode==='percorner'?'selected':''}>Per-Corner (4 Distinct Sides)</option>
+        <option value="ellipsis" ${state.mode==='ellipsis'?'selected':''}>Elliptical Slash (H / V Axes)</option>
+      </select>
+    `;
+    modeDropdownSlot.append(wrap);
+    document.getElementById('mode-native-sel').addEventListener('change', e => {
+      state.mode = e.target.value;
+      renderControls();
+      update();
+    });
+  }
+}
+
+// Dimension Sliders
+UILib.createSlider(document.getElementById('f-width'), {
+  label: 'Box Width', min: 100, max: 340, step: 1, value: state.w, suffix: 'px',
+  onChange: v => { state.w = v; update(); }
+});
+UILib.createSlider(document.getElementById('f-height'), {
+  label: 'Box Height', min: 100, max: 300, step: 1, value: state.h, suffix: 'px',
+  onChange: v => { state.h = v; update(); }
+});
+
+function renderControls() {
+  const grid = document.getElementById('controls-grid');
+  grid.replaceChildren();
+
+  const maxVal = state.unit === "%" ? 100 : (state.unit === "rem" ? 15 : 180);
+  const stepVal = state.unit === "rem" ? 0.1 : 1;
+
+  if (state.mode === "uniform") {
+    const field = document.createElement('div');
+    field.className = 'field full';
+    UILib.createSlider(field, {
+      label: `All Corners (${state.unit})`, min: 0, max: maxVal, step: stepVal, value: Math.min(state.uni, maxVal), suffix: state.unit,
+      onChange: v => { state.uni = v; update(); }
+    });
+    grid.append(field);
+  } else if (state.mode === "percorner") {
+    [
+      { key: 'tl', label: 'Top Left' },
+      { key: 'tr', label: 'Top Right' },
+      { key: 'bl', label: 'Bottom Left' },
+      { key: 'br', label: 'Bottom Right' }
+    ].forEach(c => {
+      const field = document.createElement('div');
+      field.className = 'field';
+      UILib.createSlider(field, {
+        label: c.label, min: 0, max: maxVal, step: stepVal, value: Math.min(state.c[c.key], maxVal), suffix: state.unit,
+        onChange: v => { state.c[c.key] = v; update(); }
+      });
+      grid.append(field);
+    });
+  } else {
+    const addSectionTitle = (txt) => {
+      const t = document.createElement('div');
+      t.className = 'field full';
+      t.style.cssText = 'font-weight:650;color:hsl(var(--primary));font-size:13px;margin-top:4px';
+      t.textContent = txt;
+      grid.append(t);
+    };
+
+    addSectionTitle("Horizontal Axis (%)");
+    ["tl", "tr", "bl", "br"].forEach(k => {
+      const field = document.createElement('div');
+      field.className = 'field';
+      UILib.createSlider(field, {
+        label: `H-${k.toUpperCase()}`, min: 0, max: 100, step: 1, value: state.eh[k], suffix: '%',
+        onChange: v => { state.eh[k] = v; update(); }
+      });
+      grid.append(field);
+    });
+
+    addSectionTitle("Vertical Axis (%)");
+    ["tl", "tr", "bl", "br"].forEach(k => {
+      const field = document.createElement('div');
+      field.className = 'field';
+      UILib.createSlider(field, {
+        label: `V-${k.toUpperCase()}`, min: 0, max: 100, step: 1, value: state.ev[k], suffix: '%',
+        onChange: v => { state.ev[k] = v; update(); }
+      });
+      grid.append(field);
+    });
+  }
+}
+
+// Preview Actions Container (4 buttons in 1 row with clean icons)
+const actionBtnsSlot = document.getElementById('action-btns');
+actionBtnsSlot.replaceChildren();
+
+UILib.createButton(actionBtnsSlot, { label: '📋 Copy CSS', variant: 'primary', onClick: copy });
+
+const glassBtn = UILib.createButton(actionBtnsSlot, { 
+  label: '✦ Glass: Off', 
+  variant: 'outline', 
+  onClick: () => {
+    state.glass = !state.glass;
+    glassBtn.textContent = state.glass ? '✦ Glass: On' : '✦ Glass: Off';
+    glassBtn.className = `ui-btn ${state.glass ? 'ui-pri' : 'ui-out'}`;
+    document.getElementById("sample").classList.toggle("sample-glass", state.glass);
+    UILib.toast({ title: state.glass ? 'Glass Mode On' : 'Glass Mode Off', type: 'info', duration: 1200 });
+  } 
+});
+
+UILib.createButton(actionBtnsSlot, { 
+  label: '🎲 Random', 
+  variant: 'outline', 
+  onClick: () => {
+    const r = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    if (state.mode === "uniform") state.uni = r(4, state.unit === "%" ? 50 : 110);
+    else if (state.mode === "percorner") state.c = { tl: r(0, 80), tr: r(0, 80), br: r(0, 80), bl: r(0, 80) };
+    else {
+      state.eh = { tl: r(20, 80), tr: r(20, 80), br: r(20, 80), bl: r(20, 80) };
+      state.ev = { tl: r(20, 80), tr: r(20, 80), br: r(20, 80), bl: r(20, 80) };
+    }
+    renderControls();
+    update();
+    UILib.toast({ title: 'Randomized', message: 'Fresh organic shape generated', type: 'success', duration: 1400 });
+  } 
+});
+
+UILib.createButton(actionBtnsSlot, { 
+  label: '↺ Reset', 
+  variant: 'outline', 
+  onClick: () => {
+    state = JSON.parse(JSON.stringify(initialState));
+    initModeDropdown();
+    unitButtons.forEach(b => {
+      b.className = `ui-btn ${b.textContent === state.unit ? 'ui-pri' : 'ui-out'}`;
+    });
+    glassBtn.textContent = '✦ Glass: Off';
+    glassBtn.className = 'ui-btn ui-out';
+    document.getElementById("sample").classList.remove("sample-glass");
+    renderControls();
+    update();
+    UILib.toast({ title: 'Reset', message: 'Restored default settings', type: 'info', duration: 1400 });
+  } 
+});
+
+const quickCopyBtn = UILib.createButton(document.getElementById('codebox'), { label: 'Copy', variant: 'outline', onClick: copy });
+quickCopyBtn.style.cssText = 'position:absolute;right:7px;top:31px;padding:6px 9px;font-size:12px;min-height:auto';
+
+function update() {
+  const rad = getRadius();
+  const css = `border-radius: ${rad};`;
+  document.getElementById("cssOutput").textContent = css;
+
+  const sample = document.getElementById("sample");
+  sample.style.borderRadius = rad;
+  sample.style.width = `min(100%, ${state.w}px)`;
+  sample.style.height = `min(260px, ${state.h}px)`;
+  sample.textContent = `${state.w} × ${state.h}px`;
+}
+
+function copy() {
+  navigator.clipboard.writeText(document.getElementById("cssOutput").textContent).then(() => {
+    UILib.toast({ title: 'Success', message: 'CSS copied to clipboard', type: 'success', duration: 1800 });
+  }).catch(() => {
+    UILib.toast({ title: 'Error', message: 'Could not copy CSS', type: 'error', duration: 1800 });
+  });
+}
+
+// Presets with Visual Thumbnails
+const presetsContainer = document.getElementById('presets-container');
+presets.forEach(p => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'preset-card';
+  btn.innerHTML = `<div class="preset-thumb" style="border-radius: ${p.rad}"></div><span style="font-size:11px;font-weight:600">${p.name}</span>`;
+  btn.addEventListener('click', () => {
+    state.mode = p.mode;
+    state.unit = p.unit;
+    if (p.uni !== undefined) state.uni = p.uni;
+    if (p.c) state.c = { ...p.c };
+    if (p.eh) { state.eh = { ...p.eh }; state.ev = { ...p.ev }; }
+    
+    initModeDropdown();
+    
+    unitButtons.forEach(b => {
+      b.className = `ui-btn ${b.textContent === p.unit ? 'ui-pri' : 'ui-out'}`;
+    });
+
+    renderControls();
+    update();
+    UILib.toast({ title: 'Preset Applied', message: p.name, type: 'info', duration: 1400 });
+  });
+  presetsContainer.append(btn);
+});
+
+// Init Default State
+initModeDropdown();
+renderControls();
+update();
+})();
+</script>
+</body>
+</html>
+

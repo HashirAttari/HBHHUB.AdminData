@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Reverser &amp; Flip Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0.75rem;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .header {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .title { margin: 0; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 0.1rem 0 0; font-size: 0.8rem; color: hsl(var(--muted-foreground)); }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: start;
+    }
+    @media (min-width: 880px) {
+      .grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); }
+    }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      display: grid;
+      gap: 0.65rem;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .split-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 0.85rem;
+      display: grid;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+    .split-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: hsl(var(--foreground));
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.6rem;
+    }
+    @media (min-width: 540px) {
+      .row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .one-row-btns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.35rem;
+      width: 100%;
+      min-width: 0;
+    }
+    .one-row-btns.two-cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .one-row-btns > div {
+      min-width: 0;
+    }
+    .one-row-btns button {
+      width: 100%;
+      min-width: 0;
+      padding-left: 0.45rem !important;
+      padding-right: 0.45rem !important;
+      font-size: 0.78rem !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .one-row-btns [class*="select"] {
+      width: 100%;
+      min-width: 0;
+    }
+    .result-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 0.85rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.94rem;
+      font-weight: 600;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      min-height: 5rem;
+      max-height: 13rem;
+      overflow-y: auto;
+      color: hsl(var(--foreground));
+    }
+    .variant-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.45rem;
+    }
+    @media (min-width: 540px) {
+      .variant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .variant-card {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.5rem 0.65rem;
+      display: grid;
+      gap: 0.22rem;
+      min-width: 0;
+    }
+    .variant-card.is-active {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.08);
+    }
+    .variant-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+    .variant-label > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .variant-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      color: hsl(var(--foreground));
+      max-height: 5.5rem;
+      overflow-y: auto;
+    }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div id="avatarSlot"></div>
+        <div>
+          <h1 class="title">🔄 Text Reverser &amp; Flip Studio</h1>
+          <p class="subtitle">All reversal modes in one view with single-row action bars across every screen size.</p>
+        </div>
+      </div>
+      <div id="headerBadgeSlot"></div>
+    </header>
+
+    <main class="grid">
+      <section class="panel" aria-label="Reverser Controls">
+        <h2 class="panel-title"><span>⚙️ Controls</span></h2>
+        <div id="controlsSlot" style="display:grid;gap:0.65rem;"></div>
+        <div id="alertSlot"></div>
+      </section>
+
+      <section class="panel" aria-label="Reversed Output">
+        <h2 class="panel-title">
+          <span id="outputHeading">📤 Reversed Output</span>
+          <span id="countBadgeSlot"></span>
+        </h2>
+        <div class="one-row-btns" id="outputActionsSlot"></div>
+        <div class="meta-strip" id="metaSlot"></div>
+        <div class="result-box" id="outputBox"></div>
+        <div class="variant-grid" id="variantsSlot" aria-label="All Reversal Modes Output"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const FLIP_MAP = {
+      a: 'ɐ', b: 'q', c: 'ɔ', d: 'p', e: 'ǝ', f: 'ɟ', g: 'ƃ', h: 'ɥ', i: 'ᴉ', j: 'ɾ',
+      k: 'ʞ', l: 'l', m: 'ɯ', n: 'u', o: 'o', p: 'd', q: 'b', r: 'ɹ', s: 's', t: 'ʇ',
+      u: 'n', v: 'ʌ', w: 'ʍ', x: 'x', y: 'ʎ', z: 'z',
+      A: '∀', B: '𐐒', C: 'Ɔ', D: '◖', E: 'Ǝ', F: 'Ⅎ', G: 'פ', H: 'H', I: 'I', J: 'ſ',
+      K: 'ʞ', L: '˥', M: 'W', N: 'N', O: 'O', P: 'Ԁ', Q: 'Ό', R: 'ᴚ', S: 'S', T: '┴',
+      U: '∩', V: 'Λ', W: 'M', X: 'X', Y: '⅄', Z: 'Z',
+      '0': '0', '1': 'Ɩ', '2': 'ᄅ', '3': 'Ɛ', '4': 'ㄣ', '5': 'ϛ', '6': '9', '7': 'ㄥ', '8': '8', '9': '6',
+      '.': '˙', ',': "'", '?': '¿', '!': '¡', '"': '„', "'": ',', '(': ')', ')': '(',
+      '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '&': '⅋', '_': '‾', '/': '\\', '\\': '/'
+    };
+    const UNFLIP_MAP = Object.fromEntries(Object.entries(FLIP_MAP).filter(([k, v]) => k !== v).map(([k, v]) => [v, k]));
+
+    const MIRROR_MAP = {
+      a: 'ɒ', b: 'd', c: 'ɔ', d: 'b', e: 'ɘ', f: 'Ꮈ', g: 'ǫ', h: 'ʜ', i: 'i', j: 'ꞁ',
+      k: 'ʞ', l: 'l', m: 'm', n: 'ᴎ', o: 'o', p: 'q', q: 'p', r: 'ɿ', s: 'ƨ', t: 'ƚ',
+      u: 'u', v: 'v', w: 'w', x: 'x', y: 'ʏ', z: 'z',
+      A: 'A', B: 'ᙠ', C: 'Ɔ', D: 'ᗡ', E: 'Ǝ', F: 'ꟻ', G: 'Ә', H: 'H', I: 'I', J: 'Ⴑ',
+      K: '⋊', L: '⅃', M: 'M', N: 'И', O: 'O', P: 'ꟼ', Q: 'Ọ', R: 'Я', S: 'Ƨ', T: 'T',
+      U: 'U', V: 'V', W: 'W', X: 'X', Y: 'Y', Z: 'Z',
+      '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '/': '\\', '\\': '/'
+    };
+
+    const MODES = [
+      { label: '🔤 Full String (dlroW olleH)', short: '🔤 Full String', value: 'chars' },
+      { label: '📝 Word Order (World Hello)', short: '📝 Word Order', value: 'words' },
+      { label: '🔠 Each Word (olleH dlroW)', short: '🔠 Each Word', value: 'each_word' },
+      { label: '📄 Line Order (Bottom → Top)', short: '📄 Line Order', value: 'lines' },
+      { label: '🙃 Upside-Down (plɹoM ollǝH)', short: '🙃 Upside-Down', value: 'flip' },
+      { label: '🪞 Mirror Glyphs (dlɿoW ollɘH)', short: '🪞 Mirror Glyphs', value: 'mirror' }
+    ];
+
+    const PRESETS = {
+      hello: { text: 'Hello World! 👋🏽 🚀', mode: 'chars' },
+      palindrome: { text: 'A man, a plan, a canal: Panama!', mode: 'chars' },
+      multiline: { text: 'First line\nSecond line\nThird line', mode: 'lines' },
+      flip_demo: { text: 'Flip this text upside down!', mode: 'flip' }
+    };
+
+    const DEFAULTS = {
+      text: 'Hello World! 👋🏽 🚀',
+      mode: 'chars',
+      perLine: false,
+      preserveCase: false,
+      trimSpace: false,
+      customSep: ''
+    };
+    const state = { ...DEFAULTS };
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, txt) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    };
+
+    const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter
+      ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+      : null;
+
+    function splitGraphemes(str) {
+      if (!str) return [];
+      if (segmenter) return Array.from(segmenter.segment(str), s => s.segment);
+      return Array.from(str);
+    }
+
+    function applyCaseMask(origGraphemes, outGraphemes) {
+      return outGraphemes.map((g, idx) => {
+        const ref = origGraphemes[idx];
+        if (!ref || g.length !== 1 || ref.length !== 1) return g;
+        if (/[A-Z]/.test(ref) && /[a-z]/.test(g)) return g.toUpperCase();
+        if (/[a-z]/.test(ref) && /[A-Z]/.test(g)) return g.toLowerCase();
+        return g;
+      });
+    }
+
+    function transformLine(line, mode) {
+      const graphemes = splitGraphemes(line);
+      if (mode === 'chars') {
+        const rev = [...graphemes].reverse();
+        const masked = state.preserveCase ? applyCaseMask(graphemes, rev) : rev;
+        return state.customSep ? masked.join(state.customSep) : masked.join('');
+      }
+      if (mode === 'words') {
+        const parts = line.split(/(\s+)/);
+        const words = parts.filter((_, i) => i % 2 === 0).reverse();
+        const spaces = parts.filter((_, i) => i % 2 === 1);
+        if (state.customSep) return words.join(state.customSep);
+        return words.map((w, i) => w + (spaces[i] || '')).join('');
+      }
+      if (mode === 'each_word') {
+        return line.split(/(\s+)/).map(tok => {
+          if (/^\s+$/.test(tok) || !tok) return tok;
+          const gs = splitGraphemes(tok);
+          const rev = [...gs].reverse();
+          return (state.preserveCase ? applyCaseMask(gs, rev) : rev).join('');
+        }).join('');
+      }
+      if (mode === 'flip') {
+        return [...graphemes].reverse().map(g => FLIP_MAP[g] || UNFLIP_MAP[g] || g).join('');
+      }
+      if (mode === 'mirror') {
+        return [...graphemes].reverse().map(g => MIRROR_MAP[g] || g).join('');
+      }
+      return line;
+    }
+
+    function transformText(raw, mode = state.mode) {
+      let src = String(raw ?? '');
+      if (state.trimSpace) src = src.trim();
+      if (!src) return { error: 'Enter text to reverse or transform.' };
+
+      if (mode === 'lines') {
+        const lines = src.split(/\r?\n/).reverse();
+        return { output: lines.join('\n'), graphemes: splitGraphemes(src).length, words: src.trim().split(/\s+/).filter(Boolean).length };
+      }
+
+      if (state.perLine) {
+        const out = src.split(/\r?\n/).map(l => transformLine(l, mode)).join('\n');
+        return { output: out, graphemes: splitGraphemes(src).length, words: src.trim().split(/\s+/).filter(Boolean).length };
+      }
+
+      const out = transformLine(src, mode);
+      return { output: out, graphemes: splitGraphemes(src).length, words: src.trim().split(/\s+/).filter(Boolean).length };
+    }
+
+    function isPalindrome(raw) {
+      const clean = splitGraphemes(String(raw ?? '').toLowerCase()).filter(g => /[\p{L}\p{N}]/u.test(g));
+      if (clean.length < 2) return false;
+      return clean.join('') === [...clean].reverse().join('');
+    }
+
+    function downloadFile(content, defaultName, mime) {
+      UILib.promptDownload({
+        title: 'Export File',
+        defaultName,
+        onConfirm: name => {
+          const fileName = (name || defaultName).trim() || defaultName;
+          const blob = new Blob([content], { type: mime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          UILib.toast({ title: 'Exported', message: `Saved ${fileName}`, type: 'success', duration: 1800 });
+        }
+      });
+    }
+
+    function triggerExport(format) {
+      const res = transformText(state.text);
+      if (res.error) {
+        UILib.toast({ title: 'Nothing to Export', message: res.error, type: 'error', duration: 1800 });
+        return;
+      }
+      if (format === 'json') {
+        const allModes = Object.fromEntries(MODES.map(m => [m.value, transformText(state.text, m.value).output || '']));
+        downloadFile(JSON.stringify({
+          selectedMode: state.mode,
+          input: state.text,
+          output: res.output,
+          allModes,
+          palindrome: isPalindrome(state.text)
+        }, null, 2), 'reversed-text.json', 'application/json;charset=utf-8');
+      } else {
+        downloadFile(res.output, 'reversed-text.txt', 'text/plain;charset=utf-8');
+      }
+    }
+
+    function renderAllOutputs() {
+      const box = $('variantsSlot');
+      box.innerHTML = '';
+      if (!String(state.text ?? '').trim()) return;
+
+      MODES.forEach(item => {
+        const card = el('div', 'variant-card' + (state.mode === item.value ? ' is-active' : ''));
+        const head = el('div', 'variant-label');
+        head.append(el('span', '', item.short));
+        const copySlot = el('div');
+        head.append(copySlot);
+
+        const r = transformText(state.text, item.value);
+        const val = el('div', 'variant-val', r.output || '—');
+        card.append(head, val);
+        box.appendChild(card);
+
+        UILib.createButton(copySlot, {
+          label: '📋',
+          variant: 'outline',
+          onClick: async () => {
+            if (!r.output) return;
+            try {
+              await navigator.clipboard.writeText(r.output);
+              UILib.toast({ title: 'Copied', message: `${item.short} copied.`, type: 'success', duration: 1400 });
+            } catch (_) {}
+          }
+        });
+      });
+    }
+
+    function updateView() {
+      $('alertSlot').innerHTML = '';
+      $('metaSlot').innerHTML = '';
+      $('countBadgeSlot').innerHTML = '';
+      $('headerBadgeSlot').innerHTML = '';
+
+      const activeMeta = MODES.find(m => m.value === state.mode);
+      UILib.createBadge($('headerBadgeSlot'), {
+        text: activeMeta ? activeMeta.short : 'Reverser',
+        variant: 'primary'
+      });
+
+      const res = transformText(state.text);
+      if (res.error) {
+        UILib.createBadge($('countBadgeSlot'), { text: 'Empty', variant: 'danger' });
+        UILib.createAlert($('alertSlot'), { title: 'Input Needed', message: res.error, type: 'warning' });
+        $('outputBox').textContent = '—';
+        $('variantsSlot').innerHTML = '';
+        return;
+      }
+
+      const pal = isPalindrome(state.text);
+      UILib.createBadge($('countBadgeSlot'), {
+        text: `${res.graphemes} Graphemes`,
+        variant: 'success'
+      });
+
+      [
+        { text: `${res.words} Words`, variant: 'primary' },
+        { text: pal ? '✨ Palindrome!' : 'Not Palindrome', variant: pal ? 'success' : 'primary' }
+      ].forEach(b => UILib.createBadge($('metaSlot'), b));
+
+      $('outputBox').textContent = res.output;
+      renderAllOutputs();
+    }
+
+    function buildControls() {
+      const root = $('controlsSlot');
+      root.innerHTML = '';
+
+      const inputBox = el('div', 'split-box');
+      inputBox.appendChild(el('div', 'split-head', '⌨️ Input Controls'));
+
+      const topRow = el('div', 'row-2');
+      const modeSlot = el('div');
+      const presetSlot = el('div');
+      const textSlot = el('div');
+      const fileSlot = el('div');
+      topRow.append(modeSlot, presetSlot);
+      inputBox.append(topRow, textSlot, fileSlot);
+
+      const optBox = el('div', 'split-box');
+      optBox.appendChild(el('div', 'split-head', '🛠️ Transform Options'));
+
+      const swRow = el('div', 'row-2');
+      const perLineSlot = el('div');
+      const caseSlot = el('div');
+      const trimSlot = el('div');
+      const sepSlot = el('div');
+      const btnRow = el('div', 'one-row-btns two-cols');
+
+      swRow.append(perLineSlot, caseSlot);
+      optBox.append(swRow, trimSlot);
+      if (state.mode === 'chars' || state.mode === 'words') optBox.append(sepSlot);
+      optBox.append(btnRow);
+
+      root.append(inputBox, optBox);
+
+      UILib.createSelect(modeSlot, {
+        label: 'Reversal Mode',
+        options: MODES.map(m => ({ label: m.label, value: m.value })),
+        value: state.mode,
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          if (!val || val === state.mode) return;
+          state.mode = val;
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(presetSlot, {
+        label: 'Sample Presets',
+        options: [
+          { label: '👋 Emoji + Text', value: 'hello' },
+          { label: '🔁 Classic Palindrome', value: 'palindrome' },
+          { label: '📄 Multi-Line List', value: 'multiline' },
+          { label: '🙃 Upside-Down Demo', value: 'flip_demo' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: true,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          Object.assign(state, PRESETS[val]);
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createInput(textSlot, {
+        label: 'Source Text',
+        type: 'text',
+        placeholder: 'Type or paste text, emojis, or multi-line content...',
+        value: state.text,
+        onChange: val => {
+          state.text = String(val ?? '');
+          updateView();
+        }
+      });
+
+      UILib.createFileDropzone(fileSlot, {
+        label: 'Load Text File (.txt / .md / .csv)',
+        accept: '.txt,.md,.csv,.log,.json,text/*',
+        placeholder: 'Drop a plain text file here to load',
+        onChange: file => {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            state.text = String(reader.result ?? '');
+            buildControls();
+            updateView();
+            UILib.toast({ title: 'Loaded', message: `Loaded ${file.name}`, type: 'success', duration: 1800 });
+          };
+          reader.readAsText(file);
+        }
+      });
+
+      UILib.createSwitch(perLineSlot, {
+        label: 'Reverse Per Line',
+        checked: state.perLine,
+        onChange: checked => {
+          state.perLine = Boolean(checked);
+          updateView();
+        }
+      });
+
+      UILib.createSwitch(caseSlot, {
+        label: 'Preserve Case',
+        checked: state.preserveCase,
+        onChange: checked => {
+          state.preserveCase = Boolean(checked);
+          updateView();
+        }
+      });
+
+      UILib.createCheckbox(trimSlot, {
+        label: 'Trim leading & trailing whitespace',
+        checked: state.trimSpace,
+        onChange: checked => {
+          state.trimSpace = Boolean(checked);
+          updateView();
+        }
+      });
+
+      if (state.mode === 'chars' || state.mode === 'words') {
+        UILib.createInput(sepSlot, {
+          label: 'Custom Join Separator',
+          type: 'text',
+          placeholder: state.mode === 'chars' ? 'e.g. - or ·' : 'e.g. | or , ',
+          value: state.customSep,
+          onChange: val => {
+            state.customSep = String(val ?? '');
+            updateView();
+          }
+        });
+      }
+
+      const [clearWrap, resetWrap] = [el('div'), el('div')];
+      btnRow.append(clearWrap, resetWrap);
+
+      UILib.createButton(clearWrap, {
+        label: '🧹 Clear',
+        variant: 'outline',
+        onClick: () => {
+          state.text = '';
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: '🔄 Reset',
+        variant: 'secondary',
+        onClick: () => {
+          Object.assign(state, DEFAULTS);
+          buildControls();
+          updateView();
+        }
+      });
+    }
+
+    function buildOutputActions() {
+      const slot = $('outputActionsSlot');
+      slot.innerHTML = '';
+      const [copyWrap, swapWrap, exportWrap] = [el('div'), el('div'), el('div')];
+      slot.append(copyWrap, swapWrap, exportWrap);
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy',
+        variant: 'primary',
+        onClick: async () => {
+          const res = transformText(state.text);
+          if (res.error || !res.output) return;
+          try {
+            await navigator.clipboard.writeText(res.output);
+            UILib.toast({ title: 'Copied', message: 'Reversed text copied.', type: 'success', duration: 1600 });
+          } catch (_) {}
+        }
+      });
+
+      UILib.createButton(swapWrap, {
+        label: '🔁 Swap',
+        variant: 'outline',
+        onClick: () => {
+          const res = transformText(state.text);
+          if (res.error || !res.output) return;
+          state.text = res.output;
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(exportWrap, {
+        label: '',
+        options: [
+          { label: 'Export TXT', value: 'txt' },
+          { label: 'Export JSON', value: 'json' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          if (!val) return;
+          triggerExport(val);
+          buildOutputActions();
+        }
+      });
+    }
+
+    UILib.createAvatar($('avatarSlot'), { name: 'TR', size: '2.2rem' });
+    buildControls();
+    buildOutputActions();
+    updateView();
+  </script>
+</body>
+</html>
+

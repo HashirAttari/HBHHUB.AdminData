@@ -1,195 +1,440 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Regex Tester</title>
-<style>
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:hsl(var(--background));color:hsl(var(--foreground))}
-body{min-height:100vh;padding:clamp(12px,3vw,36px)}
-button,textarea,input{font:inherit}
-button{cursor:pointer}
-.app{width:min(100%,1100px);margin:auto}
-.card{background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));border-radius:var(--radius);overflow:hidden}
-.header{padding:clamp(20px,4vw,30px);border-bottom:1px solid hsl(var(--border))}
-.eyebrow{margin:0 0 6px;color:hsl(var(--muted-foreground));font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-h1{margin:0;font-size:clamp(1.5rem,4vw,2rem);line-height:1.2}
-.subtitle{margin:8px 0 0;color:hsl(var(--muted-foreground));font-size:.9rem}
-.content{padding:clamp(16px,3vw,28px)}
-.field{display:flex;flex-direction:column;gap:8px}
-.label{font-size:.82rem;font-weight:700}
-.regex-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.input-wrap{display:flex;align-items:center;min-width:0;border:1px solid hsl(var(--input));border-radius:var(--radius);background:hsl(var(--background));overflow:hidden}
-.slash{padding:0 10px;color:hsl(var(--muted-foreground));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1rem}
-input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:hsl(var(--foreground));padding:12px 4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9rem}
-.flags{display:flex;flex-wrap:wrap;gap:8px}
-.flag{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:38px;padding:0 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--background));color:hsl(var(--muted-foreground));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82rem;font-weight:700;cursor:pointer;user-select:none;transition:all .15s ease}
-.flag:hover{border-color:hsl(var(--primary)/.5);background:hsl(var(--muted))}
-.flag:has(input:checked){background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground))}
-.flag input{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
-.flag:has(input:focus-visible){outline:2px solid hsl(var(--ring));outline-offset:2px}
-.actions{display:flex;flex-wrap:wrap;gap:8px}
-.btn{min-height:42px;padding:9px 15px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));font-weight:650;transition:.15s}
-.btn:hover:not(:disabled){background:hsl(var(--muted))}
-.btn:focus-visible,.flag:has(input:focus-visible),textarea:focus-visible,input:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
-.btn.primary{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground))}
-.btn.primary:hover:not(:disabled){background:hsl(var(--primary)/.88)}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.section{margin-top:20px}
-textarea{width:100%;min-height:220px;resize:vertical;padding:14px;border:1px solid hsl(var(--input));border-radius:var(--radius);outline:0;background:hsl(var(--background));color:hsl(var(--foreground));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88rem;line-height:1.6;tab-size:2}
-.result-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
-.result-title{margin:0;font-size:.95rem;font-weight:700}
-.badge{display:inline-flex;align-items:center;min-height:28px;padding:4px 9px;border-radius:999px;background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-size:.76rem;font-weight:700}
-.badge.success{background:hsl(var(--success)/.12);color:hsl(var(--success))}
-.badge.error{background:hsl(var(--destructive)/.12);color:hsl(var(--destructive))}
-.preview{min-height:100px;padding:14px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--muted));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88rem;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-mark{background:hsl(var(--primary)/.2);color:inherit;border-radius:3px;padding:1px 2px}
-.match-list{margin-top:12px;border:1px solid hsl(var(--border));border-radius:var(--radius);overflow:hidden}
-.match{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;padding:11px 13px;border-bottom:1px solid hsl(var(--border));font-size:.82rem;align-items:start}
-.match:last-child{border-bottom:0}
-.match-num{color:hsl(var(--muted-foreground));font-weight:700}
-.match-value{overflow-wrap:anywhere}
-.match-index{color:hsl(var(--muted-foreground));white-space:nowrap}
-.empty{padding:22px;text-align:center;color:hsl(var(--muted-foreground));font-size:.85rem}
-.error{margin-top:8px;color:hsl(var(--destructive));font-size:.82rem}
-.divider{height:1px;background:hsl(var(--border));margin:24px 0}
-@media(max-width:650px){
- body{padding:10px}
- .regex-row{grid-template-columns:1fr}
- .content{padding:15px}
- .actions .btn{flex:1}
- .match{grid-template-columns:38px minmax(0,1fr)}
- .match-index{grid-column:2}
-}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Regex Tester</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box}
+    body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.45;overflow-x:hidden}
+    .topbar{position:sticky;top:0;z-index:20;background:hsl(var(--card)/0.92);backdrop-filter:blur(8px);border-bottom:1px solid hsl(var(--border));padding:0.4rem .7rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.3rem}
+    .brand{display:flex;align-items:center;gap:0.6rem;min-width:0}
+    .brand-mark{width:2.1rem;height:2.1rem;border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground,var(--background)));display:grid;place-items:center;font-weight:800;font-family:ui-monospace,monospace;flex-shrink:0}
+    .brand-title{margin:0;font-size:1rem;font-weight:800}
+    .brand-sub{margin:0;font-size:0.72rem;color:hsl(var(--foreground)/0.65)}
+    .row-flex{display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem}
+    .shell{max-width:1360px;margin:0 auto;padding:0.9rem 1.1rem 2rem;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr);gap:1rem;align-items:start}
+    @media(max-width:920px){.shell{grid-template-columns:1fr;padding:0.75rem 0.85rem 1.8rem}}
+    .card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:0.85rem;display:flex;flex-direction:column;gap:0.7rem;min-width:0}
+    .card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding-bottom:0.5rem;border-bottom:1px solid hsl(var(--border))}
+    .card-title{margin:0;font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em}
+    .stack{display:flex;flex-direction:column;gap:0.65rem;width:100%}
+    .slot{width:100%;min-width:0}
+    .editor-box{resize:vertical;min-height:170px;max-height:320px;overflow-y:auto;padding:0.75rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--background));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.84rem;line-height:1.55;white-space:pre-wrap;word-break:break-word;outline:none}
+    .editor-box:empty::before{content:attr(data-ph);color:hsl(var(--foreground)/0.45)}
+    .highlight-box{min-height:170px;max-height:320px;overflow:auto;padding:0.75rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--background));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.84rem;line-height:1.55;white-space:pre-wrap;word-break:break-word;margin:0}
+    mark.rx-hit{background:hsl(var(--primary)/0.22);color:hsl(var(--foreground));border-bottom:2px solid hsl(var(--primary));border-radius:2px;padding:0 1px}
+    .match-list{display:flex;flex-direction:column;gap:0.45rem;max-height:320px;overflow-y:auto}
+    .match-item{padding:0.5rem 0.65rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--background));font-size:0.78rem;display:flex;flex-direction:column;gap:0.2rem}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .muted{font-size:0.74rem;color:hsl(var(--foreground)/0.65)}
+    #topbar-actions *{font-size: .8rem !important;}
+  </style>
 </head>
 <body>
-<main class="app">
-<section class="card">
-<header class="header">
-<p class="eyebrow">Developer Utility</p>
-<h1>Regex Tester</h1>
-<p class="subtitle">Test patterns, inspect matches, and preview exactly what your expression captures.</p>
-</header>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">.*</div>
+      <div>
+        <h1 class="brand-title">Regex Tester</h1>
+        <p class="brand-sub">Live Pattern Evaluator, Highlighter &amp; Replace Preview</p>
+      </div>
+    </div>
+    <div id="topbar-actions" class="row-flex"></div>
+  </header>
 
-<div class="content">
-<div class="field">
-<label class="label" for="pattern">Regular expression</label>
-<div class="regex-row">
-<div>
-<div class="input-wrap">
-<span class="slash">/</span>
-<input id="pattern" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. \b[A-Z][a-z]+\b" aria-label="Regular expression">
-<span class="slash">/</span>
-</div>
-<div id="error" class="error" hidden></div>
-</div>
-<div class="flags" aria-label="Regex flags">
-<label class="flag"><input type="checkbox" value="g" checked> g</label>
-<label class="flag"><input type="checkbox" value="i"> i</label>
-<label class="flag"><input type="checkbox" value="m"> m</label>
-<label class="flag"><input type="checkbox" value="s"> s</label>
-<label class="flag"><input type="checkbox" value="u"> u</label>
-<label class="flag"><input type="checkbox" value="y"> y</label>
-</div>
-</div>
-</div>
+  <main class="shell">
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Pattern &amp; Input</h2>
+        <div id="status-badges" class="row-flex"></div>
+      </div>
+      <div id="alert-slot"></div>
+      <div id="pattern-controls" class="stack"></div>
 
-<div class="section field">
-<div class="result-head"><label class="label" for="testText">Test string</label><span id="count" class="badge">0 matches</span></div>
-<textarea id="testText" spellcheck="false" placeholder="Paste or type the text you want to test..."></textarea>
-</div>
+      <div class="card-head">
+        <h2 class="card-title">Test String</h2>
+        <div class="row-flex">
+          <span class="muted" id="test-meta">0 chars</span>
+          <div id="clear-test-slot" class="row-flex"></div>
+        </div>
+      </div>
+      <div id="test-input" class="editor-box" contenteditable="true" spellcheck="false" data-ph="Enter text to test regular expression..."></div>
+    </section>
 
-<div class="actions section">
-<button id="test" class="btn primary" type="button">Test Regex</button>
-<button id="sample" class="btn" type="button">Load Sample</button>
-<button id="clear" class="btn" type="button">Clear</button>
-<button id="copy" class="btn" type="button" disabled>Copy Matches</button>
-</div>
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Matches &amp; Output</h2>
+        <div id="output-mode-slot" class="row-flex"></div>
+      </div>
+      <div id="output-controls"></div>
+      <div id="output-tabs-slot"></div>
+    </section>
+  </main>
 
-<div class="divider"></div>
+  <script>
+    const PRESETS = {
+      email: { pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', flags: ['g', 'i'], text: 'Contact support@example.com or sales@app.dev.\nInvalid entry: user@localhost' },
+      url: { pattern: 'https?:\\/\\/[\\w.-]+(?:\\.[\\w.-]+)+[\\w\\-._~:/?#\\[\\]@!$&\'()*+,;=]*', flags: ['g', 'i'], text: 'Docs: https://example.com/docs/v2?tab=api\nLocal: http://localhost:3000/test' },
+      hex: { pattern: '#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\\b', flags: ['g'], text: 'Primary: #2563eb, Accent: #f90, Bad: #12345' },
+      ipv4: { pattern: '\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b', flags: ['g'], text: 'Nodes: 10.0.0.1, 192.168.1.45, 172.16.8.9' }
+    };
 
-<div class="section">
-<div class="result-head">
-<h2 class="result-title">Highlighted result</h2>
-<span id="state" class="badge">Waiting</span>
-</div>
-<div id="preview" class="preview">Enter a pattern and test string to see highlighted matches.</div>
-</div>
+    const state = {
+      pattern: PRESETS.email.pattern,
+      flags: PRESETS.email.flags.slice(),
+      testText: PRESETS.email.text,
+      replaceMode: false,
+      replacement: '[$&]',
+      preset: 'email',
+      outputView: 'highlight',
+      tags: ['validation', 'gfm']
+    };
 
-<div class="section">
-<div class="result-head"><h2 class="result-title">Matches</h2></div>
-<div id="matches" class="match-list"><div class="empty">No matches yet.</div></div>
-</div>
-</div>
-</section>
-</main>
+    const testEl = document.getElementById('test-input');
+    const hlBox = document.createElement('div');
+    hlBox.id = 'hl-view';
+    hlBox.className = 'highlight-box';
 
-<script>
-(()=>{"use strict";
-const pattern=document.getElementById("pattern"),text=document.getElementById("testText"),error=document.getElementById("error"),count=document.getElementById("count"),state=document.getElementById("state"),preview=document.getElementById("preview"),matches=document.getElementById("matches"),test=document.getElementById("test"),sample=document.getElementById("sample"),clear=document.getElementById("clear"),copy=document.getElementById("copy");
-let found=[];
+    const repBox = document.createElement('pre');
+    repBox.id = 'replace-view';
+    repBox.className = 'highlight-box';
+    repBox.style.display = 'none';
 
-const escapeHtml=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const getFlags=()=>[...document.querySelectorAll('.flag input:checked')].map(x=>x.value).join("");
-const setState=(label,type="")=>{state.textContent=label;state.className="badge"+(type?" "+type:"")};
+    const listBox = document.createElement('div');
+    listBox.id = 'list-view';
+    listBox.className = 'match-list';
 
-function run(){
- error.hidden=true;error.textContent="";found=[];copy.disabled=true;
- let re;
- try{re=new RegExp(pattern.value,getFlags())}
- catch(e){error.textContent="Invalid regular expression: "+e.message;error.hidden=false;setState("Invalid","error");count.textContent="0 matches";preview.textContent="";matches.innerHTML='<div class="empty">Fix the expression and try again.</div>';return}
- const source=text.value;
- const flags=getFlags();
- try{
-  if(flags.includes("g")||flags.includes("y")){
-   let m,guard=0;
-   while((m=re.exec(source))!==null){
-    found.push({value:m[0],index:m.index,groups:m.slice(1)});
-    if(m[0]===""&&++guard>source.length+1)break;
-   }
-  }else{
-   const m=re.exec(source);
-   if(m)found.push({value:m[0],index:m.index,groups:m.slice(1)});
-  }
- }catch(e){error.textContent="Could not test expression: "+e.message;error.hidden=false;setState("Error","error");return}
- render(source);
-}
+    const textTabWrap = document.createElement('div');
+    textTabWrap.className = 'stack';
+    textTabWrap.append(hlBox, repBox);
 
-function render(source){
- count.textContent=`${found.length} match${found.length===1?"":"es"}`;
- setState(found.length?"Matches found":"No matches",found.length?"success":"");
- if(!found.length){preview.innerHTML=source?escapeHtml(source):"No test string provided.";matches.innerHTML='<div class="empty">No matches found.</div>';copy.disabled=true;return}
- let out="",cursor=0;
- found.forEach(m=>{
-  out+=escapeHtml(source.slice(cursor,m.index));
-  out+="<mark>"+escapeHtml(m.value||"∅")+"</mark>";
-  cursor=m.index+m.value.length;
- });
- out+=escapeHtml(source.slice(cursor));
- preview.innerHTML=out;
- matches.innerHTML=found.map((m,i)=>`<div class="match"><span class="match-num">#${i+1}</span><span class="match-value">${escapeHtml(m.value||"∅")}</span><span class="match-index">index ${m.index}</span></div>`).join("");
- copy.disabled=false;
-}
+    const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-const sampleText=`Hello Alice, please contact alice@example.com.
-Order #4821 was created on 2026-09-19.
-Our support team is available from 09:00 to 17:00.`;
+    function setAlert(title, msg, type = 'warning') {
+      const slot = document.getElementById('alert-slot');
+      slot.innerHTML = '';
+      if (msg) UILib.createAlert(slot, { title, message: msg, type });
+    }
 
-sample.addEventListener("click",()=>{pattern.value="\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b";text.value=sampleText;run()});
-test.addEventListener("click",run);
-pattern.addEventListener("input",run);
-text.addEventListener("input",run);
-document.querySelectorAll(".flag input").forEach(x=>x.addEventListener("change",run));
-clear.addEventListener("click",()=>{pattern.value="";text.value="";found=[];error.hidden=true;count.textContent="0 matches";setState("Waiting");preview.textContent="Enter a pattern and test string to see highlighted matches.";matches.innerHTML='<div class="empty">No matches yet.</div>';copy.disabled=true;pattern.focus()});
-copy.addEventListener("click",async()=>{
- if(!found.length)return;
- try{await navigator.clipboard.writeText(found.map((m,i)=>`#${i+1}  ${m.value}  (index ${m.index})`).join("\n"));copy.textContent="Copied";setTimeout(()=>copy.textContent="Copy Matches",1200)}
- catch{copy.textContent="Copy failed";setTimeout(()=>copy.textContent="Copy Matches",1200)}
-});
-document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();run()}});
-})();
-</script>
+    function compileRegex() {
+      if (!state.pattern) return { regex: null, error: 'Pattern is empty.' };
+      const flagStr = Array.from(new Set(state.flags)).join('');
+      try { return { regex: new RegExp(state.pattern, flagStr), error: '' }; }
+      catch (e) { return { regex: null, error: e.message || 'Invalid regular expression.' }; }
+    }
+
+    function collectMatches(regex, text) {
+      if (!regex) return [];
+      const r = new RegExp(regex.source, regex.flags.includes('g') ? regex.flags : regex.flags + 'g');
+      const list = [];
+      let m, guard = 0;
+      while ((m = r.exec(text)) !== null && guard++ < 500) {
+        list.push({ match: m[0], index: m.index, groups: m.slice(1) });
+        if (m[0].length === 0) r.lastIndex++;
+      }
+      return list;
+    }
+
+    function syncOutputPanels() {
+      const isRep = state.outputView === 'replace';
+      hlBox.style.display = isRep ? 'none' : 'block';
+      repBox.style.display = isRep ? 'block' : 'none';
+    }
+
+    function renderResults() {
+      const { regex, error } = compileRegex();
+      setAlert(error ? 'Regex Syntax Error' : '', error, 'danger');
+
+      const matches = regex ? collectMatches(regex, state.testText) : [];
+      const badges = document.getElementById('status-badges');
+      badges.innerHTML = '';
+      UILib.createBadge(badges, { text: error ? 'Invalid' : `${matches.length} Matches`, variant: error ? 'danger' : (matches.length ? 'success' : 'primary') });
+      UILib.createBadge(badges, { text: `/${state.pattern || ''}/${state.flags.join('')}`, variant: 'primary' });
+      document.getElementById('test-meta').textContent = `${state.testText.length} chars • ${state.testText ? state.testText.split('\n').length : 0} lines`;
+
+      if (error || !matches.length) {
+        hlBox.innerHTML = esc(state.testText) || '<span class="muted">No test text</span>';
+      } else {
+        const gRegex = new RegExp(regex.source, regex.flags.includes('g') ? regex.flags : regex.flags + 'g');
+        let out = '', last = 0, m, guard = 0;
+        while ((m = gRegex.exec(state.testText)) !== null && guard++ < 500) {
+          out += esc(state.testText.slice(last, m.index));
+          out += `<mark class="rx-hit">${esc(m[0] || '∅')}</mark>`;
+          last = m.index + m[0].length;
+          if (m[0].length === 0) gRegex.lastIndex++;
+        }
+        out += esc(state.testText.slice(last));
+        hlBox.innerHTML = out;
+      }
+
+      listBox.innerHTML = '';
+     if (!matches.length) {
+        const empty = document.createElement('div');
+        empty.className = 'muted';
+        empty.textContent = error ? 'Fix the regex pattern to see matches.' : 'No matches found.';
+        listBox.appendChild(empty);
+      } else {
+        matches.forEach((item, i) => {
+          const card = document.createElement('div');
+          card.className = 'match-item';
+          const grpText = item.groups.length ? ` • Groups: [${item.groups.map(g => g ?? 'undefined').join(', ')}]` : '';
+          card.innerHTML = `<div class="mono"><strong>#${i + 1}</strong> "${esc(item.match)}"</div><div class="muted">Index ${item.index}–${item.index + item.match.length}${esc(grpText)}</div>`;
+          listBox.appendChild(card);
+        });
+      }
+
+      if (error) repBox.textContent = error;
+      else if (!regex) repBox.textContent = state.testText;
+      else {
+        try { repBox.textContent = state.testText.replace(regex, state.replacement); }
+        catch (e) { repBox.textContent = e.message; }
+      }
+      syncOutputPanels();
+    }
+
+    function downloadFile(content, name, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 800);
+    }
+
+    function buildTopbar() {
+      const top = document.getElementById('topbar-actions');
+      top.innerHTML = '';
+
+      UILib.createButton(top, {
+        label: 'Copy Regex',
+        variant: 'outline',
+        onClick: async () => {
+          const expr = `/${state.pattern}/${state.flags.join('')}`;
+          try { await navigator.clipboard.writeText(expr); UILib.toast({ title: 'Copied', message: expr, type: 'success' }); }
+          catch { UILib.toast({ title: 'Copy Failed', message: 'Clipboard unavailable.', type: 'error' }); }
+        }
+      });
+
+      const expWrap = document.createElement('span');
+      top.appendChild(expWrap);
+      function mountExportSelect() {
+        expWrap.innerHTML = '';
+        UILib.createSelect(expWrap, {
+          label: '',
+          options: [
+            { label: 'Export Matches (.json)', value: 'json' },
+            { label: 'Export Replaced (.txt)', value: 'txt' }
+          ],
+          value: '',
+          searchable: false,
+          showClear: false,
+          onChange: (val) => {
+            if (!val) return;
+            const { regex, error } = compileRegex();
+            if (error) { setAlert('Cannot Export', error, 'danger'); mountExportSelect(); return; }
+            UILib.promptDownload({
+              title: 'Export Result',
+              defaultName: val === 'json' ? 'regex-matches.json' : 'regex-replaced.txt',
+              onConfirm: (fn) => {
+                const name = (fn || (val === 'json' ? 'regex-matches.json' : 'regex-replaced.txt')).trim();
+                if (val === 'json') {
+                  const payload = JSON.stringify({ pattern: state.pattern, flags: state.flags.join(''), matches: collectMatches(regex, state.testText) }, null, 2);
+                  downloadFile(payload, name.endsWith('.json') ? name : name + '.json', 'application/json');
+                } else {
+                  const out = regex ? state.testText.replace(regex, state.replacement) : state.testText;
+                  downloadFile(out, name.endsWith('.txt') ? name : name + '.txt', 'text/plain');
+                }
+                UILib.toast({ title: 'Exported', message: name, type: 'success' });
+              }
+            });
+            mountExportSelect();
+          }
+        });
+      }
+      mountExportSelect();
+
+      UILib.createButton(top, {
+        label: 'Reset',
+        variant: 'outline',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Regex Tester?',
+            message: 'Restore default pattern, flags, and sample text.',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              state.pattern = PRESETS.email.pattern;
+              state.flags = PRESETS.email.flags.slice();
+              state.testText = PRESETS.email.text;
+              state.replaceMode = false;
+              state.replacement = '[$&]';
+              state.preset = 'email';
+              state.outputView = 'highlight';
+              testEl.innerText = state.testText;
+              buildControls();
+              renderResults();
+              UILib.toast({ title: 'Reset', message: 'Restored defaults.', type: 'info' });
+            }
+          });
+        }
+      });
+    }
+
+    function buildControls() {
+      const pSlot = document.getElementById('pattern-controls');
+      pSlot.innerHTML = '';
+      const outputControls = document.getElementById('output-controls');
+      outputControls.innerHTML = '';
+
+      const sPreset = document.createElement('div'); sPreset.className = 'slot';
+      const sPat = document.createElement('div'); sPat.className = 'slot';
+      const sFlags = document.createElement('div'); sFlags.className = 'slot';
+      const sRepToggle = document.createElement('div'); sRepToggle.className = 'slot';
+      const sRepInput = document.createElement('div'); sRepInput.className = 'slot';
+      const sTags = document.createElement('div'); sTags.className = 'slot';
+      pSlot.append(sPreset, sPat, sFlags/*, sRepToggle*/, sTags);
+      outputControls.append(sRepInput);
+      UILib.createSelect(sPreset, {
+        label: 'Common Patterns',
+        options: [
+          { label: 'Email Address', value: 'email' },
+          { label: 'HTTP / HTTPS URL', value: 'url' },
+          { label: 'Hex Color Code', value: 'hex' },
+          { label: 'IPv4 Address', value: 'ipv4' }
+        ],
+        value: state.preset,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (!val || !PRESETS[val]) return;
+          state.preset = val;
+          state.pattern = PRESETS[val].pattern;
+          state.flags = PRESETS[val].flags.slice();
+          state.testText = PRESETS[val].text;
+          testEl.innerText = state.testText;
+          buildControls();
+          renderResults();
+        }
+      });
+
+      UILib.createInput(sPat, {
+        label: 'Regular Expression',
+        type: 'text',
+        placeholder: 'Enter regex pattern...',
+        value: state.pattern,
+        validate: v => (!v || !v.trim() ? 'Pattern cannot be empty' : ''),
+        onChange: (val) => { state.pattern = val; renderResults(); }
+      });
+
+      UILib.createSelect(sFlags, {
+        label: 'Flags',
+        options: [
+          { label: 'g (Global)', value: 'g' },
+          { label: 'i (Case-insensitive)', value: 'i' },
+          { label: 'm (Multiline)', value: 'm' },
+          { label: 's (DotAll)', value: 's' },
+          { label: 'u (Unicode)', value: 'u' }
+        ],
+        value: state.flags,
+        searchable: false,
+        multi: true,
+        showClear: true,
+        onChange: (vals) => { state.flags = Array.isArray(vals) ? vals : []; renderResults(); }
+      });
+
+      function renderReplaceSlot() {
+        sRepInput.innerHTML = '';
+        if (!state.replaceMode) return;
+        UILib.createInput(sRepInput, {
+          label: 'Replacement String ($&, $1)',
+          type: 'text',
+          placeholder: '[$&]',
+          value: state.replacement,
+          onChange: (val) => { state.replacement = val; renderResults(); }
+        });
+      }
+
+      /*UILib.createSwitch(sRepToggle, {
+        label: 'Enable Replace Mode',
+        checked: state.replaceMode,
+        onChange: (chk) => {
+          state.replaceMode = Boolean(chk);
+          renderReplaceSlot();
+          renderResults();
+        }
+      });*/
+      renderReplaceSlot();
+
+      UILib.createTagInput(sTags, {
+        label: 'Notes / Labels',
+        tags: state.tags.slice(),
+        placeholder: 'Add label & press Enter...',
+        onChange: (t) => { state.tags = Array.isArray(t) ? t : []; }
+      });
+
+      const clrSlot = document.getElementById('clear-test-slot');
+      clrSlot.innerHTML = '';
+      UILib.createButton(clrSlot, {
+        label: 'Clear',
+        variant: 'outline',
+        onClick: () => {
+          state.testText = '';
+          testEl.innerText = '';
+          testEl.focus();
+          renderResults();
+        }
+      });
+
+      const outModeSlot = document.getElementById('output-mode-slot');
+      outModeSlot.innerHTML = '';
+      UILib.createSelect(outModeSlot, {
+        label: '',
+        options: [
+          { label: 'Highlight', value: 'highlight' },
+          { label: 'Replace', value: 'replace' }
+        ],
+        value: state.outputView,
+        searchable: false,
+        showClear: false,
+        onChange: (v) => {
+          if (!v || v === state.outputView) return;
+          state.outputView = v;
+          state.replaceMode = (v === 'replace' && !state.replaceMode);
+          state.replacement = state.replacement || "[$&]";
+          renderReplaceSlot();
+          buildControls();
+          syncOutputPanels();
+          renderResults();
+        }
+      });
+
+      const tabsSlot = document.getElementById('output-tabs-slot');
+      tabsSlot.innerHTML = '';
+      UILib.createTabs(tabsSlot, {
+        tabs: [
+          { title: 'Text View', content: textTabWrap },
+          { title: 'Matches & Groups', content: listBox }
+        ]
+      });
+
+      renderResults();
+    }
+
+    testEl.addEventListener('input', () => { state.testText = testEl.innerText; renderResults(); });
+    testEl.addEventListener('paste', (e) => {
+      e.preventDefault();
+      document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
+      state.testText = testEl.innerText;
+      renderResults();
+    });
+
+    testEl.innerText = state.testText;
+    buildTopbar();
+    buildControls();
+  </script>
 </body>
 </html>
+

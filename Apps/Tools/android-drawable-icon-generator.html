@@ -1,0 +1,1266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Android Drawable & Icon Generator</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:82rem;margin:0 auto;padding:.75rem;display:flex;flex-direction:column;gap:.75rem;width:100%}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.65rem;width:100%;min-width:0}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.pill{font-size:.75rem;padding:.15rem .5rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace;white-space:nowrap}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch;width:100%}
+.row-same>*{flex:1 1 11rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;align-items:center;width:100%}
+.btn-row>*{flex:1 1 7.5rem;min-width:0}
+.btn-row .ui-btn{width:100%}
+.split{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-start;width:100%}
+.split>.pane{flex:1 1 22rem;min-width:0;display:flex;flex-direction:column;gap:.65rem}
+.sec-pane{display:flex;flex-direction:column;gap:.55rem;width:100%}
+.acc-scroll{max-height:34rem;overflow-y:auto;width:100%}
+
+.stage{border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;justify-content:center;align-items:center;background:hsl(var(--muted)/.28);overflow:hidden;width:100%}
+.stage.checker{background-image:linear-gradient(45deg,hsl(var(--muted)/.65) 25%,transparent 25%),linear-gradient(-45deg,hsl(var(--muted)/.65) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,hsl(var(--muted)/.65) 75%),linear-gradient(-45deg,transparent 75%,hsl(var(--muted)/.65) 75%);background-size:1.25rem 1.25rem;background-position:0 0,0 .625rem,.625rem -.625rem,-.625rem 0}
+.stage canvas{max-width:16rem;max-height:16rem;width:100%;height:auto;border-radius:calc(var(--radius) - .1rem);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.22);display:block}
+
+.density-grid{display:flex;flex-wrap:wrap;gap:.5rem;width:100%}
+.den-card{flex:1 1 7.5rem;min-width:0;border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.5rem;background:hsl(var(--muted)/.22);display:flex;flex-direction:column;align-items:center;gap:.35rem;text-align:center}
+.den-card.disabled{opacity:.45}
+.den-top{font-size:.72rem;font-weight:700;font-family:ui-monospace,monospace}
+.den-sub{font-size:.68rem;color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.den-thumb{width:3.25rem;height:3.25rem;display:flex;align-items:center;justify-content:center;border-radius:calc(var(--radius)*.6);border:1px dashed hsl(var(--border));background:hsl(var(--background)/.6);overflow:hidden}
+.den-thumb img{max-width:100%;max-height:100%;display:block}
+.den-act{width:100%}
+.den-act .ui-btn{width:100%;padding:.2rem .4rem;font-size:.7rem}
+
+.xml-box{width:100%;padding:.6rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font-family:ui-monospace,monospace;font-size:.74rem;line-height:1.4;overflow-x:auto;white-space:pre;margin:0;max-height:14rem}
+
+.render-overlay{position:fixed;inset:0;z-index:99998;background:hsl(var(--background)/.85);backdrop-filter:blur(.25rem);display:none;flex-direction:column;align-items:center;justify-content:center;gap:.85rem;padding:1.25rem;text-align:center}
+.render-overlay.open{display:flex}
+.ring-wrap{position:relative;width:7.5rem;height:7.5rem;display:flex;align-items:center;justify-content:center}
+.ring-svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:hsl(var(--muted));stroke-width:.55rem}
+.ring-fg{fill:none;stroke:hsl(var(--primary));stroke-width:.55rem;stroke-linecap:round;transition:stroke-dashoffset .12s linear}
+.ring-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.15rem;font-weight:700;font-family:ui-monospace,monospace}
+.render-title{font-size:.95rem;font-weight:700}
+.render-sub{font-size:.78rem;color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div style="min-width:0">
+        <h1 class="title">🤖 Android Drawable & Icon Generator</h1>
+        <div class="sub">📦 Multi-Density Buckets (mdpi → xxxhdpi) • 🛡️ Adaptive Launcher Icons & Safe Zone • 📄 Vector XML & ZIP Export</div>
+      </div>
+      <div id="status-badge"></div>
+    </div>
+    <div id="top-inputs"></div>
+    <div id="top-selects"></div>
+    <div id="top-actions"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd">
+        <span class="sub">🎛️ Asset Source & Styling</span>
+        <span id="base-dp-pill" class="pill">48dp base</span>
+      </div>
+      <div id="drop-zone"></div>
+      <div id="controls-acc" class="acc-scroll"></div>
+    </div>
+
+    <div class="card pane">
+      <div class="hd">
+        <span class="sub">👁️ Master Preview & Density Buckets</span>
+        <span id="mask-pill" class="pill">Squircle • Safe Zone</span>
+      </div>
+      <div class="stage checker" id="preview-stage">
+        <canvas id="master-canvas" width="512" height="512"></canvas>
+      </div>
+      <div id="density-grid" class="density-grid"></div>
+      <div id="xml-acc"></div>
+      <div id="export-row"></div>
+    </div>
+  </div>
+</div>
+
+<div id="render-overlay" class="render-overlay" aria-live="polite">
+  <div class="ring-wrap">
+    <svg class="ring-svg" viewBox="0 0 120 120">
+      <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+      <circle id="render-ring-fg" class="ring-fg" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+    </svg>
+    <div id="render-pct" class="ring-pct">0%</div>
+  </div>
+  <div class="render-title">📦 Building Android Drawable Package...</div>
+  <div id="render-sub" class="render-sub">Preparing buckets...</div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const RING_CIRC = 2 * Math.PI * 52;
+
+  const DENSITIES = [
+    { key: 'mdpi', folder: 'drawable-mdpi', scale: 1.0, label: 'mdpi (1×)' },
+    { key: 'hdpi', folder: 'drawable-hdpi', scale: 1.5, label: 'hdpi (1.5×)' },
+    { key: 'xhdpi', folder: 'drawable-xhdpi', scale: 2.0, label: 'xhdpi (2×)' },
+    { key: 'xxhdpi', folder: 'drawable-xxhdpi', scale: 3.0, label: 'xxhdpi (3×)' },
+    { key: 'xxxhdpi', folder: 'drawable-xxxhdpi', scale: 4.0, label: 'xxxhdpi (4×)' }
+  ];
+
+  const ASSET_PRESETS = [
+    { label: 'Launcher Icon (48dp / 108dp Adaptive)', value: 'launcher', baseDp: 48, isAdaptive: true, prefix: 'ic_launcher' },
+    { label: 'Action Bar / Toolbar Icon (24dp)', value: 'actionbar', baseDp: 24, isAdaptive: false, prefix: 'ic_action' },
+    { label: 'Notification Icon (24dp Monochrome)', value: 'notification', baseDp: 24, isAdaptive: false, prefix: 'ic_stat' },
+    { label: 'Small Badge / Tab Icon (32dp)', value: 'tab', baseDp: 32, isAdaptive: false, prefix: 'ic_tab' },
+    { label: 'Feature / Tile Graphic (96dp)', value: 'feature', baseDp: 96, isAdaptive: false, prefix: 'img_tile' },
+    { label: 'Custom Base DP', value: 'custom', baseDp: 64, isAdaptive: false, prefix: 'ic_custom' }
+  ];
+
+  const BUILTIN_ICONS = [
+    { label: '⚡ Bolt / Spark', value: 'bolt' },
+    { label: '🤖 Android Bot', value: 'android' },
+    { label: '🚀 Rocket Launch', value: 'rocket' },
+    { label: '❤️ Favorite Heart', value: 'heart' },
+    { label: '⭐ Star Badge', value: 'star' },
+    { label: '🔒 Security Shield', value: 'shield' },
+    { label: '📷 Camera Lens', value: 'camera' },
+    { label: '🎵 Music Note', value: 'music' }
+  ];
+
+  const S = {
+    resName: 'ic_launcher',
+    preset: 'launcher',
+    baseDp: 48,
+    sourceMode: 'icon',
+    builtinIcon: 'android',
+    glyphText: 'A',
+    uploadedImg: null,
+    uploadedSrc: '',
+    maskShape: 'squircle',
+    bgType: 'gradient',
+    bgColor1: '#10b981',
+    bgColor2: '#059669',
+    fgColor: '#ffffff',
+    tintEnabled: false,
+    paddingPct: 22,
+    trimAlpha: false,
+    shadowEnabled: true,
+    showSafeZone: true,
+    checkerBg: true,
+    splitAdaptiveLayers: true,
+    enabledDensities: {
+      mdpi: true,
+      hdpi: true,
+      xhdpi: true,
+      xxhdpi: true,
+      xxxhdpi: true
+    }
+  };
+
+  let resNameCtrl = null;
+  let sourceModeCtrl = null;
+  let pickerInput = null;
+  let xmlPreEl = null;
+  let xmlAccTitleEl = null;
+
+  function ensurePickerInput() {
+    if (pickerInput && pickerInput.isConnected) return pickerInput;
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*,.svg';
+    inp.style.position = 'fixed';
+    inp.style.left = '-9999px';
+    inp.style.opacity = '0';
+    inp.addEventListener('change', () => {
+      const files = extractFiles(inp.files);
+      if (files[0]) loadUploadedFile(files[0]);
+      inp.value = '';
+    });
+    document.body.appendChild(inp);
+    pickerInput = inp;
+    return inp;
+  }
+
+  function extractFiles(input) {
+    if (!input) return [];
+    if (typeof File !== 'undefined' && input instanceof File) return [input];
+    if (typeof FileList !== 'undefined' && input instanceof FileList) return Array.from(input);
+    if (Array.isArray(input)) return input.flatMap(extractFiles);
+    if (input && typeof input === 'object') {
+      if (input.target && input.target.files) return Array.from(input.target.files);
+      if (input.files) return extractFiles(input.files);
+      if (input.file) return extractFiles(input.file);
+    }
+    return [];
+  }
+
+  function isSupportedImage(file) {
+    if (!file) return false;
+    if (file.type && file.type.startsWith('image/')) return true;
+    return /\.(png|jpe?g|webp|gif|svg|bmp|avif)$/i.test(file.name || '');
+  }
+
+  function mkRow(parent, cls = 'row-same') {
+    const d = document.createElement('div');
+    d.className = cls;
+    parent.appendChild(d);
+    return d;
+  }
+
+  function sanitizeResName(raw) {
+    const clean = String(raw || 'ic_launcher')
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    return /^[a-z]/.test(clean) ? clean : 'ic_' + (clean || 'drawable');
+  }
+
+  function getTargetPx(densityScale) {
+    const dp = Math.max(12, Number(S.baseDp) || 24);
+    return Math.max(12, Math.round(dp * densityScale));
+  }
+
+  function applyShapePath(ctx, size, shape) {
+    ctx.beginPath();
+    if (shape === 'circle') {
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    } else if (shape === 'rounded') {
+      const r = size * 0.22;
+      ctx.moveTo(r, 0);
+      ctx.lineTo(size - r, 0);
+      ctx.quadraticCurveTo(size, 0, size, r);
+      ctx.lineTo(size, size - r);
+      ctx.quadraticCurveTo(size, size, size - r, size);
+      ctx.lineTo(r, size);
+      ctx.quadraticCurveTo(0, size, 0, size - r);
+      ctx.lineTo(0, r);
+      ctx.quadraticCurveTo(0, 0, r, 0);
+    } else if (shape === 'squircle') {
+      const r = size * 0.34;
+      ctx.moveTo(r, 0);
+      ctx.lineTo(size - r, 0);
+      ctx.quadraticCurveTo(size, 0, size, r);
+      ctx.lineTo(size, size - r);
+      ctx.quadraticCurveTo(size, size, size - r, size);
+      ctx.lineTo(r, size);
+      ctx.quadraticCurveTo(0, size, 0, size - r);
+      ctx.lineTo(0, r);
+      ctx.quadraticCurveTo(0, 0, r, 0);
+    } else {
+      ctx.rect(0, 0, size, size);
+    }
+    ctx.closePath();
+  }
+
+  function drawBuiltinVector(ctx, size, iconKey, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const s = size / 100;
+    ctx.scale(s, s);
+
+    if (iconKey === 'bolt') {
+      ctx.beginPath();
+      ctx.moveTo(56, 10);
+      ctx.lineTo(22, 56);
+      ctx.lineTo(48, 56);
+      ctx.lineTo(42, 90);
+      ctx.lineTo(78, 42);
+      ctx.lineTo(52, 42);
+      ctx.closePath();
+      ctx.fill();
+    } else if (iconKey === 'android') {
+      ctx.beginPath();
+      ctx.arc(50, 56, 28, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(34, 34);
+      ctx.lineTo(25, 19);
+      ctx.moveTo(66, 34);
+      ctx.lineTo(75, 19);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(38, 44, 3.3, 0, Math.PI * 2);
+      ctx.arc(62, 44, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.beginPath();
+      ctx.roundRect(22, 60, 56, 22, 6);
+      ctx.fill();
+    } else if (iconKey === 'rocket') {
+      ctx.beginPath();
+      ctx.moveTo(50, 10);
+      ctx.quadraticCurveTo(72, 30, 68, 64);
+      ctx.lineTo(32, 64);
+      ctx.quadraticCurveTo(28, 30, 50, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(32, 52);
+      ctx.lineTo(18, 70);
+      ctx.lineTo(34, 66);
+      ctx.moveTo(68, 52);
+      ctx.lineTo(82, 70);
+      ctx.lineTo(66, 66);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(41, 68, 18, 16, 5);
+      ctx.fill();
+    } else if (iconKey === 'heart') {
+      ctx.beginPath();
+      ctx.moveTo(50, 84);
+      ctx.bezierCurveTo(14, 60, 12, 28, 33, 22);
+      ctx.bezierCurveTo(43, 19, 50, 27, 50, 34);
+      ctx.bezierCurveTo(50, 27, 57, 19, 67, 22);
+      ctx.bezierCurveTo(88, 28, 86, 60, 50, 84);
+      ctx.fill();
+    } else if (iconKey === 'star') {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? 40 : 18;
+        const ang = (Math.PI / 5) * i - Math.PI / 2;
+        const x = 50 + Math.cos(ang) * rad;
+        const y = 52 + Math.sin(ang) * rad;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (iconKey === 'shield') {
+      ctx.beginPath();
+      ctx.moveTo(50, 12);
+      ctx.lineTo(82, 24);
+      ctx.lineTo(82, 50);
+      ctx.quadraticCurveTo(82, 76, 50, 88);
+      ctx.quadraticCurveTo(18, 76, 18, 50);
+      ctx.lineTo(18, 24);
+      ctx.closePath();
+      ctx.fill();
+    } else if (iconKey === 'camera') {
+      ctx.beginPath();
+      ctx.roundRect(14, 28, 72, 50, 10);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(34, 18, 32, 14, 6);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(50, 53, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.beginPath();
+      ctx.arc(50, 53, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(34, 72, 12, 0, Math.PI * 2);
+      ctx.arc(68, 64, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(42, 72);
+      ctx.lineTo(42, 24);
+      ctx.lineTo(76, 16);
+      ctx.lineTo(76, 64);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function trimImageBounds(img) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) return { sx: 0, sy: 0, sw: 1, sh: 1 };
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const cx = c.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    let data;
+    try {
+      data = cx.getImageData(0, 0, w, h).data;
+    } catch (_) {
+      return { sx: 0, sy: 0, sw: w, sh: h };
+    }
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] > 8) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return { sx: 0, sy: 0, sw: w, sh: h };
+    return { sx: minX, sy: minY, sw: maxX - minX + 1, sh: maxY - minY + 1 };
+  }
+
+  function renderDrawableCanvas(size, opts = {}) {
+    const mode = opts.layer || 'combined';
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+
+    const hasMask = Boolean(S.maskShape && S.maskShape !== 'none');
+    const hasBg = Boolean(S.bgType && S.bgType !== 'transparent');
+    const drawBg = mode !== 'foreground' && hasBg;
+    const drawFg = mode !== 'background';
+
+    ctx.save();
+    if (hasMask && mode === 'combined') {
+      applyShapePath(ctx, size, S.maskShape);
+      ctx.clip();
+    }
+
+    if (drawBg) {
+      if (S.bgType === 'gradient') {
+        const g = ctx.createLinearGradient(0, 0, size, size);
+        g.addColorStop(0, S.bgColor1 || '#10b981');
+        g.addColorStop(1, S.bgColor2 || '#059669');
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = S.bgColor1 || '#10b981';
+      }
+      ctx.fillRect(0, 0, size, size);
+    }
+
+    if (drawFg) {
+      const pad = (clamp(Number(S.paddingPct) || 0, 0, 42) / 100) * size;
+      const inner = Math.max(4, size - pad * 2);
+
+      if (S.shadowEnabled && S.preset !== 'notification' && hasBg) {
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = size * 0.06;
+        ctx.shadowOffsetY = size * 0.025;
+      }
+
+      const fgCol = S.fgColor || '#ffffff';
+
+      if (S.sourceMode === 'image' && S.uploadedImg) {
+        const iw = S.uploadedImg.naturalWidth || S.uploadedImg.width || 128;
+        const ih = S.uploadedImg.naturalHeight || S.uploadedImg.height || 128;
+        const crop = S.trimAlpha ? trimImageBounds(S.uploadedImg) : { sx: 0, sy: 0, sw: iw, sh: ih };
+        const ratio = Math.min(inner / crop.sw, inner / crop.sh);
+        const dw = Math.max(1, crop.sw * ratio);
+        const dh = Math.max(1, crop.sh * ratio);
+        const dx = (size - dw) / 2;
+        const dy = (size - dh) / 2;
+
+        if (S.tintEnabled || S.preset === 'notification') {
+          const off = document.createElement('canvas');
+          off.width = Math.max(1, Math.round(dw));
+          off.height = Math.max(1, Math.round(dh));
+          const octx = off.getContext('2d');
+          octx.drawImage(S.uploadedImg, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, off.width, off.height);
+          octx.globalCompositeOperation = 'source-in';
+          octx.fillStyle = fgCol;
+          octx.fillRect(0, 0, off.width, off.height);
+          ctx.drawImage(off, dx, dy, dw, dh);
+        } else {
+          ctx.drawImage(S.uploadedImg, crop.sx, crop.sy, crop.sw, crop.sh, dx, dy, dw, dh);
+        }
+      } else if (S.sourceMode === 'text') {
+        const txt = (S.glyphText || 'A').trim() || 'A';
+        ctx.fillStyle = fgCol;
+        ctx.font = `800 ${Math.round(inner * 0.72)}px system-ui,-apple-system,sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt.slice(0, 3), size / 2, size / 2 + size * 0.02, inner);
+      } else {
+        const off = document.createElement('canvas');
+        off.width = Math.max(1, Math.round(inner));
+        off.height = Math.max(1, Math.round(inner));
+        drawBuiltinVector(off.getContext('2d'), off.width, S.builtinIcon, fgCol);
+        ctx.drawImage(off, pad, pad, inner, inner);
+      }
+    }
+
+    ctx.restore();
+    return c;
+  }
+
+  function buildAdaptiveXml() {
+    const name = sanitizeResName(S.resName);
+    return `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/${name}_background" />
+    <foreground android:drawable="@drawable/${name}_foreground" />
+    <monochrome android:drawable="@drawable/${name}_foreground" />
+</adaptive-icon>`;
+  }
+
+  function buildVectorXml() {
+    const dp = Math.max(12, Number(S.baseDp) || 24);
+    const fg = (S.fgColor || '#ffffff').toUpperCase();
+    const paths = {
+      bolt: 'M56,10 L22,56 L48,56 L42,90 L78,42 L52,42 Z',
+      heart: 'M50,84 C14,60 12,28 33,22 C43,19 50,27 50,34 C50,27 57,19 67,22 C88,28 86,60 50,84 Z',
+      star: 'M50,12 L61.8,35.8 L88,39.6 L69,58.1 L73.5,84.2 L50,71.9 L26.5,84.2 L31,58.1 L12,39.6 L38.2,35.8 Z',
+      shield: 'M50,12 L82,24 L82,50 Q82,76 50,88 Q18,76 18,50 L18,24 Z',
+      android: 'M22,56 A28,28 0 0,1 78,56 Z M22,60 H78 V82 H22 Z',
+      rocket: 'M50,10 Q72,30 68,64 L32,64 Q28,30 50,10 Z M41,68 H59 V84 H41 Z',
+      camera: 'M14,28 H86 V78 H14 Z M34,18 H66 V28 H34 Z',
+      music: 'M42,24 L76,16 V64 H68 V26 L42,32 V72 H34 V24 Z'
+    };
+    const d = paths[S.builtinIcon] || paths.bolt;
+    return `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="${dp}dp"
+    android:height="${dp}dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="${fg}"
+        android:pathData="${d}" />
+</vector>`;
+  }
+
+  function buildXmlSection() {
+    const xmlHost = $('xml-acc');
+    xmlHost.innerHTML = '';
+    const xmlPane = document.createElement('div');
+    xmlPane.className = 'sec-pane';
+
+    const pre = document.createElement('pre');
+    pre.className = 'xml-box';
+    pre.textContent = S.preset === 'launcher' ? buildAdaptiveXml() : buildVectorXml();
+    xmlPane.appendChild(pre);
+    xmlPreEl = pre;
+
+    const xmlBtns = mkRow(xmlPane, 'btn-row');
+    const bCopyXml = document.createElement('div'), bDlXml = document.createElement('div');
+    xmlBtns.append(bCopyXml, bDlXml);
+    UILib.createButton(bCopyXml, {
+      label: '📋 Copy XML',
+      variant: 'outline',
+      onClick: () => {
+        navigator.clipboard?.writeText(pre.textContent || '');
+        UILib.toast({ title: '📋 Copied', message: 'Android XML copied to clipboard', type: 'success' });
+      }
+    });
+    UILib.createButton(bDlXml, {
+      label: '⬇ Download XML',
+      variant: 'outline',
+      onClick: () => {
+        const resName = sanitizeResName(S.resName);
+        const blob = new Blob([pre.textContent || ''], { type: 'application/xml;charset=utf-8' });
+        triggerBlobDownload(blob, `${resName}.xml`);
+      }
+    });
+
+    const resName = sanitizeResName(S.resName);
+    UILib.createAccordion(xmlHost, [
+      {
+        title: S.preset === 'launcher'
+          ? `📄 Adaptive Icon XML (mipmap-anydpi-v26/${resName}.xml)`
+          : `📄 Vector Drawable XML (drawable/${resName}.xml)`,
+        content: xmlPane
+      }
+    ], { openIndices: [], multiple: true, showRemove: false });
+
+    xmlAccTitleEl = xmlHost.querySelector('.ui-accordion-title, .accordion-title, button') || null;
+  }
+
+  function updateMasterAndBuckets() {
+    if (S.sourceMode === 'image' && !S.uploadedImg) {
+      S.sourceMode = 'icon';
+      if (sourceModeCtrl && typeof sourceModeCtrl.setValue === 'function') {
+        sourceModeCtrl.setValue('icon');
+      }
+    }
+
+    const master = $('master-canvas');
+    const size = 512;
+    master.width = size;
+    master.height = size;
+    const ctx = master.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+
+    const rendered = renderDrawableCanvas(size, { layer: 'combined' });
+    ctx.drawImage(rendered, 0, 0);
+
+    if (S.showSafeZone) {
+      ctx.save();
+      ctx.strokeStyle = S.bgType === 'transparent' ? 'rgba(99,102,241,0.75)' : 'rgba(255,255,255,0.72)';
+      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = 2;
+      const safeR = (size * (66 / 108)) / 2;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, safeR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    $('base-dp-pill').textContent = `${S.baseDp}dp • ${S.preset}`;
+    $('mask-pill').textContent = `${S.maskShape} • ${S.bgType}`;
+
+    const grid = $('density-grid');
+    grid.innerHTML = '';
+    const resName = sanitizeResName(S.resName);
+
+    DENSITIES.forEach(d => {
+      const active = !!S.enabledDensities[d.key];
+      const px = getTargetPx(d.scale);
+      const card = document.createElement('div');
+      card.className = 'den-card' + (active ? '' : ' disabled');
+
+      const top = document.createElement('div');
+      top.className = 'den-top';
+      top.textContent = d.label;
+
+      const thumb = document.createElement('div');
+      thumb.className = 'den-thumb';
+      const c = renderDrawableCanvas(px, { layer: 'combined' });
+      const img = document.createElement('img');
+      img.src = c.toDataURL('image/png');
+      img.alt = d.folder;
+      thumb.appendChild(img);
+
+      const sub = document.createElement('div');
+      sub.className = 'den-sub';
+      sub.textContent = `${px}×${px}px`;
+
+      const act = document.createElement('div');
+      act.className = 'den-act';
+      UILib.createButton(act, {
+        label: '⬇ PNG',
+        variant: 'outline',
+        onClick: () => {
+          const out = renderDrawableCanvas(px, { layer: 'combined' });
+          out.toBlob(blob => {
+            if (!blob) return;
+            triggerBlobDownload(blob, `${resName}_${d.key}_${px}px.png`);
+            UILib.toast({ title: '🖼️ PNG Downloaded', message: `${d.folder}/${resName}.png (${px}×${px})`, type: 'success' });
+          }, 'image/png');
+        }
+      });
+
+      card.append(top, thumb, sub, act);
+      grid.appendChild(card);
+    });
+
+    if (xmlPreEl) {
+      xmlPreEl.textContent = S.preset === 'launcher' ? buildAdaptiveXml() : buildVectorXml();
+    }
+    if (xmlAccTitleEl) {
+      xmlAccTitleEl.textContent = S.preset === 'launcher'
+        ? `📄 Adaptive Icon XML (mipmap-anydpi-v26/${resName}.xml)`
+        : `📄 Vector Drawable XML (drawable/${resName}.xml)`;
+    }
+  }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportPlayStoreIcon() {
+    const resName = sanitizeResName(S.resName);
+    const defaultName = `${resName}_512px_playstore.png`;
+
+    const doDownload = chosenName => {
+      const cleanName = (chosenName && String(chosenName).trim()) || defaultName;
+      const out = renderDrawableCanvas(512, { layer: 'combined' });
+      out.toBlob(blob => {
+        if (!blob) return;
+        triggerBlobDownload(blob, cleanName);
+        UILib.toast({ title: '🖼️ 512×512 Icon Exported', message: cleanName, type: 'success' });
+      }, 'image/png');
+    };
+
+    if (typeof UILib.promptDownload === 'function') {
+      UILib.promptDownload({
+        title: '🖼️ Download 512×512 Play Store Icon',
+        message: 'Enter Play Store icon filename:',
+        defaultName,
+        confirmText: 'Download PNG',
+        onConfirm: doDownload
+      });
+    } else {
+      doDownload(defaultName);
+    }
+  }
+
+  function setProgress(pct, text) {
+    const p = clamp(Math.round(pct), 0, 100);
+    $('render-ring-fg').style.strokeDashoffset = String(RING_CIRC - (p / 100) * RING_CIRC);
+    $('render-pct').textContent = `${p}%`;
+    if (text) $('render-sub').textContent = text;
+  }
+
+  function createZipBlob(files) {
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[i] = c >>> 0;
+    }
+    const crc32 = buf => {
+      let crc = 0xffffffff;
+      for (let i = 0; i < buf.length; i++) crc = crcTable[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+      return (crc ^ 0xffffffff) >>> 0;
+    };
+
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    files.forEach(f => {
+      const nameBytes = enc.encode(f.path);
+      const data = f.data;
+      const crc = crc32(data);
+
+      const lf = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(lf.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, 0, true);
+      lv.setUint16(12, 0, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      lf.set(nameBytes, 30);
+
+      localParts.push(lf, data);
+
+      const cf = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(cf.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      cf.set(nameBytes, 46);
+
+      centralParts.push(cf);
+      offset += lf.length + data.length;
+    });
+
+    const centralSize = centralParts.reduce((s, b) => s + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob([...localParts, ...centralParts, eocd], { type: 'application/zip' });
+  }
+
+  function canvasToBytes(canvas) {
+    return new Promise(resolve => {
+      canvas.toBlob(async blob => {
+        if (!blob) return resolve(new Uint8Array());
+        const ab = await blob.arrayBuffer();
+        resolve(new Uint8Array(ab));
+      }, 'image/png');
+    });
+  }
+
+  function exportZipBundle() {
+    const selected = DENSITIES.filter(d => S.enabledDensities[d.key]);
+    if (!selected.length) {
+      return UILib.toast({ title: '⚠️ No Density Selected', message: 'Enable at least one density bucket.', type: 'error' });
+    }
+
+    const resName = sanitizeResName(S.resName);
+    const defaultName = `${resName}_android_res.zip`;
+
+    const runZipExport = async chosenName => {
+      const cleanName = (chosenName && String(chosenName).trim()) || defaultName;
+      $('render-overlay').classList.add('open');
+      setProgress(5, 'Initializing drawable buckets...');
+
+      const enc = new TextEncoder();
+      const entries = [];
+      const totalSteps = selected.length * (S.preset === 'launcher' && S.splitAdaptiveLayers ? 3 : 1) + 2;
+      let done = 0;
+
+      for (const d of selected) {
+        const px = getTargetPx(d.scale);
+        const combinedCanvas = renderDrawableCanvas(px, { layer: 'combined' });
+        const combinedBytes = await canvasToBytes(combinedCanvas);
+        entries.push({ path: `res/${d.folder}/${resName}.png`, data: combinedBytes });
+        done++;
+        setProgress((done / totalSteps) * 100, `res/${d.folder}/${resName}.png (${px}×${px})`);
+
+        if (S.preset === 'launcher' && S.splitAdaptiveLayers) {
+          const bgBytes = await canvasToBytes(renderDrawableCanvas(px, { layer: 'background' }));
+          entries.push({ path: `res/${d.folder}/${resName}_background.png`, data: bgBytes });
+          done++;
+          setProgress((done / totalSteps) * 100, `res/${d.folder}/${resName}_background.png`);
+
+          const fgBytes = await canvasToBytes(renderDrawableCanvas(px, { layer: 'foreground' }));
+          entries.push({ path: `res/${d.folder}/${resName}_foreground.png`, data: fgBytes });
+          done++;
+          setProgress((done / totalSteps) * 100, `res/${d.folder}/${resName}_foreground.png`);
+        }
+      }
+
+      if (S.preset === 'launcher') {
+        entries.push({
+          path: `res/mipmap-anydpi-v26/${resName}.xml`,
+          data: enc.encode(buildAdaptiveXml())
+        });
+      } else {
+        entries.push({
+          path: `res/drawable/${resName}.xml`,
+          data: enc.encode(buildVectorXml())
+        });
+      }
+      done++;
+      setProgress(96, 'Packaging ZIP archive...');
+
+      const zipBlob = createZipBlob(entries);
+      setProgress(100, 'Done!');
+      setTimeout(() => {
+        $('render-overlay').classList.remove('open');
+        triggerBlobDownload(zipBlob, cleanName);
+        UILib.toast({
+          title: '📦 Android Drawables Ready',
+          message: `${cleanName} (${entries.length} files)`,
+          type: 'success'
+        });
+      }, 220);
+    };
+
+    if (typeof UILib.promptDownload === 'function') {
+      UILib.promptDownload({
+        title: '📦 Export Android res/ ZIP Bundle',
+        message: 'Enter ZIP archive name:',
+        defaultName,
+        confirmText: 'Generate & Download ZIP',
+        onConfirm: runZipExport
+      });
+    } else {
+      runZipExport(defaultName);
+    }
+  }
+
+  function loadUploadedFile(file) {
+    if (!isSupportedImage(file)) {
+      return UILib.toast({
+        title: '⚠️ Unsupported File',
+        message: `${file?.name || 'File'} is not a supported image.`,
+        type: 'error'
+      });
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => {
+      UILib.toast({ title: '⚠️ Read Error', message: 'Could not read image file.', type: 'error' });
+    };
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        S.uploadedImg = img;
+        S.uploadedSrc = dataUrl;
+        S.sourceMode = 'image';
+        S.resName = sanitizeResName((file.name || 'ic_drawable').replace(/\.[^.]+$/, ''));
+
+        if (resNameCtrl && typeof resNameCtrl.setValue === 'function') {
+          resNameCtrl.setValue(S.resName);
+        }
+        if (sourceModeCtrl && typeof sourceModeCtrl.setValue === 'function') {
+          sourceModeCtrl.setValue('image');
+        }
+
+        updateMasterAndBuckets();
+        UILib.toast({
+          title: '🖼️ Image Loaded',
+          message: `${file.name} (${img.naturalWidth || img.width}×${img.naturalHeight || img.height})`,
+          type: 'success'
+        });
+      };
+      img.onerror = () => {
+        UILib.toast({ title: '⚠️ Image Decode Error', message: 'Browser could not decode this image.', type: 'error' });
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function applyPresetDefaults(presetKey) {
+    const found = ASSET_PRESETS.find(p => p.value === presetKey) || ASSET_PRESETS[0];
+    S.preset = found.value;
+    S.baseDp = found.baseDp;
+    if (found.value === 'launcher') {
+      S.maskShape = 'squircle';
+      S.bgType = 'gradient';
+      S.paddingPct = 22;
+    } else if (found.value === 'notification') {
+      S.maskShape = 'none';
+      S.bgType = 'transparent';
+      S.paddingPct = 10;
+    } else if (found.value === 'custom') {
+      S.maskShape = 'rounded';
+      S.bgType = 'solid';
+      S.paddingPct = 16;
+    } else {
+      S.maskShape = 'none';
+      S.bgType = 'transparent';
+      S.paddingPct = 12;
+    }
+  }
+
+  function buildUI() {
+    $('status-badge').innerHTML = '';
+    UILib.createBadge($('status-badge'), { text: '🤖 Android SDK Ready', variant: 'success' });
+
+    const tInp = $('top-inputs');
+    tInp.innerHTML = '';
+    const rInp = mkRow(tInp), resInp = document.createElement('div'), glyphInp = document.createElement('div');
+    rInp.append(resInp, glyphInp);
+    resNameCtrl = UILib.createInput(resInp, {
+      label: '🏷️ Resource Name (res/drawable)',
+      value: S.resName,
+      placeholder: 'ic_launcher',
+      showClear: true,
+      onChange: v => { S.resName = sanitizeResName(v); updateMasterAndBuckets(); }
+    });
+    UILib.createInput(glyphInp, {
+      label: '🔤 Monogram / Text Glyph',
+      value: S.glyphText,
+      placeholder: 'A',
+      showClear: true,
+      onChange: v => { S.glyphText = v; S.sourceMode = 'text'; updateMasterAndBuckets(); }
+    });
+
+    const tSel = $('top-selects');
+    tSel.innerHTML = '';
+    const rSel = mkRow(tSel), presetSel = document.createElement('div'), srcSel = document.createElement('div');
+    rSel.append(presetSel, srcSel);
+    UILib.createSelect(presetSel, {
+      label: '📐 Drawable Asset Type',
+      searchable: false,
+      showClear: false,
+      value: S.preset,
+      options: ASSET_PRESETS.map(p => ({ label: p.label, value: p.value })),
+      onChange: v => {
+        applyPresetDefaults(v || 'launcher');
+        updateMasterAndBuckets();
+      }
+    });
+    sourceModeCtrl = UILib.createSelect(srcSel, {
+      label: '🎨 Artwork Source',
+      searchable: false,
+      showClear: false,
+      value: S.sourceMode,
+      options: [
+        { label: 'Built-in Vector Icon', value: 'icon' },
+        { label: 'Uploaded Image (PNG/SVG/JPG)', value: 'image' },
+        { label: 'Text / Monogram', value: 'text' }
+      ],
+      onChange: v => {
+        if (!v) return;
+        S.sourceMode = v;
+        updateMasterAndBuckets();
+      }
+    });
+
+    const tAct = $('top-actions');
+    tAct.innerHTML = '';
+    const rAct = mkRow(tAct, 'btn-row');
+    const bUpload = document.createElement('div'), bRand = document.createElement('div'), bReset = document.createElement('div');
+    rAct.append(bUpload, bRand, bReset);
+
+    UILib.createButton(bUpload, {
+      label: '📂 Upload Image / SVG',
+      variant: 'primary',
+      onClick: () => {
+        const inp = ensurePickerInput();
+        inp.click();
+      }
+    });
+    UILib.createButton(bRand, {
+      label: '🎲 Randomize Palette',
+      variant: 'outline',
+      onClick: () => {
+        const palettes = [
+          ['#10b981', '#047857'],
+          ['#6366f1', '#4338ca'],
+          ['#f59e0b', '#d97706'],
+          ['#ec4899', '#be185d'],
+          ['#06b6d4', '#0e7490'],
+          ['#8b5cf6', '#6d28d9']
+        ];
+        const pick = palettes[Math.floor(Math.random() * palettes.length)];
+        S.bgColor1 = pick[0];
+        S.bgColor2 = pick[1];
+        if (S.maskShape === 'none') S.maskShape = 'squircle';
+        if (S.bgType === 'transparent') S.bgType = 'gradient';
+        updateMasterAndBuckets();
+      }
+    });
+    UILib.createButton(bReset, {
+      label: '↺ Reset Defaults',
+      variant: 'outline',
+      onClick: () => {
+        S.resName = 'ic_launcher';
+        S.preset = 'launcher';
+        S.baseDp = 48;
+        S.sourceMode = 'icon';
+        S.builtinIcon = 'android';
+        S.uploadedImg = null;
+        S.uploadedSrc = '';
+        S.maskShape = 'squircle';
+        S.bgType = 'gradient';
+        S.bgColor1 = '#10b981';
+        S.bgColor2 = '#059669';
+        S.fgColor = '#ffffff';
+        S.paddingPct = 22;
+        S.tintEnabled = false;
+        S.trimAlpha = false;
+        updateMasterAndBuckets();
+      }
+    });
+
+    const dz = $('drop-zone');
+    dz.innerHTML = '';
+    UILib.createFileDropzone(dz, {
+      accept: 'image/*,.svg',
+      multiple: false,
+      placeholder: '🖼️ Drop a PNG, SVG, or JPG icon here to auto-generate all Android density buckets',
+      onChange: payload => {
+        const files = extractFiles(payload);
+        if (files[0]) loadUploadedFile(files[0]);
+      }
+    });
+
+    const acc = $('controls-acc');
+    acc.innerHTML = '';
+
+    const pShape = document.createElement('div');
+    pShape.className = 'sec-pane';
+
+    const s1 = mkRow(pShape), iconSel = document.createElement('div'), maskSel = document.createElement('div');
+    s1.append(iconSel, maskSel);
+    UILib.createSelect(iconSel, {
+      label: '🔣 Built-in Vector Icon',
+      searchable: false,
+      showClear: false,
+      value: S.builtinIcon,
+      options: BUILTIN_ICONS,
+      onChange: v => { if (v) { S.builtinIcon = v; S.sourceMode = 'icon'; updateMasterAndBuckets(); } }
+    });
+    UILib.createSelect(maskSel, {
+      label: '🛡️ Adaptive Mask Shape',
+      searchable: false,
+      showClear: false,
+      value: S.maskShape,
+      options: [
+        { label: 'Squircle (Android Default)', value: 'squircle' },
+        { label: 'Circle', value: 'circle' },
+        { label: 'Rounded Square', value: 'rounded' },
+        { label: 'Full Square', value: 'square' },
+        { label: 'None (Transparent Canvas)', value: 'none' }
+      ],
+      onChange: v => { if (v) { S.maskShape = v; updateMasterAndBuckets(); } }
+    });
+
+    const s2 = mkRow(pShape), dpSl = document.createElement('div'), padSl = document.createElement('div');
+    s2.append(dpSl, padSl);
+    UILib.createSlider(dpSl, {
+      label: '📏 Base Size (dp)',
+      min: 16,
+      max: 192,
+      step: 4,
+      value: S.baseDp,
+      suffix: 'dp',
+      onChange: v => { S.baseDp = v; updateMasterAndBuckets(); }
+    });
+    UILib.createSlider(padSl, {
+      label: '↔️ Inner Padding (%)',
+      min: 0,
+      max: 42,
+      step: 1,
+      value: S.paddingPct,
+      suffix: '%',
+      onChange: v => { S.paddingPct = v; updateMasterAndBuckets(); }
+    });
+
+    const pColor = document.createElement('div');
+    pColor.className = 'sec-pane';
+
+    const c1 = mkRow(pColor), bgModeSel = document.createElement('div');
+    c1.append(bgModeSel);
+    UILib.createSelect(bgModeSel, {
+      label: '🎭 Background Fill Mode',
+      searchable: false,
+      showClear: false,
+      value: S.bgType,
+      options: [
+        { label: 'Linear Gradient', value: 'gradient' },
+        { label: 'Solid Color', value: 'solid' },
+        { label: 'Transparent', value: 'transparent' }
+      ],
+      onChange: v => { if (v) { S.bgType = v; updateMasterAndBuckets(); } }
+    });
+
+    const c2 = mkRow(pColor), colBg1 = document.createElement('div'), colBg2 = document.createElement('div');
+    c2.append(colBg1, colBg2);
+    UILib.createColorPicker(colBg1, {
+      label: '🎨 Background Start',
+      value: S.bgColor1,
+      onChange: v => { S.bgColor1 = v; updateMasterAndBuckets(); }
+    });
+    UILib.createColorPicker(colBg2, {
+      label: '🌈 Background End',
+      value: S.bgColor2,
+      onChange: v => { S.bgColor2 = v; updateMasterAndBuckets(); }
+    });
+
+    const c3 = mkRow(pColor), colFg = document.createElement('div');
+    c3.append(colFg);
+    UILib.createColorPicker(colFg, {
+      label: '🖌️ Foreground / Tint Color',
+      value: S.fgColor,
+      onChange: v => { S.fgColor = v; updateMasterAndBuckets(); }
+    });
+
+    const c4 = mkRow(pColor), swTint = document.createElement('div'), swTrim = document.createElement('div');
+    c4.append(swTint, swTrim);
+    UILib.createSwitch(swTint, {
+      label: '🎯 Force Monochrome Tint',
+      checked: S.tintEnabled,
+      onChange: v => { S.tintEnabled = !!v; updateMasterAndBuckets(); }
+    });
+    UILib.createSwitch(swTrim, {
+      label: '✂️ Auto-Trim Image Margins',
+      checked: S.trimAlpha,
+      onChange: v => { S.trimAlpha = !!v; updateMasterAndBuckets(); }
+    });
+
+    const pBuckets = document.createElement('div');
+    pBuckets.className = 'sec-pane';
+
+    const b1 = mkRow(pBuckets), swMdpi = document.createElement('div'), swHdpi = document.createElement('div');
+    b1.append(swMdpi, swHdpi);
+    UILib.createSwitch(swMdpi, {
+      label: 'drawable-mdpi (1×)',
+      checked: S.enabledDensities.mdpi,
+      onChange: v => { S.enabledDensities.mdpi = !!v; updateMasterAndBuckets(); }
+    });
+    UILib.createSwitch(swHdpi, {
+      label: 'drawable-hdpi (1.5×)',
+      checked: S.enabledDensities.hdpi,
+      onChange: v => { S.enabledDensities.hdpi = !!v; updateMasterAndBuckets(); }
+    });
+
+    const b2 = mkRow(pBuckets), swXhdpi = document.createElement('div'), swXxhdpi = document.createElement('div');
+    b2.append(swXhdpi, swXxhdpi);
+    UILib.createSwitch(swXhdpi, {
+      label: 'drawable-xhdpi (2×)',
+      checked: S.enabledDensities.xhdpi,
+      onChange: v => { S.enabledDensities.xhdpi = !!v; updateMasterAndBuckets(); }
+    });
+    UILib.createSwitch(swXxhdpi, {
+      label: 'drawable-xxhdpi (3×)',
+      checked: S.enabledDensities.xxhdpi,
+      onChange: v => { S.enabledDensities.xxhdpi = !!v; updateMasterAndBuckets(); }
+    });
+
+    const b3 = mkRow(pBuckets), swXxxhdpi = document.createElement('div'), swLayers = document.createElement('div');
+    b3.append(swXxxhdpi, swLayers);
+    UILib.createSwitch(swXxxhdpi, {
+      label: 'drawable-xxxhdpi (4×)',
+      checked: S.enabledDensities.xxxhdpi,
+      onChange: v => { S.enabledDensities.xxxhdpi = !!v; updateMasterAndBuckets(); }
+    });
+    UILib.createSwitch(swLayers, {
+      label: '🧩 Split Adaptive FG/BG',
+      checked: S.splitAdaptiveLayers,
+      onChange: v => { S.splitAdaptiveLayers = !!v; }
+    });
+
+    const b4 = mkRow(pBuckets), swSafe = document.createElement('div'), swChk = document.createElement('div');
+    b4.append(swSafe, swChk);
+    UILib.createSwitch(swSafe, {
+      label: '⭕ 66dp Safe Zone Ring',
+      checked: S.showSafeZone,
+      onChange: v => { S.showSafeZone = !!v; updateMasterAndBuckets(); }
+    });
+    UILib.createSwitch(swChk, {
+      label: '🏁 Transparency Grid',
+      checked: S.checkerBg,
+      onChange: v => { S.checkerBg = !!v; $('preview-stage').classList.toggle('checker', !!v); }
+    });
+
+    UILib.createAccordion(acc, [
+      { title: '🛡️ 1. Icon, Mask & DP Sizing', content: pShape },
+      { title: '🎨 2. Colors, Gradient & Monochrome Tint', content: pColor },
+      { title: '📦 3. Density Buckets (mdpi → xxxhdpi)', content: pBuckets }
+    ], { openIndices: [0, 1], multiple: true, showRemove: false });
+
+    const ex = $('export-row');
+    ex.innerHTML = '';
+    const rEx = mkRow(ex, 'btn-row');
+    const bZip = document.createElement('div'), bMaster = document.createElement('div');
+    rEx.append(bZip, bMaster);
+
+    UILib.createButton(bZip, {
+      label: '📦 Export All Android Drawables (.zip)',
+      variant: 'primary',
+      onClick: exportZipBundle
+    });
+    UILib.createButton(bMaster, {
+      label: '🖼️ Download 512×512 Play Store Icon',
+      variant: 'outline',
+      onClick: exportPlayStoreIcon
+    });
+
+    buildXmlSection();
+  }
+
+  ensurePickerInput();
+  buildUI();
+  updateMasterAndBuckets();
+})();
+</script>
+</body>
+</html>

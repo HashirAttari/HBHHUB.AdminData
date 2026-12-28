@@ -1,0 +1,12 @@
+{
+  "title": "Base64 Decoder (Base64 Encoder & Decoder Studio)",
+  "description": "Decode Base64 payloads and data URLs back into UTF-8 text or downloadable files with instant syntax feedback.",
+  "keywords": [
+    "base64 decoder",
+    "base64 decoder online",
+    "base64 utility",
+    "bundle: base64-encoder,base64-decoder",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🛠️"
+}

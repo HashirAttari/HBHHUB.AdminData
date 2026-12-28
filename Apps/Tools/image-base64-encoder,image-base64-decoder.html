@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Base64 & Image Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.85rem 1rem;
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .brand {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      font-size: clamp(1rem, 2.5vw, 1.25rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      word-break: break-word;
+      line-height: 1.2;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .header-actions>* {
+      flex-shrink: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      max-height: 850px;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .pane-header {
+      padding: 0.7rem 0.9rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+      min-width: 0;
+    }
+
+    .pane-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 600;
+      font-size: 0.88rem;
+      min-width: 0;
+    }
+
+    .pane-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .pane-body {
+      flex: 1;
+      padding: 0.9rem;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      background: hsl(var(--background) / 0.35);
+      min-width: 0;
+    }
+
+    .pane-footer {
+      padding: 0.5rem 0.9rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .form-group>* {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea,
+    .form-group button {
+      max-width: 100% !important;
+      min-width: 0 !important;
+      width: 100% !important;
+    }
+
+    .preview-box {
+      border: 1px dashed hsl(var(--border));
+      border-radius: var(--radius);
+      background: hsl(var(--card));
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      min-height: 180px;
+      max-height: 280px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .preview-box img {
+      max-width: 100%;
+      max-height: 200px;
+      object-fit: contain;
+      border-radius: calc(var(--radius) - 2px);
+    }
+
+    .preview-placeholder {
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+      text-align: center;
+    }
+
+    textarea.custom-ta {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.65rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      resize: vertical;
+      min-height: 120px;
+      max-height: 220px;
+      width: 100%;
+      outline: none;
+    }
+
+    textarea.custom-ta:focus {
+      border-color: hsl(var(--primary));
+      box-shadow: 0 0 0 2px hsl(var(--primary) / 0.15);
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Base64 & Image Studio</h1>
+        <div id="modeBadgeContainer"></div>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="workspace">
+      <div class="pane" id="activePane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="paneTitleText">Image ➔ Base64 Encoder</span>
+            <div id="paneBadgeContainer"></div>
+          </div>
+          <div class="pane-actions" id="paneActions"></div>
+        </div>
+        <div class="pane-body" id="paneBody"></div>
+        <div class="pane-footer">
+          <span id="paneFooterEngine">Encoder Engine</span>
+          <span id="paneStatus">Ready</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const ROUTE_CONFIG = {
+      'image-base64-encoder': {
+        mode: 'encode',
+        title: 'Image to Base64 Encoder',
+        paneTitle: 'Image → Base64 Encoder',lockMode: true,
+      },
+      'image-base64-decoder': {
+        mode: 'decode',
+        title: 'Base64 to Image Decoder',
+        paneTitle: 'Base64 → Image Decoder',lockMode: true,
+      }
+    };
+
+    const requestedSlug = '{{params._slug}}';
+    const activeRoute = ROUTE_CONFIG[requestedSlug] || null;
+    const initialMode = activeRoute?.mode || 'encode';
+
+    const state = {
+      mode: initialMode, // 'encode' | 'decode'
+      encodedDataUri: '',
+      decodedDataUri: '',
+      fileName: 'converted-image.png'
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function buildUI() {
+      $('headerControls').innerHTML = '';
+      $('modeBadgeContainer').innerHTML = '';
+      const fallbackTitle = state.mode === 'encode' ? 'Image to Base64 Encoder' : 'Base64 to Image Decoder';
+      const pageTitle = activeRoute?.title || (requestedSlug ? fallbackTitle : 'Base64 & Image Studio');
+
+      const h1El = document.querySelector('.brand h1');
+      if (h1El) h1El.textContent = pageTitle;
+      document.title = pageTitle;
+      UILib.createBadge($('modeBadgeContainer'), { text: 'CONVERTER STUDIO', variant: 'primary' });
+
+      // Swap Mode Button (placed right before Reset All)
+      if (!activeRoute?.lockMode) UILib.createButton($('headerControls'), {
+        label: state.mode === 'encode' ? 'Switch to Decoder ➔' : '➔ Switch to Encoder',
+        variant: 'outline',
+        onClick: () => {
+          state.mode = state.mode === 'encode' ? 'decode' : 'encode';
+          buildUI();
+          renderActiveStudio();
+          UILib.toast({ title: 'Switched Mode', message: `Now in ${state.mode === 'encode' ? 'Encoder' : 'Decoder'} mode.`, type: 'info', duration: 1400 });
+        }
+      });
+
+      // Reset All Button
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          state.encodedDataUri = '';
+          state.decodedDataUri = '';
+          state.fileName = 'converted-image.png';
+          state.mode = initialMode;
+          buildUI();
+          renderActiveStudio();
+          UILib.toast({ title: 'Studio Reset', message: 'All fields and previews cleared.', type: 'info', duration: 1500 });
+        }
+      });
+    }
+
+    function renderActiveStudio() {
+      $('paneBadgeContainer').innerHTML = '';
+      $('paneActions').innerHTML = '';
+      $('paneBody').innerHTML = '';
+
+      $('paneTitleText').textContent = activeRoute?.paneTitle;
+      if (state.mode === 'encode') {
+        $('paneFooterEngine').textContent = 'Encoder Engine';
+        $('paneStatus').textContent = state.encodedDataUri ? 'Encoded' : 'Ready';
+
+        UILib.createBadge($('paneBadgeContainer'), { text: 'ENCODER', variant: 'secondary' });
+
+        // Body content for Encoder
+        const dropzoneDiv = document.createElement('div');
+        dropzoneDiv.className = 'form-group';
+        $('paneBody').appendChild(dropzoneDiv);
+
+        UILib.createFileDropzone(dropzoneDiv, {
+          label: 'Upload Image File',
+          accept: 'image/*',
+          placeholder: 'Click to browse or drop image here',
+          onChange: (file) => {
+            if (!file) return;
+            state.fileName = file.name || 'image.png';
+            const reader = new FileReader();
+            reader.onload = e => {
+              state.encodedDataUri = e.target.result;
+              const ta = $('encTextarea');
+              if (ta) ta.value = state.encodedDataUri;
+
+              const box = $('encPreviewBox');
+              if (box) {
+                const img = document.createElement('img');
+                img.src = state.encodedDataUri;
+                box.innerHTML = '';
+                box.appendChild(img);
+              }
+
+              const kbSize = (file.size / 1024).toFixed(1);
+              const format = file.type || 'image/png';
+              const meta = $('encMetaRow');
+              if (meta) meta.innerHTML = `<span>Size: ${kbSize} KB</span><span>Format: ${format}</span>`;
+              $('paneStatus').textContent = 'Encoded';
+
+              UILib.toast({ title: 'Success', message: 'Image converted to Base64.', type: 'success', duration: 1500 });
+            };
+            reader.readAsDataURL(file);
+          }
+        });
+
+        const previewBox = document.createElement('div');
+        previewBox.className = 'preview-box';
+        previewBox.id = 'encPreviewBox';
+        if (state.encodedDataUri) {
+          const img = document.createElement('img');
+          img.src = state.encodedDataUri;
+          previewBox.appendChild(img);
+        } else {
+          previewBox.innerHTML = '<span class="preview-placeholder">No image selected. Drop file or upload above.</span>';
+        }
+        $('paneBody').appendChild(previewBox);
+
+        const taGroup = document.createElement('div');
+        taGroup.className = 'form-group';
+        taGroup.innerHTML = `
+          <label style="font-size: 0.78rem; font-weight: 600; color: hsl(var(--muted-foreground));">Base64 Output String</label>
+          <textarea id="encTextarea" class="custom-ta" placeholder="Base64 data URI will appear here..." readonly>${state.encodedDataUri}</textarea>
+        `;
+        $('paneBody').appendChild(taGroup);
+
+        const kbSize = state.encodedDataUri ? Math.round((state.encodedDataUri.length * 0.75) / 1024) : 0;
+        const metaRow = document.createElement('div');
+        metaRow.className = 'meta-row';
+        metaRow.id = 'encMetaRow';
+        metaRow.innerHTML = `<span>Size: ${kbSize > 0 ? kbSize + ' KB' : '0 KB'}</span><span>Format: ${state.encodedDataUri ? 'image/*' : '-'}</span>`;
+        $('paneBody').appendChild(metaRow);
+
+        // Encoder Actions
+        UILib.createButton($('paneActions'), {
+          label: 'Copy Base64',
+          variant: 'outline',
+          size: 'sm',
+          onClick: async () => {
+            const val = $('encTextarea')?.value.trim();
+            if (!val) {
+              UILib.toast({ title: 'Empty', message: 'No Base64 string to copy.', type: 'info', duration: 1400 });
+              return;
+            }
+            await navigator.clipboard.writeText(val);
+            UILib.toast({ title: 'Copied', message: 'Base64 string copied to clipboard.', type: 'success', duration: 1500 });
+          }
+        });
+
+        UILib.createButton($('paneActions'), {
+          label: 'Download TXT',
+          variant: 'primary',
+          size: 'sm',
+          onClick: () => {
+            const val = $('encTextarea')?.value.trim();
+            if (!val) {
+              UILib.toast({ title: 'Empty', message: 'No Base64 string to download.', type: 'info', duration: 1400 });
+              return;
+            }
+            UILib.promptDownload({
+              title: 'Download Base64 Text',
+              defaultName: 'image-base64.txt',
+              onConfirm: (fileName) => {
+                const blob = new Blob([val], { type: 'text/plain;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName || 'image-base64.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+                UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 1600 });
+              }
+            });
+          }
+        });
+
+      } else {
+        $('paneFooterEngine').textContent = 'Decoder Engine';
+        $('paneStatus').textContent = state.decodedDataUri ? 'Decoded' : 'Ready';
+
+        UILib.createBadge($('paneBadgeContainer'), { text: 'DECODER', variant: 'success' });
+
+        const taGroup = document.createElement('div');
+        taGroup.className = 'form-group';
+        taGroup.innerHTML = `
+          <label style="font-size: 0.78rem; font-weight: 600; color: hsl(var(--muted-foreground));">Paste Base64 or Data URI</label>
+          <textarea id="decTextarea" class="custom-ta" placeholder="data:image/png;base64,iVBORw0KGgo...">${state.decodedDataUri}</textarea>
+        `;
+        $('paneBody').appendChild(taGroup);
+
+        const previewBox = document.createElement('div');
+        previewBox.className = 'preview-box';
+        previewBox.id = 'decPreviewBox';
+        if (state.decodedDataUri) {
+          const img = document.createElement('img');
+          img.src = state.decodedDataUri;
+          previewBox.appendChild(img);
+        } else {
+          previewBox.innerHTML = '<span class="preview-placeholder">Decoded image preview will appear here.</span>';
+        }
+        $('paneBody').appendChild(previewBox);
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'meta-row';
+        metaRow.id = 'decMetaRow';
+        metaRow.innerHTML = `<span>Dimensions: -</span><span>Status: ${state.decodedDataUri ? 'Loaded' : 'Awaiting input'}</span>`;
+        $('paneBody').appendChild(metaRow);
+
+        // Decoder Actions
+        UILib.createButton($('paneActions'), {
+          label: 'Decode & Preview',
+          variant: 'primary',
+          size: 'sm',
+          onClick: () => {
+            let raw = $('decTextarea')?.value.trim();
+            if (!raw) {
+              UILib.toast({ title: 'Empty', message: 'Please paste a Base64 string.', type: 'info', duration: 1400 });
+              return;
+            }
+            if (!raw.startsWith('data:image')) {
+              raw = 'data:image/png;base64,' + raw.replace(/^data:.*;base64,/, '');
+            }
+            state.decodedDataUri = raw;
+
+            const img = document.createElement('img');
+            img.onload = () => {
+              const box = $('decPreviewBox');
+              if (box) {
+                box.innerHTML = '';
+                box.appendChild(img);
+              }
+              const meta = $('decMetaRow');
+              if (meta) meta.innerHTML = `<span>Dimensions: ${img.naturalWidth} x ${img.naturalHeight}px</span><span>Status: Decoded OK</span>`;
+              $('paneStatus').textContent = 'Decoded';
+              UILib.toast({ title: 'Decoded', message: 'Image successfully rendered.', type: 'success', duration: 1500 });
+            };
+            img.onerror = () => {
+              const box = $('decPreviewBox');
+              if (box) box.innerHTML = '<span class="preview-placeholder" style="color:hsl(0 84% 60%);">Invalid Base64 image data string.</span>';
+              const meta = $('decMetaRow');
+              if (meta) meta.innerHTML = '<span>Dimensions: -</span><span>Status: Error</span>';
+              UILib.toast({ title: 'Decoding Failed', message: 'Could not parse Base64 into an image.', type: 'error', duration: 1800 });
+            };
+            img.src = raw;
+          }
+        });
+
+        UILib.createButton($('paneActions'), {
+          label: 'Download Image',
+          variant: 'outline',
+          size: 'sm',
+          onClick: () => {
+            if (!state.decodedDataUri) {
+              UILib.toast({ title: 'No Image', message: 'Please decode a valid image first.', type: 'info', duration: 1400 });
+              return;
+            }
+            UILib.promptDownload({
+              title: 'Save Decoded Image',
+              defaultName: state.fileName || 'decoded-image.png',
+              onConfirm: (fileName) => {
+                const a = document.createElement('a');
+                a.href = state.decodedDataUri;
+                a.download = fileName || 'decoded-image.png';
+                a.click();
+                UILib.toast({ title: 'Downloaded', message: `Saved ${a.download}`, type: 'success', duration: 1600 });
+              }
+            });
+          }
+        });
+      }
+    }
+
+    buildUI();
+    renderActiveStudio();
+  </script>
+</body>
+
+</html>

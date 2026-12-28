@@ -1,0 +1,12 @@
+{
+  "title": "CSS Formatter (Code Formatter & Minifier)",
+  "description": "Organize CSS selectors, declarations, and media queries into clean, readable stylesheet formatting.",
+  "keywords": [
+    "css formatter",
+    "css formatter online",
+    "css utility",
+    "bundle: code-formatter,code-minifier,json-formatter,json-minifier,xml-formatter,xml-minifier,css-formatter,css-minifier",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

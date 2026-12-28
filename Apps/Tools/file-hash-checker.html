@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>File Hash Checker</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 0.75rem;
+      overflow-x: hidden;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 0.95rem;
+    }
+    .header h1 { font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 0.45rem; }
+    .header p { font-size: 0.8rem; color: hsl(var(--muted-foreground)); margin-top: 0.1rem; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      align-items: start;
+    }
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    .card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.8rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .ctrl-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .ctrl-stack > div { min-width: 0; }
+    .hash-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .hash-item {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.55rem 0.65rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .hash-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .hash-algo { font-weight: 700; font-size: 0.82rem; }
+    .hash-digest {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      word-break: break-all;
+      color: hsl(var(--foreground));
+      background: hsl(var(--muted) / 0.45);
+      padding: 0.38rem 0.5rem;
+      border-radius: calc(var(--radius) * 0.75);
+      border: 1px solid hsl(var(--border));
+    }
+    .meta-line {
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.45rem 0.65rem;
+    }
+    .acc-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; width: 100%; }
+    .acc-body { display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.8rem; }
+    .acc-digest {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      word-break: break-all;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      padding: 0.4rem 0.5rem;
+      border-radius: calc(var(--radius) * 0.75);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="header">
+      <div>
+        <h1>🔐 File Hash Checker</h1>
+        <p>Compute SHA-256, SHA-512, and SHA-1 digests locally and verify integrity.</p>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <div id="alertSlot"></div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-title">
+          <span>📂 Input & Checksum</span>
+          <span id="statusBadge"></span>
+        </div>
+        <div id="inputControlsSlot"></div>
+        <div id="progressSlot"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>🧮 Digests & Verification</span>
+          <span id="caseBadge"></span>
+        </div>
+        <div class="meta-line" id="fileMetaSlot"></div>
+        <div id="verifySlot"></div>
+        <div class="hash-list" id="hashesSlot"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-title">
+        <span>🕘 Recent Check History</span>
+        <span id="historyCountBadge"></span>
+      </div>
+      <div id="historySlot"></div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const ALGOS = [
+        { value: 'SHA-256', label: 'SHA-256 (Recommended)' },
+        { value: 'SHA-512', label: 'SHA-512 (High Security)' },
+        { value: 'SHA-1', label: 'SHA-1 (Legacy)' }
+      ];
+
+      const state = {
+        mode: 'file',
+        selectedAlgos: ['SHA-256', 'SHA-512'],
+        uppercase: false,
+        expectedHash: '',
+        sampleText: 'Hello, Integrity Check!',
+        currentFile: null,
+        digests: {},
+        computing: false,
+        progress: 0,
+        history: [],
+        headerNodes: []
+      };
+
+      const fmtBytes = (bytes) => {
+        if (!bytes && bytes !== 0) return '—';
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      };
+
+      const formatHex = (hex) => state.uppercase ? hex.toUpperCase() : hex.toLowerCase();
+
+      async function digestBuffer(algo, buffer) {
+        const hashBuf = await crypto.subtle.digest(algo, buffer);
+        const bytes = new Uint8Array(hashBuf);
+        return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      async function computeFromArrayBuffer(buffer, sourceName, sourceSize) {
+        if (!window.crypto || !window.crypto.subtle) {
+          UILib.toast({
+            title: 'WebCrypto Unavailable',
+            message: 'Use HTTPS or localhost so browser crypto digests can run.',
+            type: 'error'
+          });
+          return;
+        }
+        const activeAlgos = state.selectedAlgos.length ? state.selectedAlgos : ['SHA-256'];
+        state.computing = true;
+        state.progress = 15;
+        state.digests = {};
+        renderProgress();
+        renderHashes();
+
+        try {
+          const results = {};
+          for (let i = 0; i < activeAlgos.length; i++) {
+            const algo = activeAlgos[i];
+            results[algo] = await digestBuffer(algo, buffer);
+            state.progress = Math.min(95, Math.round(((i + 1) / activeAlgos.length) * 90) + 5);
+            renderProgress();
+          }
+          state.digests = results;
+          state.progress = 100;
+          state.computing = false;
+
+          const entry = {
+            name: sourceName,
+            size: sourceSize,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            digests: { ...results }
+          };
+          state.history = [entry, ...state.history.slice(0, 7)];
+
+          renderProgress();
+          renderFileMeta(sourceName, sourceSize);
+          renderHashes();
+          renderVerification();
+          renderHistory();
+          UILib.toast({ title: 'Hashes Computed', message: `Generated ${activeAlgos.length} digest(s) for ${sourceName}.`, type: 'success' });
+        } catch (err) {
+          state.computing = false;
+          state.progress = 0;
+          renderProgress();
+          UILib.toast({ title: 'Digest Error', message: err.message || 'Failed to compute file hash.', type: 'error' });
+        }
+      }
+
+      function handleFileChange(file) {
+        if (!file) return;
+        state.currentFile = file;
+        const reader = new FileReader();
+        reader.onprogress = (ev) => {
+          if (ev.lengthComputable) {
+            state.progress = Math.min(40, Math.round((ev.loaded / ev.total) * 40));
+            renderProgress();
+          }
+        };
+        reader.onload = (ev) => computeFromArrayBuffer(ev.target.result, file.name, file.size);
+        reader.onerror = () => {
+          UILib.toast({ title: 'Read Failed', message: 'Could not read the selected file.', type: 'error' });
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function handleTextHash() {
+        if (!state.sampleText) {
+          UILib.toast({ title: 'Empty Input', message: 'Enter text before computing a hash.', type: 'error' });
+          return;
+        }
+        const encoded = new TextEncoder().encode(state.sampleText);
+        computeFromArrayBuffer(encoded.buffer, 'Text Snippet', encoded.byteLength);
+      }
+
+      function renderProgress() {
+        const slot = document.getElementById('progressSlot');
+        slot.innerHTML = '';
+        if (state.computing || state.progress > 0) {
+          UILib.createProgress(slot, {
+            label: state.computing ? 'Computing cryptographic digest...' : 'Digest complete',
+            value: state.progress
+          });
+        }
+      }
+
+      function renderFileMeta(name = 'No source selected', size = null) {
+        const metaSlot = document.getElementById('fileMetaSlot');
+        metaSlot.innerHTML = `<span>📄 <strong>${name}</strong></span><span>📦 ${fmtBytes(size)}</span>`;
+
+        const badgeSlot = document.getElementById('statusBadge');
+        badgeSlot.innerHTML = '';
+        const count = Object.keys(state.digests).length;
+        UILib.createBadge(badgeSlot, {
+          text: count ? `${count} Ready` : 'Idle',
+          variant: count ? 'success' : 'primary'
+        });
+
+        const caseSlot = document.getElementById('caseBadge');
+        caseSlot.innerHTML = '';
+        UILib.createBadge(caseSlot, {
+          text: state.uppercase ? 'UPPERCASE' : 'lowercase',
+          variant: 'primary'
+        });
+      }
+
+      function renderHashes() {
+        const list = document.getElementById('hashesSlot');
+        list.innerHTML = '';
+        const keys = Object.keys(state.digests);
+        if (!keys.length) {
+          UILib.createAlert(list, {
+            title: 'Awaiting Input',
+            message: 'Drop a file or hash a text snippet to generate checksums.',
+            type: 'info'
+          });
+          return;
+        }
+
+        keys.forEach(algo => {
+          const formatted = formatHex(state.digests[algo]);
+          const item = document.createElement('div');
+          item.className = 'hash-item';
+
+          const head = document.createElement('div');
+          head.className = 'hash-item-head';
+
+          const title = document.createElement('span');
+          title.className = 'hash-algo';
+          title.textContent = algo;
+
+          const copyBtnSlot = document.createElement('div');
+          UILib.createButton(copyBtnSlot, {
+            label: '📋 Copy',
+            variant: 'outline',
+            onClick: () => {
+              navigator.clipboard?.writeText(formatted).catch(() => {});
+              UILib.toast({ title: 'Copied', message: `${algo} hash copied to clipboard.`, type: 'success' });
+            }
+          });
+
+          head.append(title, copyBtnSlot);
+
+          const code = document.createElement('div');
+          code.className = 'hash-digest';
+          code.textContent = formatted;
+          UILib.addTooltip(code, `${algo} checksum`);
+
+          item.append(head, code);
+          list.appendChild(item);
+        });
+      }
+
+      function renderVerification() {
+        const slot = document.getElementById('verifySlot');
+        slot.innerHTML = '';
+        const cleanExpected = state.expectedHash.trim().toLowerCase();
+        const availableHashes = Object.values(state.digests).map(h => h.toLowerCase());
+
+        if (!cleanExpected || !availableHashes.length) return;
+
+        const matchedAlgo = Object.entries(state.digests).find(([, val]) => val.toLowerCase() === cleanExpected);
+        if (matchedAlgo) {
+          UILib.createAlert(slot, {
+            title: 'Hash Match Verified ✅',
+            message: `Exact match found with ${matchedAlgo[0]}. Data integrity confirmed.`,
+            type: 'success'
+          });
+        } else {
+          UILib.createAlert(slot, {
+            title: 'Checksum Mismatch ❌',
+            message: 'Expected hash does not match any computed digest.',
+            type: 'danger'
+          });
+        }
+      }
+
+      function renderHistory() {
+        const badgeSlot = document.getElementById('historyCountBadge');
+        badgeSlot.innerHTML = '';
+        UILib.createBadge(badgeSlot, { text: `${state.history.length} Items`, variant: 'primary' });
+
+        const slot = document.getElementById('historySlot');
+        slot.innerHTML = '';
+        state.headerNodes = [];
+
+        if (!state.history.length) {
+          UILib.createAlert(slot, {
+            title: 'No History Yet',
+            message: 'Checked files and text snippets will appear here during this session.',
+            type: 'info'
+          });
+          return;
+        }
+
+        const items = state.history.map((rec, idx) => {
+          const row = document.createElement('div');
+          row.className = 'acc-row';
+
+          const lbl = document.createElement('span');
+          lbl.textContent = `${rec.name} (${fmtBytes(rec.size)}) • ${rec.time}`;
+          state.headerNodes[idx] = lbl;
+
+          const rmWrap = document.createElement('div');
+          rmWrap.addEventListener('click', (e) => e.stopPropagation());
+          UILib.createButton(rmWrap, {
+            label: '🗑️',
+            variant: 'secondary',
+            onClick: () => {
+              state.history.splice(idx, 1);
+              renderHistory();
+            }
+          });
+
+          row.append(lbl, rmWrap);
+
+          const body = document.createElement('div');
+          body.className = 'acc-body';
+          Object.entries(rec.digests).forEach(([algo, hex]) => {
+            const line = document.createElement('div');
+            line.innerHTML = `<strong>${algo}:</strong>`;
+            const box = document.createElement('div');
+            box.className = 'acc-digest';
+            box.textContent = formatHex(hex);
+            body.append(line, box);
+          });
+
+          return { title: row, content: body };
+        });
+
+        UILib.createAccordion(slot, items);
+      }
+
+      function buildDynamicSourceSlot(container) {
+        container.innerHTML = '';
+        if (state.mode === 'file') {
+          const dropWrap = document.createElement('div');
+          container.appendChild(dropWrap);
+          UILib.createFileDropzone(dropWrap, {
+            label: 'Select or Drop File',
+            accept: '*/*',
+            placeholder: 'Drop any file here or browse',
+            onChange: handleFileChange
+          });
+        } else {
+          const inputWrap = document.createElement('div');
+          const btnWrap = document.createElement('div');
+          container.append(inputWrap, btnWrap);
+          UILib.createInput(inputWrap, {
+            label: 'Text String to Hash',
+            type: 'text',
+            placeholder: 'Enter text...',
+            value: state.sampleText,
+            onChange: (val) => { state.sampleText = val; }
+          });
+          UILib.createButton(btnWrap, {
+            label: '⚡ Compute Text Hash',
+            variant: 'primary',
+            onClick: handleTextHash
+          });
+        }
+      }
+
+      function buildControls() {
+        const slot = document.getElementById('inputControlsSlot');
+        slot.innerHTML = '';
+        slot.className = 'ctrl-stack';
+
+        const modeWrap = document.createElement('div');
+        const sourceSlot = document.createElement('div');
+        sourceSlot.className = 'ctrl-stack';
+        const algoWrap = document.createElement('div');
+        const caseWrap = document.createElement('div');
+        const expectedWrap = document.createElement('div');
+
+        slot.append(modeWrap, sourceSlot, algoWrap, caseWrap, expectedWrap);
+
+        UILib.createSelect(modeWrap, {
+          label: 'Input Source',
+          options: [
+            { label: '📁 File Checksum', value: 'file' },
+            { label: '✍️ Text String Checksum', value: 'text' }
+          ],
+          value: state.mode,
+          searchable: true,
+          showClear: false,
+          onChange: (val) => {
+            if (!val) return;
+            state.mode = val;
+            buildDynamicSourceSlot(sourceSlot);
+          }
+        });
+
+        buildDynamicSourceSlot(sourceSlot);
+
+        UILib.createSelect(algoWrap, {
+          label: 'Algorithms',
+          options: ALGOS,
+          value: state.selectedAlgos,
+          searchable: true,
+          multi: true,
+          showClear: false,
+          onChange: (vals) => {
+            state.selectedAlgos = Array.isArray(vals) && vals.length ? vals : ['SHA-256'];
+            if (state.mode === 'file' && state.currentFile) {
+              handleFileChange(state.currentFile);
+            } else if (state.mode === 'text' && state.sampleText) {
+              handleTextHash();
+            }
+          }
+        });
+
+        UILib.createSwitch(caseWrap, {
+          label: 'Display hashes in UPPERCASE',
+          checked: state.uppercase,
+          onChange: (chk) => {
+            state.uppercase = chk;
+            renderFileMeta(
+              state.mode === 'file' ? (state.currentFile?.name || 'No file selected') : 'Text Snippet',
+              state.mode === 'file' ? (state.currentFile?.size ?? null) : new TextEncoder().encode(state.sampleText).byteLength
+            );
+            renderHashes();
+            renderHistory();
+          }
+        });
+
+        UILib.createInput(expectedWrap, {
+          label: 'Expected Hash (Optional)',
+          type: 'text',
+          placeholder: 'Paste expected checksum to verify...',
+          value: state.expectedHash,
+          onChange: (val) => {
+            state.expectedHash = val;
+            renderVerification();
+          }
+        });
+      }
+
+      function buildHeaderActions() {
+        const actions = document.getElementById('headerActions');
+        actions.innerHTML = '';
+
+        const copySlot = document.createElement('div');
+        const resetSlot = document.createElement('div');
+        actions.append(copySlot, resetSlot);
+
+        const renderExportSelect = () => {
+          copySlot.innerHTML = '';
+          UILib.createSelect(copySlot, {
+            label: '',
+            options: [
+              { label: '💾 Export Report...', value: '' },
+              { label: 'Text (.txt)', value: 'txt' },
+              { label: 'JSON (.json)', value: 'json' }
+            ],
+            value: '',
+            searchable: false,
+            showClear: false,
+            onChange: (fmt) => {
+              if (!fmt) return;
+              if (!Object.keys(state.digests).length) {
+                UILib.toast({ title: 'Nothing to Export', message: 'Compute a hash first.', type: 'info' });
+                renderExportSelect();
+                return;
+              }
+              const payloadObj = {
+                source: state.mode === 'file' ? (state.currentFile?.name || 'File') : 'Text Snippet',
+                generatedAt: new Date().toISOString(),
+                hashes: Object.fromEntries(Object.entries(state.digests).map(([k, v]) => [k, formatHex(v)]))
+              };
+              const content = fmt === 'json'
+                ? JSON.stringify(payloadObj, null, 2)
+                : `Source: ${payloadObj.source}\n` + Object.entries(payloadObj.hashes).map(([k, v]) => `${k}: ${v}`).join('\n');
+
+              UILib.promptDownload({
+                title: `Download Hash ${fmt.toUpperCase()}`,
+                defaultName: `checksums.${fmt}`,
+                onConfirm: (fileName) => {
+                  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = fileName || `checksums.${fmt}`;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  UILib.toast({ title: 'Downloaded', message: `Saved ${a.download}`, type: 'success' });
+                }
+              });
+              renderExportSelect();
+            }
+          });
+        };
+        renderExportSelect();
+
+        UILib.createButton(resetSlot, {
+          label: '🔄 Reset',
+          variant: 'outline',
+          onClick: () => {
+            UILib.modal({
+              title: 'Reset Hash Checker?',
+              message: 'Clear current file, digests, expected hash, and session history?',
+              confirmText: 'Reset',
+              cancelText: 'Cancel',
+              onConfirm: () => {
+                state.mode = 'file';
+                state.selectedAlgos = ['SHA-256', 'SHA-512'];
+                state.uppercase = false;
+                state.expectedHash = '';
+                state.sampleText = 'Hello, Integrity Check!';
+                state.currentFile = null;
+                state.digests = {};
+                state.computing = false;
+                state.progress = 0;
+                state.history = [];
+                buildControls();
+                renderProgress();
+                renderFileMeta();
+                renderHashes();
+                renderVerification();
+                renderHistory();
+                UILib.toast({ title: 'Reset Complete', message: 'All inputs and results cleared.', type: 'info' });
+              }
+            });
+          }
+        });
+      }
+
+      buildHeaderActions();
+      buildControls();
+      renderProgress();
+      renderFileMeta();
+      renderHashes();
+      renderVerification();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
+

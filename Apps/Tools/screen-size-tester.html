@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screen Size Tester</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<script src="./dist/auto-ls.js"></script>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+
+  .app{width:min(100% - 24px,1380px);margin:0 auto;padding:24px 0}
+  .head{margin:0 0 20px}
+  .eyebrow{color:hsl(var(--primary));font-size:.75rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;margin:0}
+  .head h1{font-size:clamp(1.6rem,3.4vw,2.2rem);line-height:1.15;margin:4px 0}
+  .head p{color:hsl(var(--muted-foreground));margin:4px 0 0;font-size:.92rem}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+  .card{min-width:0;background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:20px;box-shadow:0 6px 24px hsl(var(--foreground)/.035)}
+  .card-title{font-size:1rem;font-weight:700;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid hsl(var(--border))}
+
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .field{min-width:0;margin:0}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid hsl(var(--border))}
+  .actions>*{flex:1 1 130px;min-width:0}
+
+  .top-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:10px 12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border))}
+  .badge-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .menu-slot{min-width:170px}
+
+  .field [role="radiogroup"],
+  .field .uilib-radio-group,
+  .field .radio-group{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important}
+
+  .stage-wrap{width:100%;overflow-x:auto;padding:14px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));display:flex;justify-content:center}
+  .stage-frame{border:2px solid hsl(var(--primary));border-radius:var(--radius);background:hsl(var(--card));padding:16px;transition:width .18s ease,height .18s ease;max-width:100%;min-width:100px;overflow:hidden}
+  .stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid hsl(var(--border));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem}
+  .stage-demo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .stage-box{padding:10px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));font-size:.8rem;overflow-wrap:anywhere}
+  .stage-box strong{display:block;font-size:.86rem;margin-bottom:2px}
+
+  .kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kv{padding:12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));min-width:0}
+  .kv-label{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:hsl(var(--muted-foreground));margin-bottom:4px}
+  .kv-val{font-size:.88rem;font-weight:650;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+
+  .crud-list{display:flex;flex-direction:column;gap:10px}
+  .acc-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-right:4px}
+  .acc-title{min-width:0;flex:1;font-weight:600;font-size:.86rem;overflow-wrap:anywhere}
+  .acc-del{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;padding:3px 8px;font-size:.74rem;font-weight:600;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));cursor:pointer}
+  .acc-del:hover{background:hsl(var(--primary) / 0.1);border-color:hsl(var(--primary));color:hsl(var(--primary))}
+
+  .acc-body{display:flex;flex-direction:column;gap:10px;padding-top:4px;font-size:.84rem}
+  .acc-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .acc-cell{padding:8px 10px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));min-width:0}
+  .acc-cell span{display:block;font-size:.7rem;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+  .acc-cell strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+
+  @media(max-width:960px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+  }
+  @media(max-width:560px){
+    .app{width:min(100% - 16px,1380px);padding:16px 0}
+    .card{padding:14px}
+    .kv-grid,.acc-meta{grid-template-columns:minmax(0,1fr)}
+    .menu-slot{width:100%}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <p class="eyebrow">Viewport &amp; Responsive Inspector</p>
+    <h1>Screen Size Tester</h1>
+    <p>Inspect live device and viewport dimensions, test custom or preset screen widths and heights, and check breakpoint behavior.</p>
+  </header>
+
+  <div class="layout">
+    <section class="card">
+      <h2 class="card-title">Viewport Controls</h2>
+      <div id="alertMount" class="field"></div>
+      <div id="controlsMount"></div>
+      <div class="actions" id="leftActionsMount"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Viewport Stage &amp; Metrics</h2>
+      <div class="top-bar">
+        <div id="badgesMount" class="badge-row"></div>
+        <div id="menuMount" class="menu-slot"></div>
+      </div>
+      <div id="tabsMount"></div>
+      <div class="actions" id="rightActionsMount"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+  UILib.init();
+
+  const PRESETS = [
+    { id: 'vp_1', name: 'Ultra-Narrow Slot', width: 140, height: 320, note: 'Extreme narrow container test' },
+    { id: 'vp_2', name: 'Mobile Compact', width: 375, height: 667, note: 'Standard compact phone viewport' },
+    { id: 'vp_3', name: 'Tablet Portrait', width: 768, height: 1024, note: 'Classic tablet portrait width' },
+    { id: 'vp_4', name: 'Laptop HD', width: 1280, height: 800, note: 'Standard laptop viewport' }
+  ];
+
+  const getLiveViewport = () => ({
+    w: Math.max(100, Math.min(2560, window.innerWidth || 1024)),
+    h: Math.max(120, Math.min(1800, window.innerHeight || 768))
+  });
+  const PRESETS_KEY = 'screen_size_tester_presets_v1';
+  const presetsLS = createStorage(PRESETS_KEY, PRESETS, (next) => {
+    state.presets = Array.isArray(next) ? next.map((p) => ({ ...p })) : PRESETS.map((p) => ({ ...p }));
+    if (mounts.presets) renderPresetsAccordion();
+  });
+  const DEFAULTS = () => {
+    const live = getLiveViewport();
+    return {
+      presetName: 'Live Viewport',
+      width: live.w,
+      height: live.h,
+      orientation: live.w >= live.h ? 'landscape' : 'portrait',
+      showGridDemo: true,
+      presets: presetsLS.value.map((p) => ({ ...p }))
+    };
+  };
+
+  let state = DEFAULTS();
+  const mounts = {};
+
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const clampW = (n) => Math.max(100, Math.min(2560, Math.round(Number(n) || 375)));
+  const clampH = (n) => Math.max(120, Math.min(1800, Math.round(Number(n) || 667)));
+
+  function getBreakpoint(w) {
+    if (w < 480) return 'XS (< 480px · Mobile)';
+    if (w < 768) return 'SM (480–767px · Large Phone)';
+    if (w < 1024) return 'MD (768–1023px · Tablet)';
+    if (w < 1440) return 'LG (1024–1439px · Desktop)';
+    return 'XL (≥ 1440px · Wide)';
+  }
+
+  function gcd(a, b) {
+    let x = Math.abs(a), y = Math.abs(b);
+    while (y) { const t = y; y = x % y; x = t; }
+    return x || 1;
+  }
+
+  function getAspect(w, h) {
+    const d = gcd(w, h);
+    const rw = Math.round(w / d), rh = Math.round(h / d);
+    if (rw > 32 || rh > 32) return `${(w / h).toFixed(2)}:1`;
+    return `${rw}:${rh}`;
+  }
+
+  function setAlert(title, message, type = 'info') {
+    const slot = document.getElementById('alertMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    if (message) UILib.createAlert(slot, { title, message, type });
+  }
+
+  function renderBadges() {
+    const slot = document.getElementById('badgesMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    UILib.createBadge(slot, { text: `${state.width} × ${state.height}px`, variant: 'primary' });
+    UILib.createBadge(slot, { text: state.orientation === 'landscape' ? 'Landscape' : 'Portrait', variant: 'success' });
+  }
+
+  function renderStageTab() {
+    const host = mounts.stage;
+    if (!host) return;
+    host.innerHTML = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'stage-wrap';
+
+    const frame = document.createElement('div');
+    frame.className = 'stage-frame';
+    frame.style.width = `${state.width}px`;
+    frame.style.minHeight = `${Math.min(state.height, 420)}px`;
+
+    frame.innerHTML = `
+      <div class="stage-head">
+        <span><strong>${esc(state.presetName || 'Custom')}</strong></span>
+        <span>${state.width}px × ${state.height}px</span>
+      </div>
+      ${state.showGridDemo ? `
+        <div class="stage-demo-grid">
+          <div class="stage-box"><strong>Header Block</strong>Adapts to ${state.width}px width</div>
+          <div class="stage-box"><strong>Content Card</strong>Zero horizontal overflow</div>
+          <div class="stage-box"><strong>Aspect Ratio</strong>${esc(getAspect(state.width, state.height))}</div>
+        </div>` : `<div class="stage-box"><strong>Viewport Canvas</strong>Simulated area: ${state.width} × ${state.height} px</div>`}
+    `;
+
+    wrap.append(frame);
+    host.append(wrap);
+
+    const dpr = window.devicePixelRatio || 1;
+    const rows = [
+      ['Simulated Viewport', `${state.width} × ${state.height} px`],
+      ['Actual Window', `${window.innerWidth} × ${window.innerHeight} px`],
+      ['Screen Resolution', `${window.screen?.width || 0} × ${window.screen?.height || 0} px`],
+      ['Device Pixel Ratio', `${dpr}x`],
+      ['Breakpoint Tier', getBreakpoint(state.width)],
+      ['Aspect Ratio', getAspect(state.width, state.height)]
+    ];
+
+    const grid = document.createElement('div');
+    grid.className = 'kv-grid';
+    grid.innerHTML = rows.map(([k, v]) => `<div class="kv"><div class="kv-label">${esc(k)}</div><div class="kv-val">${esc(v)}</div></div>`).join('');
+    host.append(grid);
+  }
+
+  function renderPresetsAccordion() {
+    const host = mounts.presets;
+    if (!host) return;
+    host.innerHTML = '';
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'crud-list';
+    host.append(listWrap);
+
+    const headerNodes = [];
+    const syncHeaders = () => {
+      state.presets.forEach((p, idx) => {
+        if (headerNodes[idx]) {
+          headerNodes[idx].textContent = `#${idx + 1}: ${(p.name || 'Preset').trim()} (${p.width}×${p.height})`;
+        }
+      });
+    };
+
+    const accItems = state.presets.map((p, idx) => {
+      const hdr = document.createElement('div');
+      hdr.className = 'acc-hdr';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'acc-title';
+      lbl.textContent = `#${idx + 1}: ${(p.name || 'Preset').trim()} (${p.width}×${p.height})`;
+      headerNodes[idx] = lbl;
+
+      const delBtn = document.createElement('span');
+      delBtn.className = 'acc-del';
+      delBtn.textContent = 'Remove';
+      delBtn.setAttribute('role', 'button');
+      delBtn.setAttribute('tabindex', '0');
+      const onRemove = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        presetsLS.set(state.presets.filter((_, i) => i !== idx));
+        UILib.toast({ title: 'Removed', message: 'Preset deleted.', type: 'info', duration: 1800 });
+      };
+      delBtn.addEventListener('click', onRemove);
+      delBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') onRemove(e);
+      });
+
+      hdr.append(lbl, delBtn);
+
+      const body = document.createElement('div');
+      body.className = 'acc-body';
+      body.innerHTML = `
+        <div class="acc-meta">
+          <div class="acc-cell"><span>Dimensions</span><strong>${p.width} × ${p.height} px</strong></div>
+          <div class="acc-cell"><span>Breakpoint</span><strong>${esc(getBreakpoint(p.width))}</strong></div>
+        </div>
+        <div class="acc-cell"><span>Notes</span><strong>${esc(p.note || 'Custom viewport preset')}</strong></div>
+      `;
+
+      const applyBar = document.createElement('div');
+      UILib.createButton(applyBar, {
+        label: 'Apply Preset',
+        variant: 'outline',
+        onClick: () => {
+          state.presetName = p.name;
+          state.width = p.width;
+          state.height = p.height;
+          state.orientation = p.width >= p.height ? 'landscape' : 'portrait';
+          buildControls();
+          renderPreview();
+          UILib.toast({ title: 'Applied', message: `${p.name} (${p.width}×${p.height})`, type: 'success', duration: 1800 });
+        }
+      });
+      body.append(applyBar);
+
+      return { title: hdr, content: body };
+    });
+
+    UILib.createAccordion(listWrap, accItems);
+    syncHeaders();
+  }
+
+  function renderPreview() {
+    renderBadges();
+    if (state.width > (window.innerWidth - 64)) {
+      setAlert('Scaled to Fit', `Simulated width (${state.width}px) exceeds current container width; scroll horizontally inside the stage to inspect full width.`, 'info');
+    } else {
+      setAlert('', '');
+    }
+    renderStageTab();
+  }
+
+  function buildControls() {
+    const host = document.getElementById('controlsMount');
+    host.innerHTML = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'stack';
+    host.append(wrap);
+
+    const nameSlot = document.createElement('div'); nameSlot.className = 'field'; wrap.append(nameSlot);
+    UILib.createInput(nameSlot, {
+      label: 'Preset / Viewport Label',
+      type: 'text',
+      placeholder: 'e.g. Mobile or Custom Size',
+      value: state.presetName,
+      onChange: (v) => { state.presetName = v ?? ''; }
+    });
+
+    const wSlider = document.createElement('div'); wSlider.className = 'field'; wrap.append(wSlider);
+    UILib.createSlider(wSlider, {
+      label: 'Width (px)',
+      min: 100,
+      max: 2560,
+      step: 10,
+      value: clampW(state.width),
+      suffix: 'px',
+      onChange: (v) => {
+        state.width = clampW(v);
+        state.orientation = state.width >= state.height ? 'landscape' : 'portrait';
+        renderPreview();
+      }
+    });
+
+    const hSlider = document.createElement('div'); hSlider.className = 'field'; wrap.append(hSlider);
+    UILib.createSlider(hSlider, {
+      label: 'Height (px)',
+      min: 120,
+      max: 1800,
+      step: 10,
+      value: clampH(state.height),
+      suffix: 'px',
+      onChange: (v) => {
+        state.height = clampH(v);
+        state.orientation = state.width >= state.height ? 'landscape' : 'portrait';
+        renderPreview();
+      }
+    });
+
+    const oriSlot = document.createElement('div'); oriSlot.className = 'field'; wrap.append(oriSlot);
+    UILib.createRadioGroup(oriSlot, {
+      label: 'Orientation (Swaps Width & Height)',
+      options: [
+        { label: 'Portrait', value: 'portrait' },
+        { label: 'Landscape', value: 'landscape' }
+      ],
+      value: state.orientation,
+      onChange: (val) => {
+        if (!val || val === state.orientation) return;
+        state.orientation = val;
+        const prevW = state.width;
+        state.width = clampW(state.height);
+        state.height = clampH(prevW);
+        buildControls();
+        renderPreview();
+      }
+    });
+
+    const demoSlot = document.createElement('div'); demoSlot.className = 'field'; wrap.append(demoSlot);
+    UILib.createSwitch(demoSlot, {
+      label: 'Show Responsive Blocks Inside Stage',
+      checked: state.showGridDemo,
+      onChange: (chk) => { state.showGridDemo = Boolean(chk); renderPreview(); }
+    });
+  }
+
+  function buildTabs() {
+    const host = document.getElementById('tabsMount');
+    host.innerHTML = '';
+
+    mounts.stage = document.createElement('div');
+    mounts.stage.className = 'stack';
+
+    mounts.presets = document.createElement('div');
+    mounts.presets.className = 'stack';
+
+    UILib.createTabs(host, {
+      tabs: [
+        { title: 'Stage & Metrics', content: mounts.stage },
+        { title: 'Device Presets', content: mounts.presets }
+      ]
+    });
+
+    renderPresetsAccordion();
+  }
+
+  function buildMenu() {
+    const slot = document.getElementById('menuMount');
+    slot.innerHTML = '';
+    UILib.createSelect(slot, {
+      label: /*'Quick Actions'*/'',
+      value: '',
+      placeholder: 'Choose action…',
+      showClear: false,
+      options: [
+        { label: 'Sync to Live Window', value: 'live' },
+        { label: 'Export JSON Snapshot', value: 'json' },
+        { label: 'Restore Default Presets', value: 'presets' }
+      ],
+      onChange: (val) => {
+        if (!val) return;
+        if (val === 'live') {
+          const live = getLiveViewport();
+          state.presetName = 'Live Viewport';
+          state.width = live.w;
+          state.height = live.h;
+          state.orientation = live.w >= live.h ? 'landscape' : 'portrait';
+          buildControls();
+          renderPreview();
+          UILib.toast({ title: 'Synced', message: `Matched ${live.w}×${live.h}px`, type: 'info', duration: 1800 });
+        } else if (val === 'presets') {
+          presetsLS.remove();
+          UILib.toast({ title: 'Restored', message: 'Default presets loaded.', type: 'success', duration: 1800 });
+        } else if (val === 'json') {
+          UILib.promptDownload({
+            title: 'Export Viewport Metrics',
+            defaultName: 'screen_size_info.json',
+            onConfirm: (fname) => {
+              const name = (fname || 'screen_size_info.json').trim();
+              const data = {
+                label: state.presetName,
+                width: state.width,
+                height: state.height,
+                orientation: state.orientation,
+                breakpoint: getBreakpoint(state.width),
+                aspectRatio: getAspect(state.width, state.height),
+                actualWindow: { width: window.innerWidth, height: window.innerHeight }
+              };
+              const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = name;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 800);
+              UILib.toast({ title: 'Exported', message: name, type: 'success', duration: 2000 });
+            }
+          });
+        }
+        buildMenu();
+      }
+    });
+  }
+
+  function savePreset() {
+    presetsLS.set([
+      {
+        id: 'vp_' + Date.now(),
+        name: (state.presetName || '').trim() || `${state.width}×${state.height}`,
+        width: state.width,
+        height: state.height,
+        note: `Saved (${getBreakpoint(state.width)})`
+      },
+      ...state.presets
+    ]);
+    UILib.toast({ title: 'Saved', message: 'Added to Device Presets.', type: 'success', duration: 2000 });
+  }
+
+  function resetAll() {
+    UILib.modal({
+      title: 'Reset Screen Size Tester',
+      message: 'Restore live viewport dimensions and default presets?',
+      confirmText: 'Reset',
+      cancelText: 'Cancel',
+      onConfirm: () => {
+        presetsLS.remove(); state = DEFAULTS();
+        buildControls(); buildTabs(); buildMenu(); renderPreview();
+        UILib.toast({ title: 'Reset', message: 'Live viewport restored.', type: 'info', duration: 2000 });
+      }
+    });
+  }
+
+  buildControls();
+  buildTabs();
+  buildMenu();
+
+  const leftActions = document.getElementById('leftActionsMount');
+  UILib.createButton(leftActions, { label: 'Save Preset', variant: 'primary', onClick: savePreset });
+  UILib.createButton(leftActions, { label: 'Reset', variant: 'outline', onClick: resetAll });
+
+  const rightActions = document.getElementById('rightActionsMount');
+  UILib.createButton(rightActions, {
+    label: 'Copy Dimensions',
+    variant: 'secondary',
+    onClick: () => {
+      const txt = `${state.width}x${state.height}`;
+      navigator.clipboard?.writeText(txt);
+      UILib.toast({ title: 'Copied', message: `${txt} copied to clipboard.`, type: 'success', duration: 2000 });
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (state.presetName === 'Live Viewport') {
+      const live = getLiveViewport();
+      state.width = live.w;
+      state.height = live.h;
+      state.orientation = live.w >= live.h ? 'landscape' : 'portrait';
+      renderPreview();
+    } else {
+      renderStageTab();
+    }
+  });
+
+  renderPreview();
+</script>
+</body>
+</html>
+

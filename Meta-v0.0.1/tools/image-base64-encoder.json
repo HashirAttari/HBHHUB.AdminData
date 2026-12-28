@@ -1,0 +1,12 @@
+{
+  "title": "Image Base64 Encoder (Base64 & Image Studio)",
+  "description": "Convert images into Base64 strings and HTML/CSS data URLs for inline embedding.",
+  "keywords": [
+    "image base64 encoder",
+    "image base64 encoder online",
+    "image utility",
+    "bundle: image-base64-encoder,image-base64-decoder",
+    "png/jpg/webp export"
+  ],
+  "emoji_icon": "🛠️"
+}

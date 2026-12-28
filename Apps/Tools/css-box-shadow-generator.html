@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSS Box Shadow Generator</title>
+<link rel="stylesheet" href="./theme.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:14px/1.5 var(--font-body, system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
+button{cursor:pointer}
+.app{width:min(1160px,100%);margin:auto;padding:clamp(16px,4vw,40px)}
+header{margin-bottom:24px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;letter-spacing:-.04em;margin:0 0 8px}
+header p{margin:0;color:hsl(var(--muted-foreground));max-width:600px}
+.layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(290px,.92fr);gap:20px;align-items:start}
+.panel{min-width:0;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));padding:clamp(16px,2.5vw,24px);box-shadow:0 1px 2px hsl(var(--foreground)/.04)}
+.panel-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.panel-title{font-size:15px;font-weight:650;margin:0}
+
+/* Layers Manager */
+.layers-bar{display:flex;flex-direction:column;gap:7px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid hsl(var(--border))}
+.layer-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border:1px solid hsl(var(--border));border-radius:calc(var(--radius) - 2px);background:hsl(var(--background));cursor:pointer;transition:border-color .14s,background .14s}
+.layer-item:hover{border-color:hsl(var(--primary)/.5)}
+.layer-item.active{border-color:hsl(var(--primary));background:hsl(var(--primary)/.08);box-shadow:0 0 0 2px hsl(var(--primary)/.15)}
+.layer-info{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+.layer-swatch{width:16px;height:16px;border-radius:4px;border:1px solid hsl(var(--border));flex:none}
+.layer-name{font-size:13px;font-weight:600;white-space:nowrap}
+.layer-summary{font-size:11.5px;color:hsl(var(--muted-foreground));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layer-actions{display:flex;align-items:center;gap:4px;flex:none}
+.layer-actions .ui-btn{min-height:1.75rem;padding:0 .45rem;font-size:11.5px}
+
+/* Controls Grid */
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 14px}
+.field{min-width:0}
+.field.full{grid-column:1/-1}
+
+/* Preview & Output */
+.preview-panel{position:sticky;top:16px}
+.preview{height:clamp(230px,35vw,350px);min-height:200px;border:1px dashed hsl(var(--border));border-radius:calc(var(--radius) - 2px);background-color:hsl(var(--muted)/.45);background-image:linear-gradient(45deg,hsl(var(--muted-foreground)/.06) 25%,transparent 25%),linear-gradient(-45deg,hsl(var(--muted-foreground)/.06) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,hsl(var(--muted-foreground)/.06) 75%),linear-gradient(-45deg,transparent 75%,hsl(var(--muted-foreground)/.06) 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;display:grid;place-items:center;overflow:hidden}
+.sample{width:min(48%,190px);aspect-ratio:1.2;border-radius:14px;background:hsl(var(--card));display:grid;place-items:center;color:hsl(var(--muted-foreground));font-weight:600;transition:box-shadow .12s ease,background .12s ease}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.codebox{position:relative;margin-top:18px}
+.codebox label{display:block;font-weight:600;margin-bottom:7px}
+.code{min-height:84px;padding:12px 74px 12px 12px;border:1px solid hsl(var(--border));border-radius:calc(var(--radius) - 3px);background:hsl(var(--muted)/.45);font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.hint{margin:8px 0 0;color:hsl(var(--muted-foreground));font-size:12px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid hsl(var(--border))}
+.presets .ui-btn{border-radius:999px;min-height:1.9rem;padding:0 .85rem;font-size:12px}
+
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr}
+  .preview-panel{position:static}
+  .preview{height:260px}
+}
+@media(max-width:360px){
+  .app{padding:12px}
+  .panel{padding:14px}
+  .controls{gap:13px 9px}
+}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+  <h1>CSS Box Shadow Generator</h1>
+  <p>Build custom multi-layered shadows, preview them live, and copy production-ready CSS.</p>
+</header>
+
+<div class="layout">
+  <section class="panel" aria-label="Shadow settings">
+    <div class="panel-header">
+      <h2 class="panel-title">Shadow Layers (<span id="layer-count">1</span>)</h2>
+      <div style="display:flex;gap:7px">
+        <div id="import-layer-slot"></div>
+        <div id="add-layer-slot"></div>
+      </div>
+    </div>
+
+    <div class="layers-bar" id="layers-list" role="listbox" aria-label="Shadow layers"></div>
+
+    <div class="panel-header" style="margin-bottom:14px">
+      <h3 class="panel-title" id="active-layer-title">Editing Layer 1</h3>
+    </div>
+
+    <div class="controls">
+      <div class="field" id="f-x"></div>
+      <div class="field" id="f-y"></div>
+      <div class="field" id="f-blur"></div>
+      <div class="field" id="f-spread"></div>
+      <div class="field" id="f-opacity"></div>
+      <div class="field" id="f-color"></div>
+      <div class="field full" id="f-options" style="display:flex;gap:12px;flex-wrap:wrap;"></div>
+    </div>
+
+    <div class="presets" id="presets-container" aria-label="Shadow presets"></div>
+  </section>
+
+  <section class="panel preview-panel" aria-label="Live preview and CSS">
+    <h2 class="panel-title" style="margin-bottom:18px">Live preview</h2>
+    <div class="preview"><div class="sample" id="sample">Preview</div></div>
+    <div class="actions" id="action-btns"></div>
+    <div class="codebox" id="codebox">
+      <label for="cssOutput">CSS output</label>
+      <div class="code" id="cssOutput" role="textbox" aria-readonly="true"></div>
+    </div>
+    <p class="hint">Click any layer above to customize its offset, blur, spread, or color.</p>
+  </section>
+</div>
+</main>
+
+<script src="./dist/uilib.js"></script>
+<script>
+(()=>{
+"use strict";
+
+let nextId = 1;
+const createLayer = (overrides = {}) => ({
+  id: nextId++,
+  x: 0,
+  y: 12,
+  blur: 24,
+  spread: 0,
+  opacity: 20,
+  color: "#000000",
+  inset: false,
+  ...overrides
+});
+
+let layers = [
+  createLayer({ x: 0, y: 12, blur: 24, spread: -4, opacity: 22, color: "#000000", inset: false })
+];
+let activeLayerId = layers[0].id;
+
+const getActiveLayer = () => layers.find(l => l.id === activeLayerId) || layers[0];
+
+// Import Shadow Button using UILib.promptDownload
+UILib.createButton(document.getElementById('import-layer-slot'), {
+  label: '📥 Import',
+  variant: 'outline',
+  onClick: () => {
+    UILib.promptDownload({
+      title: "Import CSS Shadow",
+      message: "Paste box-shadow CSS string (e.g. 0 10px 25px rgba(0,0,0,0.3)):",
+      defaultName: "0 10px 25px rgba(0,0,0,0.25)",
+      confirmText: "Import",
+      onConfirm: val => {
+        try {
+          const parsedLayers = parseShadowCss(val.trim());
+          if (!parsedLayers.length) throw new Error();
+          layers = parsedLayers;
+          activeLayerId = layers[0].id;
+          syncControlsToActive();
+          renderLayers();
+          update();
+          UILib.toast({ title: 'Success', message: 'Shadow imported successfully', type: 'success', duration: 1800 });
+        } catch {
+          UILib.toast({ title: 'Error', message: 'Invalid CSS shadow format', type: 'error', duration: 2000 });
+        }
+      }
+    });
+  }
+});
+
+// Add Layer Button
+UILib.createButton(document.getElementById('add-layer-slot'), {
+  label: '+ Add Layer',
+  variant: 'primary',
+  onClick: () => {
+    const base = getActiveLayer();
+    const newLayer = createLayer({
+      x: base ? base.x : 0,
+      y: base ? Math.min(60, base.y + 8) : 10,
+      blur: base ? Math.min(100, base.blur + 12) : 20,
+      spread: base ? base.spread : 0,
+      opacity: base ? Math.max(5, Math.round(base.opacity * 0.75)) : 15,
+      color: base ? base.color : "#000000",
+      inset: base ? base.inset : false
+    });
+    layers.push(newLayer);
+    activeLayerId = newLayer.id;
+    syncControlsToActive();
+    renderLayers();
+    update();
+    UILib.toast({ title: 'Layer Added', message: `Layer ${layers.length} created`, type: 'info', duration: 1500 });
+  }
+});
+
+// Initialize UILib Controls for Active Layer
+const sliderX = UILib.createSlider(document.getElementById('f-x'), {
+  label: 'Horizontal offset', min: -60, max: 60, step: 1, value: 0, suffix: 'px',
+  onChange: v => { getActiveLayer().x = v; update(); renderLayers(); }
+});
+const sliderY = UILib.createSlider(document.getElementById('f-y'), {
+  label: 'Vertical offset', min: -60, max: 60, step: 1, value: 12, suffix: 'px',
+  onChange: v => { getActiveLayer().y = v; update(); renderLayers(); }
+});
+const sliderBlur = UILib.createSlider(document.getElementById('f-blur'), {
+  label: 'Blur', min: 0, max: 100, step: 1, value: 24, suffix: 'px',
+  onChange: v => { getActiveLayer().blur = v; update(); renderLayers(); }
+});
+const sliderSpread = UILib.createSlider(document.getElementById('f-spread'), {
+  label: 'Spread', min: -40, max: 60, step: 1, value: 0, suffix: 'px',
+  onChange: v => { getActiveLayer().spread = v; update(); renderLayers(); }
+});
+const sliderOpacity = UILib.createSlider(document.getElementById('f-opacity'), {
+  label: 'Opacity', min: 0, max: 100, step: 1, value: 20, suffix: '%',
+  onChange: v => { getActiveLayer().opacity = v; update(); renderLayers(); }
+});
+const colorPicker = UILib.createColorPicker(document.getElementById('f-color'), {
+  label: 'Shadow color', value: '#000000',
+  onChange: str => { getActiveLayer().color = str; update(); renderLayers(); }
+});
+const chkInset = UILib.createCheckbox(document.getElementById('f-options'), {
+  label: 'Inset shadow', checked: false,
+  onChange: v => { getActiveLayer().inset = v; update(); renderLayers(); }
+});
+
+// Preview Actions
+UILib.createButton(document.getElementById('action-btns'), { label: 'Copy CSS', variant: 'primary', onClick: copy });
+UILib.createButton(document.getElementById('action-btns'), { label: 'Reset All', variant: 'outline', onClick: resetSettings });
+const quickCopyBtn = UILib.createButton(document.getElementById('codebox'), { label: 'Copy', variant: 'outline', onClick: copy });
+quickCopyBtn.style.cssText = 'position:absolute;right:7px;top:31px;padding:6px 9px;font-size:12px;min-height:auto';
+
+function syncControlsToActive() {
+  const layer = getActiveLayer();
+  if (!layer) return;
+  const idx = layers.indexOf(layer) + 1;
+  document.getElementById('active-layer-title').textContent = `Editing Layer ${idx}`;
+  sliderX.setValue(layer.x);
+  sliderY.setValue(layer.y);
+  sliderBlur.setValue(layer.blur);
+  sliderSpread.setValue(layer.spread);
+  sliderOpacity.setValue(layer.opacity);
+  if (colorPicker.setValue) colorPicker.setValue(layer.color);
+  chkInset.setValue(layer.inset);
+}
+
+function renderLayers() {
+  const list = document.getElementById('layers-list');
+  document.getElementById('layer-count').textContent = layers.length;
+  list.replaceChildren();
+
+  layers.forEach((layer, index) => {
+    const isActive = layer.id === activeLayerId;
+    const item = document.createElement('div');
+    item.className = 'layer-item' + (isActive ? ' active' : '');
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', isActive ? 'true' : 'false');
+
+    const info = document.createElement('div');
+    info.className = 'layer-info';
+
+    const swatch = document.createElement('span');
+    swatch.className = 'layer-swatch';
+    swatch.style.background = layer.color;
+
+    const name = document.createElement('span');
+    name.className = 'layer-name';
+    name.textContent = `Layer ${index + 1}`;
+
+    const summary = document.createElement('span');
+    summary.className = 'layer-summary';
+    summary.textContent = `${layer.inset ? 'inset ' : ''}${layer.x}px ${layer.y}px ${layer.blur}px ${layer.spread}px (${layer.opacity}%)`;
+
+    info.append(swatch, name, summary);
+    info.addEventListener('click', () => {
+      activeLayerId = layer.id;
+      syncControlsToActive();
+      renderLayers();
+    });
+
+    const actions = document.createElement('div');
+    actions.className = 'layer-actions';
+
+    if (layers.length > 1) {
+      const btnUp = UILib.createButton(actions, {
+        label: '↑', variant: 'outline',
+        onClick: () => {
+          if (index === 0) return;
+          [layers[index - 1], layers[index]] = [layers[index], layers[index - 1]];
+          syncControlsToActive();
+          renderLayers();
+          update();
+        }
+      });
+      btnUp.disabled = index === 0;
+      btnUp.title = 'Move layer up';
+
+      const btnDown = UILib.createButton(actions, {
+        label: '↓', variant: 'outline',
+        onClick: () => {
+          if (index === layers.length - 1) return;
+          [layers[index + 1], layers[index]] = [layers[index], layers[index + 1]];
+          syncControlsToActive();
+          renderLayers();
+          update();
+        }
+      });
+      btnDown.disabled = index === layers.length - 1;
+      btnDown.title = 'Move layer down';
+    }
+
+    const btnDup = UILib.createButton(actions, {
+      label: '⧉', variant: 'outline',
+      onClick: () => {
+        const copyLayer = createLayer({ ...layer });
+        layers.splice(index + 1, 0, copyLayer);
+        activeLayerId = copyLayer.id;
+        syncControlsToActive();
+        renderLayers();
+        update();
+      }
+    });
+    btnDup.title = 'Duplicate layer';
+
+    if (layers.length > 1) {
+      const btnDel = UILib.createButton(actions, {
+        label: '✕', variant: 'outline',
+        onClick: () => {
+          layers.splice(index, 1);
+          if (activeLayerId === layer.id) {
+            activeLayerId = layers[Math.max(0, index - 1)].id;
+          }
+          syncControlsToActive();
+          renderLayers();
+          update();
+        }
+      });
+      btnDel.title = 'Delete layer';
+    }
+
+    item.append(info, actions);
+    list.append(item);
+  });
+}
+
+function hexRgb(hex) {
+  if (hex.startsWith('rgb')) {
+    const match = hex.match(/\d+/g);
+    if (match) return [parseInt(match[0]), parseInt(match[1]), parseInt(match[2])];
+  }
+  let h = hex.replace('#', '');
+  if (h.length === 3) h = h.split("").map(c => c + c).join("");
+  return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0];
+}
+
+function rgbToHex(r, g, b) {
+  return "#" + [r, g, b].map(x => {
+    const hex = x.toString(16);
+    return hex.length === 1 ? "0" + hex : hex;
+  }).join("");
+}
+
+function parseShadowCss(cssStr) {
+  // Strip box-shadow: prefix if present
+  let clean = cssStr.replace(/^box-shadow\s*:\s*/i, "").replace(/;\s*$/, "");
+  // Split by comma outside parentheses/rgba
+  const parts = clean.split(/,(?![^\(]*\))/);
+  const result = [];
+
+  for (let part of parts) {
+    part = part.trim();
+    if (!part) continue;
+    const inset = /\binset\b/i.test(part);
+    part = part.replace(/\binset\b/gi, "").trim();
+
+    // Extract color (hex, rgb, rgba, named)
+    let color = "#000000";
+    let opacity = 20;
+
+    const rgbaMatch = part.match(/rgba\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d\.]+)\s*\)/i);
+    const rgbMatch = part.match(/rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i);
+    const hexMatch = part.match(/#([0-9a-fA-F]{3,8})/);
+
+    if (rgbaMatch) {
+      color = rgbToHex(parseInt(rgbaMatch[1]), parseInt(rgbaMatch[2]), parseInt(rgbaMatch[3]));
+      opacity = Math.round(parseFloat(rgbaMatch[4]) * 100);
+      part = part.replace(rgbaMatch[0], "").trim();
+    } else if (rgbMatch) {
+      color = rgbToHex(parseInt(rgbMatch[1]), parseInt(rgbMatch[2]), parseInt(rgbMatch[3]));
+      opacity = 100;
+      part = part.replace(rgbMatch[0], "").trim();
+    } else if (hexMatch) {
+      color = "#" + hexMatch[1].slice(0, 6);
+      opacity = 100;
+      part = part.replace(hexMatch[0], "").trim();
+    }
+
+    // Extract lengths (px)
+    const pxMatches = part.match(/-?[\d\.]+px/g);
+    let x = 0, y = 0, blur = 0, spread = 0;
+    if (pxMatches) {
+      const nums = pxMatches.map(p => parseFloat(p));
+      if (nums.length >= 2) { x = nums[0]; y = nums[1]; }
+      if (nums.length === 3) { blur = nums[2]; }
+      if (nums.length >= 4) { blur = nums[2]; spread = nums[3]; }
+    }
+
+    result.push(createLayer({ x, y, blur, spread, opacity, color, inset }));
+  }
+  return result.length ? result : [createLayer()];
+}
+
+function formatLayerCss(layer) {
+  const [r, g, b] = hexRgb(layer.color);
+  const a = Math.max(0, Math.min(100, layer.opacity)) / 100;
+  const inner = layer.inset ? "inset " : "";
+  return `${inner}${layer.x}px ${layer.y}px ${layer.blur}px ${layer.spread}px rgba(${r}, ${g}, ${b}, ${a.toFixed(2)})`;
+}
+
+function buildCss() {
+  return layers.map(formatLayerCss).join(',\n            ');
+}
+
+function update() {
+  const inlineValue = layers.map(formatLayerCss).join(', ');
+  const formattedOutput = layers.length > 1
+    ? `box-shadow: ${buildCss()};`
+    : `box-shadow: ${inlineValue};`;
+  document.getElementById("cssOutput").textContent = formattedOutput;
+  document.getElementById("sample").style.boxShadow = inlineValue;
+}
+
+function copy() {
+  navigator.clipboard.writeText(document.getElementById("cssOutput").textContent).then(() => {
+    UILib.toast({ title: 'Success', message: 'CSS copied to clipboard', type: 'success', duration: 1800 });
+  }).catch(() => {
+    UILib.toast({ title: 'Error', message: 'Could not copy CSS', type: 'error', duration: 1800 });
+  });
+}
+
+function resetSettings() {
+  nextId = 1;
+  layers = [
+    createLayer({ x: 0, y: 12, blur: 24, spread: -4, opacity: 22, color: "#000000", inset: false })
+  ];
+  activeLayerId = layers[0].id;
+  syncControlsToActive();
+  renderLayers();
+  update();
+  UILib.toast({ title: 'Reset', message: 'Reset to single default layer', type: 'info', duration: 1800 });
+}
+
+// Multi-layer Presets
+const presets = {
+  soft: [
+    { x: 0, y: 8, blur: 24, spread: 0, opacity: 14, color: "#000000", inset: false }
+  ],
+  lifted: [
+    { x: 0, y: 20, blur: 38, spread: -8, opacity: 24, color: "#000000", inset: false },
+    { x: 0, y: 4, blur: 10, spread: -2, opacity: 10, color: "#000000", inset: false }
+  ],
+  layered: [
+    { x: 0, y: 2, blur: 4, spread: 0, opacity: 8, color: "#000000", inset: false },
+    { x: 0, y: 8, blur: 16, spread: 0, opacity: 10, color: "#000000", inset: false },
+    { x: 0, y: 24, blur: 48, spread: -4, opacity: 14, color: "#000000", inset: false }
+  ],
+  crisp: [
+    { x: 5, y: 5, blur: 0, spread: 0, opacity: 26, color: "#000000", inset: false }
+  ],
+  glow: [
+    { x: 0, y: 0, blur: 28, spread: 2, opacity: 42, color: "#7c3aed", inset: false },
+    { x: 0, y: 0, blur: 8, spread: 0, opacity: 25, color: "#a78bfa", inset: true }
+  ]
+};
+
+const presetsContainer = document.getElementById('presets-container');
+Object.entries({
+  soft: 'Soft',
+  lifted: 'Lifted (2 Layers)',
+  layered: 'Smooth Stack (3 Layers)',
+  crisp: 'Crisp',
+  glow: 'Neon Glow'
+}).forEach(([key, label]) => {
+  UILib.createButton(presetsContainer, {
+    label,
+    variant: 'outline',
+    onClick: () => {
+      layers = presets[key].map(cfg => createLayer(cfg));
+      activeLayerId = layers[0].id;
+      syncControlsToActive();
+      renderLayers();
+      update();
+    }
+  });
+});
+
+// Init
+syncControlsToActive();
+renderLayers();
+update();
+})();
+</script>
+</body>
+</html>
+

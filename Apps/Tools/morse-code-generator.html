@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Morse Code Generator &amp; Decoder</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0.75rem;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .header {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .title { margin: 0; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 0.1rem 0 0; font-size: 0.8rem; color: hsl(var(--muted-foreground)); }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: start;
+    }
+    @media (min-width: 880px) {
+      .grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); }
+    }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      display: grid;
+      gap: 0.65rem;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .split-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 0.85rem;
+      display: grid;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+    .split-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: hsl(var(--foreground));
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.6rem;
+    }
+    @media (min-width: 540px) {
+      .row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .btn-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+    .btn-strip > div { flex: 0 0 auto; }
+    .morse-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.65rem 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.5;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      min-height: 3.1rem;
+      max-height: 9rem;
+      overflow-y: auto;
+      color: hsl(var(--foreground));
+    }
+    .token-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.55rem 0.65rem;
+      max-height: 11rem;
+      overflow-y: auto;
+    }
+    .word-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.35rem;
+      border-radius: var(--radius);
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .word-group.is-active-word {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.12);
+    }
+    .char-pill {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 2.35rem;
+      padding: 0.2rem 0.35rem;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      transition: transform 0.1s ease, border-color 0.1s ease, background 0.1s ease;
+    }
+    .char-pill.is-active {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.2);
+      transform: translateY(-1px);
+    }
+    .pill-ch { font-size: 0.74rem; font-weight: 700; line-height: 1.1; }
+    .pill-cd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.72rem;
+      color: hsl(var(--muted-foreground));
+      line-height: 1.15;
+    }
+    .char-pill.is-active .pill-cd { color: hsl(var(--foreground)); font-weight: 700; }
+    .word-slash {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: hsl(var(--muted-foreground));
+      padding: 0 0.1rem;
+    }
+    .beacon-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.5rem 0.7rem;
+      min-width: 0;
+    }
+    .beacon-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .beacon-lamp {
+      width: 0.85rem;
+      height: 0.85rem;
+      border-radius: 999px;
+      background: hsl(var(--muted));
+      border: 1px solid hsl(var(--border));
+      flex: 0 0 auto;
+      transition: transform 0.06s ease, background 0.06s ease, box-shadow 0.06s ease;
+    }
+    .beacon-lamp.is-on {
+      background: hsl(var(--primary));
+      box-shadow: 0 0 0.65rem hsl(var(--primary) / 0.7);
+      transform: scale(1.15);
+    }
+    .beacon-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .beacon-word {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: hsl(var(--foreground));
+      flex: 0 0 auto;
+      max-width: 42%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(4.8rem, 1fr));
+      gap: 0.35rem;
+    }
+    .ref-chip {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.32rem 0.4rem;
+      text-align: center;
+      display: grid;
+      gap: 0.08rem;
+    }
+    .ref-char { font-size: 0.78rem; font-weight: 700; }
+    .ref-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      color: hsl(var(--muted-foreground));
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div id="avatarSlot"></div>
+        <div>
+          <h1 class="title">📡 Morse Code Generator &amp; Decoder</h1>
+          <p class="subtitle">Text ↔ Morse with word-by-word signal playback, live character highlights, and TXT/WAV export.</p>
+        </div>
+      </div>
+      <div id="headerBadgeSlot"></div>
+    </header>
+
+    <main class="grid">
+      <section class="panel" aria-label="Morse Controls">
+        <h2 class="panel-title"><span>⚙️ Controls</span></h2>
+        <div id="controlsSlot" style="display:grid;gap:0.65rem;"></div>
+        <div id="alertSlot"></div>
+      </section>
+
+      <section class="panel" aria-label="Morse Output & Playback">
+        <h2 class="panel-title">
+          <span id="outputHeading">📤 Morse Output</span>
+          <span id="countBadgeSlot"></span>
+        </h2>
+        <div class="btn-strip" id="outputActionsSlot"></div>
+        <div class="meta-strip" id="metaSlot"></div>
+        <div class="beacon-bar">
+          <div class="beacon-left">
+            <span class="beacon-lamp" id="beaconLamp" aria-hidden="true"></span>
+            <span class="beacon-text" id="beaconStatus">Ready</span>
+          </div>
+          <span class="beacon-word" id="beaconWord"></span>
+        </div>
+        <div class="morse-box" id="outputBox"></div>
+        <div class="token-flow" id="tokenFlow" aria-label="Character Morse Breakdown"></div>
+        <div id="progressSlot"></div>
+      </section>
+    </main>
+
+    <section class="panel" aria-label="International Morse Reference">
+      <h2 class="panel-title"><span>📘 International Morse Code Reference</span></h2>
+      <div id="refAccordionSlot"></div>
+    </section>
+  </div>
+
+  <script>
+    const MORSE_MAP = {
+      A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....',
+      I: '..', J: '.---', K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.',
+      Q: '--.-', R: '.-.', S: '...', T: '-', U: '..-', V: '...-', W: '.--', X: '-..-',
+      Y: '-.--', Z: '--..',
+      '0': '-----', '1': '.----', '2': '..---', '3': '...--', '4': '....-',
+      '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.',
+      '.': '.-.-.-', ',': '--..--', '?': '..--..', "'": '.----.', '!': '-.-.--',
+      '/': '-..-.', '(': '-.--.', ')': '-.--.-', '&': '.-...', ':': '---...',
+      ';': '-.-.-.', '=': '-...-', '+': '.-.-.', '-': '-....-', '_': '..--.-',
+      '"': '.-..-.', '$': '...-..-', '@': '.--.-.'
+    };
+    const REV_MAP = Object.fromEntries(Object.entries(MORSE_MAP).map(([k, v]) => [v, k]));
+
+    const PRESETS = {
+      sos: { direction: 'encode', text: 'SOS', wpm: 16, freq: 650, letterSep: ' ', wordSep: ' / ', dotChar: '.', dashChar: '-' },
+      hello: { direction: 'encode', text: 'HELLO WORLD', wpm: 18, freq: 700, letterSep: ' ', wordSep: ' / ', dotChar: '.', dashChar: '-' },
+      cq: { direction: 'encode', text: 'CQ DX 14070', wpm: 20, freq: 600, letterSep: ' ', wordSep: ' / ', dotChar: '.', dashChar: '-' },
+      decode_sos: { direction: 'decode', text: '... --- ...', wpm: 16, freq: 650, letterSep: ' ', wordSep: ' / ', dotChar: '.', dashChar: '-' }
+    };
+
+    const DEFAULTS = { ...PRESETS.hello, volume: 0.35 };
+    const state = { ...DEFAULTS };
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, txt) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    };
+
+    let playSession = 0;
+    let isPlaying = false;
+    let audioCtx = null;
+
+    function syncPlayButtonLabel() {
+      buildControls();
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll('.char-pill.is-active').forEach(n => n.classList.remove('is-active'));
+      document.querySelectorAll('.word-group.is-active-word').forEach(n => n.classList.remove('is-active-word'));
+    }
+
+    function stopPlayback(silent = false) {
+      playSession++;
+      const wasPlaying = isPlaying;
+      isPlaying = false;
+      clearHighlights();
+      $('beaconLamp').classList.remove('is-on');
+      $('beaconStatus').textContent = silent ? 'Ready' : 'Stopped';
+      $('beaconWord').textContent = '';
+      renderProgress(0);
+      if (wasPlaying) syncPlayButtonLabel();
+    }
+
+    function getAudioContext() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function normalizeMorseTokens(raw, dotChar, dashChar) {
+      let s = String(raw ?? '').trim();
+      if (!s) return { error: 'Enter Morse code using dots (.), dashes (-), spaces, and "/" between words.' };
+      if (dotChar && dotChar !== '.') s = s.split(dotChar).join('.');
+      if (dashChar && dashChar !== '-') s = s.split(dashChar).join('-');
+      s = s.replace(/[·•●]/g, '.').replace(/[—–−]/g, '-');
+
+      const words = s.split(/\s*\/\s*|\s{3,}/).filter(Boolean);
+      const parsedWords = [];
+      for (const w of words) {
+        const codes = w.trim().split(/\s+/).filter(Boolean);
+        const letters = [];
+        for (const c of codes) {
+          if (!/^[.-]+$/.test(c)) return { error: `Invalid Morse token "${c}".` };
+          const ch = REV_MAP[c];
+          if (!ch) return { error: `Unknown Morse sequence "${c}".` };
+          const rendered = c
+            .replace(/\./g, dotChar || '.')
+            .replace(/-/g, dashChar || '-');
+          letters.push({ code: c, char: ch, rendered });
+        }
+        parsedWords.push(letters);
+      }
+      return { words: parsedWords };
+    }
+
+    function encodeTextToMorse(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s) return { error: 'Enter text to convert into Morse code.' };
+      const unsupported = [];
+      const words = s.toUpperCase().split(/\s+/).filter(Boolean);
+      const encodedWords = words.map(word => {
+        const items = [];
+        for (const ch of Array.from(word)) {
+          const code = MORSE_MAP[ch];
+          if (!code) {
+            if (!unsupported.includes(ch)) unsupported.push(ch);
+            continue;
+          }
+          const rendered = code
+            .replace(/\./g, state.dotChar || '.')
+            .replace(/-/g, state.dashChar || '-');
+          items.push({ char: ch, code, rendered });
+        }
+        return items;
+      }).filter(w => w.length > 0);
+
+      if (!encodedWords.length) {
+        return { error: 'No supported letters, digits, or punctuation found in input.' };
+      }
+
+      const lSep = state.letterSep ?? ' ';
+      const wSep = state.wordSep ?? ' / ';
+      const output = encodedWords.map(w => w.map(i => i.rendered).join(lSep)).join(wSep);
+      return { output, words: encodedWords, unsupported };
+    }
+
+    function decodeMorseToText(raw) {
+      const res = normalizeMorseTokens(raw, state.dotChar, state.dashChar);
+      if (res.error) return res;
+      const text = res.words.map(w => w.map(i => i.char).join('')).join(' ');
+      return { output: text, words: res.words };
+    }
+
+    function renderProgress(pct) {
+      $('progressSlot').innerHTML = '';
+      UILib.createProgress($('progressSlot'), { label: 'Playback', value: Math.round(pct) });
+    }
+
+    function renderTokenBreakdown(words) {
+      const flow = $('tokenFlow');
+      flow.innerHTML = '';
+      if (!words || !words.length) return;
+
+      words.forEach((word, wIdx) => {
+        const grp = el('div', 'word-group');
+        grp.dataset.wIdx = String(wIdx);
+        word.forEach((item, lIdx) => {
+          const pill = el('span', 'char-pill');
+          pill.dataset.wIdx = String(wIdx);
+          pill.dataset.lIdx = String(lIdx);
+          pill.append(el('span', 'pill-ch', item.char), el('span', 'pill-cd', item.rendered));
+          grp.appendChild(pill);
+        });
+        flow.appendChild(grp);
+        if (wIdx < words.length - 1) {
+          flow.appendChild(el('span', 'word-slash', '/'));
+        }
+      });
+    }
+
+    function highlightActive(wIdx, lIdx) {
+      clearHighlights();
+      const grp = $('tokenFlow').querySelector(`.word-group[data-w-idx="${wIdx}"]`);
+      if (grp) {
+        grp.classList.add('is-active-word');
+        grp.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      const pill = $('tokenFlow').querySelector(`.char-pill[data-w-idx="${wIdx}"][data-l-idx="${lIdx}"]`);
+      if (pill) pill.classList.add('is-active');
+    }
+
+    async function playMorse(words) {
+      stopPlayback(true);
+      const id = ++playSession;
+      isPlaying = true;
+      syncPlayButtonLabel();
+
+      const ctx = getAudioContext();
+      const dotMs = Math.max(45, Math.round(1200 / Math.max(5, Number(state.wpm) || 18)));
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+      const flat = [];
+      words.forEach((word, wIdx) => {
+        const wordText = word.map(i => i.char).join('');
+        word.forEach((item, lIdx) => {
+          Array.from(item.code).forEach((sym, sIdx) => {
+            flat.push({
+              sym,
+              char: item.char,
+              code: item.rendered,
+              wIdx,
+              lIdx,
+              wordText,
+              isLastInLetter: sIdx === item.code.length - 1,
+              isLastInWord: lIdx === word.length - 1,
+              isLastOverall: wIdx === words.length - 1 && lIdx === word.length - 1 && sIdx === item.code.length - 1
+            });
+          });
+        });
+      });
+
+      for (let i = 0; i < flat.length; i++) {
+        if (id !== playSession) return;
+        const step = flat[i];
+        const durMs = step.sym === '-' ? dotMs * 3 : dotMs;
+
+        highlightActive(step.wIdx, step.lIdx);
+        $('beaconLamp').classList.add('is-on');
+        $('beaconStatus').textContent = `Word ${step.wIdx + 1}/${words.length} · "${step.char}" (${step.code})`;
+        $('beaconWord').textContent = `Word: ${step.wordText}`;
+        renderProgress(((i + 1) / flat.length) * 100);
+
+        if (ctx && state.volume > 0) {
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = Number(state.freq) || 650;
+            const now = ctx.currentTime;
+            const peak = Math.min(0.5, Math.max(0.01, Number(state.volume) || 0.35));
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + durMs / 1000);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + durMs / 1000 + 0.02);
+          } catch (_) {}
+        }
+
+        await sleep(durMs);
+        if (id !== playSession) return;
+        $('beaconLamp').classList.remove('is-on');
+
+        let gapMs = dotMs;
+        if (step.isLastOverall) gapMs = 0;
+        else if (step.isLastInWord) gapMs = dotMs * 7;
+        else if (step.isLastInLetter) gapMs = dotMs * 3;
+        if (gapMs > 0) await sleep(gapMs);
+      }
+
+      if (id === playSession) {
+        isPlaying = false;
+        clearHighlights();
+        $('beaconStatus').textContent = 'Done';
+        $('beaconWord').textContent = '';
+        syncPlayButtonLabel();
+        setTimeout(() => {
+          if (id === playSession && !isPlaying) renderProgress(0);
+        }, 700);
+      }
+    }
+
+    function buildWavBlob(words) {
+      const sampleRate = 22050;
+      const dotSec = Math.max(0.045, 1.2 / Math.max(5, Number(state.wpm) || 18));
+      const freq = Number(state.freq) || 650;
+      const amp = Math.min(0.8, Math.max(0.05, Number(state.volume) || 0.35));
+      const samples = [];
+
+      const pushTone = sec => {
+        const count = Math.max(1, Math.round(sec * sampleRate));
+        const fade = Math.min(Math.floor(count / 4), Math.round(0.006 * sampleRate));
+        for (let i = 0; i < count; i++) {
+          let env = 1;
+          if (fade > 0 && i < fade) env = i / fade;
+          else if (fade > 0 && i > count - fade) env = (count - i) / fade;
+          samples.push(Math.sin(2 * Math.PI * freq * (i / sampleRate)) * amp * env);
+        }
+      };
+
+      const pushSilence = sec => {
+        const count = Math.max(1, Math.round(sec * sampleRate));
+        for (let i = 0; i < count; i++) samples.push(0);
+      };
+
+      words.forEach((word, wIdx) => {
+        word.forEach((item, lIdx) => {
+          Array.from(item.code).forEach((sym, sIdx) => {
+            pushTone(sym === '-' ? dotSec * 3 : dotSec);
+            if (sIdx < item.code.length - 1) pushSilence(dotSec);
+          });
+          if (lIdx < word.length - 1) pushSilence(dotSec * 3);
+        });
+        if (wIdx < words.length - 1) pushSilence(dotSec * 7);
+      });
+
+      const pcmBytes = samples.length * 2;
+      const buf = new ArrayBuffer(44 + pcmBytes);
+      const view = new DataView(buf);
+      const writeStr = (off, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + pcmBytes, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, pcmBytes, true);
+
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        offset += 2;
+      }
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    function downloadBlob(blob, fallbackName) {
+      UILib.promptDownload({
+        title: 'Export File',
+        defaultName: fallbackName,
+        onConfirm: name => {
+          const fileName = (name || fallbackName).trim() || fallbackName;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          UILib.toast({ title: 'Exported', message: `Saved ${fileName}`, type: 'success', duration: 2000 });
+        }
+      });
+    }
+
+    function triggerExport(type, res) {
+      if (!res || res.error || !res.output) {
+        UILib.toast({ title: 'Nothing to Export', message: 'Enter valid input first.', type: 'error', duration: 2000 });
+        return;
+      }
+      if (type === 'wav') {
+        downloadBlob(buildWavBlob(res.words), 'morse-signal.wav');
+      } else {
+        downloadBlob(new Blob([res.output], { type: 'text/plain;charset=utf-8' }), 'morse-output.txt');
+      }
+    }
+
+    function evaluate() {
+      return state.direction === 'encode'
+        ? encodeTextToMorse(state.text)
+        : decodeMorseToText(state.text);
+    }
+
+    function updateView() {
+      $('alertSlot').innerHTML = '';
+      $('metaSlot').innerHTML = '';
+      $('countBadgeSlot').innerHTML = '';
+      $('headerBadgeSlot').innerHTML = '';
+      $('tokenFlow').innerHTML = '';
+
+      const isEncode = state.direction === 'encode';
+      $('outputHeading').textContent = isEncode ? '📤 Morse Code Output' : '📤 Decoded Text Output';
+      UILib.createBadge($('headerBadgeSlot'), {
+        text: isEncode ? 'Text → Morse' : 'Morse → Text',
+        variant: 'primary'
+      });
+
+      const res = evaluate();
+      if (res.error) {
+        UILib.createBadge($('countBadgeSlot'), { text: 'Invalid', variant: 'danger' });
+        UILib.createAlert($('alertSlot'), { title: 'Input Check', message: res.error, type: 'warning' });
+        $('outputBox').textContent = '—';
+        return;
+      }
+
+      if (isEncode && res.unsupported && res.unsupported.length) {
+        UILib.createAlert($('alertSlot'), {
+          title: 'Skipped',
+          message: `Unsupported chars: ${res.unsupported.join(', ')}`,
+          type: 'info'
+        });
+      }
+
+      const totalChars = res.words.reduce((a, w) => a + w.length, 0);
+      UILib.createBadge($('countBadgeSlot'), { text: `${totalChars} Chars`, variant: 'success' });
+      [
+        { text: `${res.words.length} Words`, variant: 'primary' },
+        { text: `${state.wpm} WPM`, variant: 'success' },
+        { text: `${state.freq} Hz`, variant: 'primary' }
+      ].forEach(b => UILib.createBadge($('metaSlot'), b));
+
+      $('outputBox').textContent = res.output;
+      renderTokenBreakdown(res.words);
+    }
+
+    function buildControls() {
+      const root = $('controlsSlot');
+      root.innerHTML = '';
+
+      const inputBox = el('div', 'split-box');
+      inputBox.appendChild(el('div', 'split-head', '⌨️ Input Controls'));
+
+      const dirSlot = el('div');
+      const presetSlot = el('div');
+      const textSlot = el('div');
+      const sepRow = el('div', 'row-2');
+      const letterSepSlot = el('div');
+      const wordSepSlot = el('div');
+      const symRow = el('div', 'row-2');
+      const dotSlot = el('div');
+      const dashSlot = el('div');
+
+      sepRow.append(letterSepSlot, wordSepSlot);
+      symRow.append(dotSlot, dashSlot);
+      inputBox.append(dirSlot, presetSlot, textSlot);
+      if (state.direction === 'encode') inputBox.append(sepRow, symRow);
+
+      const audioBox = el('div', 'split-box');
+      audioBox.appendChild(el('div', 'split-head', '🔊 Audio & Playback Controls'));
+
+      const slidersRow = el('div', 'row-2');
+      const wpmSlot = el('div');
+      const freqSlot = el('div');
+      const volSlot = el('div');
+      const btnRow = el('div', 'btn-strip');
+
+      slidersRow.append(wpmSlot, freqSlot);
+      audioBox.append(slidersRow, volSlot, btnRow);
+
+      root.append(inputBox, audioBox);
+
+      UILib.createSelect(dirSlot, {
+        label: 'Mode',
+        options: [
+          { label: '🔤 Text → Morse', value: 'encode' },
+          { label: '📡 Morse → Text', value: 'decode' }
+        ],
+        value: state.direction,
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          const next = val === 'decode' ? 'decode' : 'encode';
+          if (next === state.direction) return;
+          state.direction = next;
+          state.text = state.direction === 'decode' ? '... --- ...' : 'HELLO WORLD';
+          stopPlayback(true);
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(presetSlot, {
+        label: 'Presets',
+        options: [
+          { label: '📡 SOS Signal', value: 'sos' },
+          { label: '👋 Hello World', value: 'hello' },
+          { label: '📻 CQ DX 14070', value: 'cq' },
+          { label: '🔍 Decode "... --- ..."', value: 'decode_sos' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: true,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          stopPlayback(true);
+          Object.assign(state, PRESETS[val]);
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createInput(textSlot, {
+        label: state.direction === 'encode' ? 'Source Text' : 'Morse Code',
+        type: 'text',
+        placeholder: state.direction === 'encode' ? 'Enter text...' : 'e.g. .... . .-.. .-.. ---',
+        value: state.text,
+        onChange: val => {
+          state.text = String(val ?? '');
+          updateView();
+        }
+      });
+
+      if (state.direction === 'encode') {
+        UILib.createSelect(letterSepSlot, {
+          label: 'Letter Sep',
+          options: [
+            { label: 'Space (" ")', value: ' ' },
+            { label: 'Double ("  ")', value: '  ' },
+            { label: 'Pipe (" | ")', value: ' | ' }
+          ],
+          value: state.letterSep,
+          searchable: false,
+          multi: false,
+          showClear: false,
+          onChange: val => {
+            state.letterSep = val ?? ' ';
+            updateView();
+          }
+        });
+
+        UILib.createSelect(wordSepSlot, {
+          label: 'Word Sep',
+          options: [
+            { label: 'Slash (" / ")', value: ' / ' },
+            { label: '4 Spaces ("    ")', value: '    ' },
+            { label: 'Newline', value: '\n' }
+          ],
+          value: state.wordSep,
+          searchable: false,
+          multi: false,
+          showClear: false,
+          onChange: val => {
+            state.wordSep = val ?? ' / ';
+            updateView();
+          }
+        });
+
+        UILib.createInput(dotSlot, {
+          label: 'Dot Char',
+          type: 'text',
+          placeholder: '.',
+          value: state.dotChar,
+          onChange: val => {
+            state.dotChar = String(val ?? '.').slice(0, 2) || '.';
+            updateView();
+          }
+        });
+
+        UILib.createInput(dashSlot, {
+          label: 'Dash Char',
+          type: 'text',
+          placeholder: '-',
+          value: state.dashChar,
+          onChange: val => {
+            state.dashChar = String(val ?? '-').slice(0, 2) || '-';
+            updateView();
+          }
+        });
+      }
+
+      UILib.createSlider(wpmSlot, {
+        label: 'Speed (WPM)',
+        min: 5,
+        max: 40,
+        step: 1,
+        value: state.wpm,
+        suffix: ' WPM',
+        onChange: val => {
+          state.wpm = Number(val) || 18;
+          updateView();
+        }
+      });
+
+      UILib.createSlider(freqSlot, {
+        label: 'Tone (Hz)',
+        min: 300,
+        max: 1200,
+        step: 25,
+        value: state.freq,
+        suffix: ' Hz',
+        onChange: val => {
+          state.freq = Number(val) || 650;
+          updateView();
+        }
+      });
+
+      UILib.createSlider(volSlot, {
+        label: 'Volume',
+        min: 0,
+        max: 100,
+        step: 5,
+        value: Math.round((state.volume ?? 0.35) * 100),
+        suffix: '%',
+        onChange: val => {
+          state.volume = (Number(val) || 0) / 100;
+        }
+      });
+
+      const [togglePlayWrap, resetWrap] = [el('div'), el('div')];
+      btnRow.append(togglePlayWrap, resetWrap);
+
+      UILib.createButton(togglePlayWrap, {
+        label: isPlaying ? '⏹️ Stop' : '▶️ Play',
+        variant: isPlaying ? 'secondary' : 'primary',
+        onClick: () => {
+          if (isPlaying) {
+            stopPlayback(false);
+            return;
+          }
+          const res = evaluate();
+          if (res.error) {
+            UILib.toast({ title: 'Cannot Play', message: res.error, type: 'error', duration: 2000 });
+            return;
+          }
+          playMorse(res.words);
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: '🔄 Reset',
+        variant: 'secondary',
+        onClick: () => {
+          stopPlayback(true);
+          Object.assign(state, DEFAULTS);
+          buildControls();
+          updateView();
+        }
+      });
+    }
+
+    function buildOutputActions() {
+      const slot = $('outputActionsSlot');
+      slot.innerHTML = '';
+      const [copyWrap, swapWrap, exportSelectWrap] = [el('div'), el('div'), el('div')];
+      slot.append(copyWrap, swapWrap, exportSelectWrap);
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy',
+        variant: 'primary',
+        onClick: async () => {
+          const res = evaluate();
+          if (res.error || !res.output) return;
+          try {
+            await navigator.clipboard.writeText(res.output);
+            UILib.toast({ title: 'Copied', message: 'Copied to clipboard.', type: 'success', duration: 1600 });
+          } catch (_) {}
+        }
+      });
+
+      UILib.createButton(swapWrap, {
+        label: '🔁 Swap',
+        variant: 'outline',
+        onClick: () => {
+          const res = evaluate();
+          if (res.error || !res.output) return;
+          stopPlayback(true);
+          state.text = res.output;
+          state.direction = state.direction === 'encode' ? 'decode' : 'encode';
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(exportSelectWrap, {
+        label: '',
+        options: [
+          { label: 'Export TXT', value: 'txt' },
+          { label: 'Export WAV', value: 'wav' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          if (!val) return;
+          triggerExport(val, evaluate());
+          buildOutputActions();
+        }
+      });
+    }
+
+    function buildReference() {
+      const makeGrid = pairs => {
+        const g = el('div', 'ref-grid');
+        pairs.forEach(([ch, code]) => {
+          const chip = el('div', 'ref-chip');
+          chip.append(el('span', 'ref-char', ch), el('span', 'ref-code', code));
+          g.appendChild(chip);
+        });
+        return g;
+      };
+
+      UILib.createAccordion($('refAccordionSlot'), [
+        { title: 'Letters (A–Z)', content: makeGrid(Object.entries(MORSE_MAP).filter(([k]) => /[A-Z]/.test(k))) },
+        { title: 'Numbers (0–9)', content: makeGrid(Object.entries(MORSE_MAP).filter(([k]) => /\d/.test(k))) },
+        { title: 'Punctuation & Symbols', content: makeGrid(Object.entries(MORSE_MAP).filter(([k]) => !/[A-Z0-9]/.test(k))) }
+      ]);
+    }
+
+    UILib.createAvatar($('avatarSlot'), { name: 'MC', size: '2.2rem' });
+    renderProgress(0);
+    buildControls();
+    buildOutputActions();
+    buildReference();
+    updateView();
+  </script>
+</body>
+</html>
+

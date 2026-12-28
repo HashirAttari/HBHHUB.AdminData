@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snooker</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:var(--font-body,system-ui,-apple-system,sans-serif)}
+body{background:hsl(var(--background,220 18% 10%));color:hsl(var(--foreground,210 20% 96%))}
+button{font:inherit;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid hsl(var(--ring,210 90% 60%));outline-offset:2px}
+.game{min-height:100svh;display:grid;place-items:center;padding:12px;background:radial-gradient(circle at top,hsl(var(--secondary,220 14% 18%)/.6),hsl(var(--background,220 18% 10%)) 72%)}
+.wrap{width:min(100%,780px);display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.title{margin:0;font-size:clamp(1.35rem,5vw,2rem);line-height:1.1;font-weight:900}
+.modes{display:flex;gap:6px;flex-wrap:wrap}
+.mode{min-height:34px;padding:5px 11px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:var(--radius,10px);background:hsl(var(--secondary,220 14% 18%));color:hsl(var(--secondary-foreground,210 20% 92%));cursor:pointer;font-weight:800;font-size:.85rem}
+.mode.active{background:hsl(var(--primary,152 72% 36%));color:#fff;border-color:transparent}
+.mode:disabled{opacity:.45;cursor:not-allowed}
+.info{display:flex;gap:8px;align-items:stretch}
+.reset{width:44px;min-width:44px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:var(--radius,10px);background:hsl(var(--card,220 16% 14%));color:inherit;cursor:pointer;font-size:1.1rem}
+.turnbar{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:var(--radius,10px);background:hsl(var(--card,220 16% 14%));font-weight:800;font-size:.92rem}
+.turn-dot{width:13px;height:13px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:7px;border:2px solid #fff}
+.status{font-size:.8rem;opacity:.85;font-weight:700;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%}
+.table-frame{position:relative;width:100%;aspect-ratio:2/1;padding:14px;border-radius:20px;background:linear-gradient(145deg,#5b3319,#2c1609);border:2px solid hsl(var(--border,220 14% 28%));box-shadow:0 24px 56px rgba(0,0,0,.4)}
+.snooker-canvas{width:100%;height:100%;display:block;border-radius:12px;background:#0f6b3e;touch-action:none;cursor:grab}
+.snooker-canvas:active{cursor:grabbing}
+.dock{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:12px;background:hsl(var(--card,220 16% 14%))}
+.btn-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.btn{min-height:40px;padding:6px 12px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:10px;background:hsl(var(--secondary,220 14% 18%));color:inherit;font-weight:800;font-size:.85rem;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.scores{display:flex;gap:8px;flex-wrap:wrap;font-size:.85rem;font-weight:900}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:1px solid hsl(var(--border,220 14% 28%));background:hsl(var(--background,220 18% 10%))}
+.overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(6px)}
+.overlay.hide{display:none}
+.result{width:min(100%,420px);padding:28px 24px;text-align:center;border-radius:18px;background:hsl(var(--card,220 16% 14%));border:1px solid hsl(var(--border,220 14% 28%))}
+.result h2{margin:10px 0 6px;font-size:1.9rem}
+.restart{margin-top:18px;min-height:44px;padding:9px 22px;border:0;border-radius:10px;background:hsl(var(--primary,152 72% 36%));color:#fff;cursor:pointer;font-weight:800}
+</style>
+</head>
+<body>
+<main class="game">
+<div class="wrap">
+  <div class="top">
+    <h1 class="title">🎱 Snooker</h1>
+    <div class="modes" id="modes"></div>
+  </div>
+
+  <div class="info">
+    <button class="reset" id="reset" type="button" title="Reset Frame">🔄</button>
+    <div class="turnbar">
+      <span><span class="turn-dot" id="turnDot"></span><span id="turnName">Player 1</span></span>
+      <span class="status" id="status">Target: Red (1). Drag cue ball to aim.</span>
+    </div>
+  </div>
+
+  <div class="table-frame">
+    <canvas class="snooker-canvas" id="table" width="1000" height="500"></canvas>
+  </div>
+
+  <div class="dock">
+    <div class="btn-row">
+      <button class="btn" id="pause" type="button">⏸ Pause</button>
+      <button class="btn" id="spotCue" type="button">⚪ D-Spot</button>
+    </div>
+    <div class="scores" id="scores"></div>
+  </div>
+</div>
+
+<div class="overlay hide" id="overlay">
+  <div class="result">
+    <div style="font-size:3.2rem">🏆</div>
+    <h2 id="winTitle"></h2>
+    <p id="winText"></p>
+    <button class="restart" id="restart" type="button">🔄 New Frame</button>
+  </div>
+</div>
+</main>
+
+<script>
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const W=1000,H=500,PAD=36,POCKET_R=22,BALL_R=11.5,MAX_SPD=26;
+const BAULK_X=225,D_R=68,BLACK_X=875;
+const MODE_LIST=[1,2,3,4];
+
+const POCKETS=[
+  {x:PAD+4,y:PAD+4},{x:W/2,y:PAD-2},{x:W-PAD-4,y:PAD+4},
+  {x:PAD+4,y:H-PAD-4},{x:W/2,y:H-PAD+2},{x:W-PAD-4,y:H-PAD-4}
+];
+
+const COLORS=["#ef4444","#3b82f6","#eab308","#a855f7"];
+const E={
+  modes:$("modes"),table:$("table"),turnDot:$("turnDot"),turnName:$("turnName"),
+  status:$("status"),pause:$("pause"),spotCue:$("spotCue"),scores:$("scores"),
+  reset:$("reset"),overlay:$("overlay"),winTitle:$("winTitle"),winText:$("winText"),restart:$("restart")
+};
+const ctx=E.table.getContext("2d");
+
+let playerCount=2,scores=[0,0],turn=0,target="red",balls=[],cue=null,trail=[],sparks=[];
+let paused=false,hasStarted=false,finished=false,shotActive=false,shotFrames=0;
+let aimDrag=null,shotPotted=[],scratch=false,firstHit=null;
+
+const setStatus=m=>{E.status.textContent=m;};
+
+const spots=()=>({
+  yellow:{x:BAULK_X,y:H/2+D_R,val:2,color:"#eab308"},
+  green:{x:BAULK_X,y:H/2-D_R,val:3,color:"#16a34a"},
+  brown:{x:BAULK_X,y:H/2,val:4,color:"#92400e"},
+  blue:{x:W/2,y:H/2,val:5,color:"#2563eb"},
+  pink:{x:670,y:H/2,val:6,color:"#ec4899"},
+  black:{x:BLACK_X,y:H/2,val:7,color:"#18181b"}
+});
+
+const makeBalls=()=>{
+  const list=[];
+  cue={id:"cue",type:"cue",x:BAULK_X-38,y:H/2+24,vx:0,vy:0,r:BALL_R,m:1.15,color:"#f8fafc",val:0,potted:false};
+  const sp=spots();
+  for(const [k,v] of Object.entries(sp)){
+    list.push({id:k,type:k,x:v.x,y:v.y,vx:0,vy:0,r:BALL_R,m:1,color:v.color,val:v.val,potted:false,spotX:v.x,spotY:v.y});
+  }
+  const rx=700,dx=BALL_R*1.96,dy=BALL_R*1.06;
+  let n=0;
+  for(let col=0;col<5;col++){
+    for(let row=0;row<=col;row++){
+      const x=rx+col*dx;
+      const y=H/2+(row-col/2)*dy*2;
+      list.push({id:`r${n++}`,type:"red",x,y,vx:0,vy:0,r:BALL_R,m:1,color:"#dc2626",val:1,potted:false});
+    }
+  }
+  return list;
+};
+
+const resetFrame=()=>{
+  scores=Array(playerCount).fill(0);
+  turn=0;target="red";paused=false;hasStarted=false;finished=false;
+  shotActive=false;shotFrames=0;aimDrag=null;shotPotted=[];scratch=false;firstHit=null;
+  trail=[];sparks=[];
+  balls=makeBalls();
+  E.overlay.classList.add("hide");
+  setStatus("Target: Red (1). Drag cue ball to aim.");
+  renderUI();
+};
+
+const addSparks=(x,y,n=7)=>{
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,sp=1.5+Math.random()*4.2;
+    sparks.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:14});
+  }
+};
+
+const resolveCollide=(a,b)=>{
+  const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy),minD=a.r+b.r;
+  if(!dist||dist>=minD)return;
+  const nx=dx/dist,ny=dy/dist;
+  const vn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+  if(vn>=0)return;
+  const overlap=minD-dist;
+  const invA=1/a.m,invB=1/b.m,invSum=invA+invB;
+  a.x-=nx*overlap*(invA/invSum);a.y-=ny*overlap*(invA/invSum);
+  b.x+=nx*overlap*(invB/invSum);b.y+=ny*overlap*(invB/invSum);
+  const j=-(1+.93)*vn/invSum;
+  a.vx-=j*invA*nx;a.vy-=j*invA*ny;b.vx+=j*invB*nx;b.vy+=j*invB*ny;
+  if(a===cue&&!firstHit)firstHit=b.type;
+  if(b===cue&&!firstHit)firstHit=a.type;
+  if(Math.abs(vn)>1.2)addSparks((a.x+b.x)/2,(a.y+b.y)/2,6);
+};
+
+const redsLeft=()=>balls.some(b=>b.type==="red"&&!b.potted);
+
+const respotColors=()=>{
+  for(const b of balls){
+    if(b.type!=="red"&&b.potted){
+      b.potted=false;b.x=b.spotX;b.y=b.spotY;b.vx=0;b.vy=0;
+    }
+  }
+};
+
+const checkFrameEnd=()=>{
+  const anyBall=balls.some(b=>!b.potted);
+  if(!anyBall){
+    finished=true;
+    if(playerCount===1){
+      E.winTitle.textContent="Break Complete!";
+      E.winText.textContent=`Solo score: ${scores[0]}.`;
+    }else{
+      const best=Math.max(...scores),w=scores.indexOf(best);
+      E.winTitle.textContent=`Player ${w+1} Wins!`;
+      E.winText.textContent=`Final score: ${scores.join(" - ")}.`;
+    }
+    E.overlay.classList.remove("hide");
+    renderUI();
+  }
+};
+
+const endShot=()=>{
+  let foul=scratch;
+  if(!foul&&firstHit){
+    if(target==="red"&&firstHit!=="red")foul=true;
+    if(target==="color"&&firstHit==="red")foul=true;
+  }
+  if(!foul&&!firstHit)foul=true;
+
+  const legalPots=shotPotted.filter(b=>target==="red"?b.type==="red":b.type!=="red");
+  if(!foul&&legalPots.length){
+    const pts=legalPots.reduce((s,b)=>s+b.val,0);
+    scores[turn]+=pts;
+    if(redsLeft())target=target==="red"?"color":"red";
+    respotColors();
+    setStatus(`+${pts} pts! P${turn+1} continues (${target.toUpperCase()}).`);
+  }else{
+    if(foul&&playerCount>1){
+      scores[(turn+1)%playerCount]+=4;
+      respotColors();
+    }
+    turn=(turn+1)%playerCount;
+    target=redsLeft()?"red":"color";
+    setStatus(foul
+      ?(playerCount===1?`Foul! Solo target: ${target.toUpperCase()}.`:`Foul (+4 to P${((turn+playerCount-1)%playerCount)+1} -> P${turn+1}). Target: ${target.toUpperCase()}.`)
+      :`Player ${turn+1}'s turn (${target.toUpperCase()}).`);
+  }
+
+  if(cue.potted){
+    cue.potted=false;cue.x=BAULK_X-38;cue.y=H/2+24;cue.vx=0;cue.vy=0;
+  }
+  for(const b of balls){b.vx=0;b.vy=0;}
+  shotActive=false;shotFrames=0;shotPotted=[];scratch=false;firstHit=null;trail=[];
+  checkFrameEnd();
+  renderUI();
+};
+
+const stepPhysics=()=>{
+  for(let i=sparks.length-1;i>=0;i--){
+    const sp=sparks[i];sp.x+=sp.vx;sp.y+=sp.vy;sp.vx*=.9;sp.vy*=.9;sp.life--;
+    if(sp.life<=0)sparks.splice(i,1);
+  }
+  if(paused||finished||!shotActive)return;
+  shotFrames++;
+  if(!cue.potted){trail.push({x:cue.x,y:cue.y});if(trail.length>18)trail.shift();}
+
+  const steps=6;
+  for(let s=0;s<steps;s++){
+    const active=[...balls.filter(b=>!b.potted),...(cue.potted?[]:[cue])];
+    for(const b of active){
+      b.x+=b.vx/steps;b.y+=b.vy/steps;
+      if(b.x-b.r<PAD){b.x=PAD+b.r;b.vx=Math.abs(b.vx)*.85;}
+      if(b.x+b.r>W-PAD){b.x=W-PAD-b.r;b.vx=-Math.abs(b.vx)*.85;}
+      if(b.y-b.r<PAD){b.y=PAD+b.r;b.vy=Math.abs(b.vy)*.85;}
+      if(b.y+b.r>H-PAD){b.y=H-PAD-b.r;b.vy=-Math.abs(b.vy)*.85;}
+    }
+    for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length;j++)resolveCollide(active[i],active[j]);
+    for(const b of balls){
+      if(b.potted)continue;
+      if(POCKETS.some(p=>Math.hypot(b.x-p.x,b.y-p.y)<POCKET_R)){
+        b.potted=true;b.vx=0;b.vy=0;shotPotted.push(b);addSparks(b.x,b.y,10);
+      }
+    }
+    if(!cue.potted&&POCKETS.some(p=>Math.hypot(cue.x-p.x,cue.y-p.y)<POCKET_R)){
+      cue.potted=true;cue.vx=0;cue.vy=0;scratch=true;
+    }
+  }
+
+  const active=[...balls.filter(x=>!x.potted),...(cue.potted?[]:[cue])];
+  for(const b of active){
+    b.vx*=.984;b.vy*=.984;
+    if(Math.hypot(b.vx,b.vy)<.22){b.vx=0;b.vy=0;}
+  }
+  if(!active.some(b=>b.vx||b.vy)||shotFrames>240)endShot();
+};
+
+const drawTable=()=>{
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#0f6b3e";ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle="#2b170b";ctx.lineWidth=10;ctx.strokeRect(PAD,PAD,W-PAD*2,H-PAD*2);
+
+  ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(BAULK_X,PAD);ctx.lineTo(BAULK_X,H-PAD);ctx.stroke();
+  ctx.beginPath();ctx.arc(BAULK_X,H/2,D_R,Math.PI/2,-Math.PI/2);ctx.stroke();
+
+  for(const p of POCKETS){
+    ctx.fillStyle="#0b120e";ctx.beginPath();ctx.arc(p.x,p.y,POCKET_R,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#5c361a";ctx.lineWidth=3;ctx.stroke();
+  }
+
+  trail.forEach((pt,i)=>{
+    ctx.fillStyle=`rgba(255,255,255,${(i/trail.length)*.22})`;
+    ctx.beginPath();ctx.arc(pt.x,pt.y,BALL_R*(i/trail.length)*.65,0,Math.PI*2);ctx.fill();
+  });
+
+  for(const b of balls){
+    if(b.potted)continue;
+    ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=1.5;ctx.stroke();
+  }
+
+  if(!cue.potted){
+    if(aimDrag){
+      const dx=cue.x-aimDrag.x,dy=cue.y-aimDrag.y,pwr=Math.min(Math.hypot(dx,dy),190);
+      if(pwr>8){
+        const ang=Math.atan2(dy,dx);
+        ctx.save();ctx.setLineDash([8,6]);ctx.strokeStyle="#fff";ctx.lineWidth=2.5;
+        ctx.beginPath();ctx.moveTo(cue.x,cue.y);ctx.lineTo(cue.x+Math.cos(ang)*pwr*2,cue.y+Math.sin(ang)*pwr*2);ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.fillStyle=cue.color;ctx.beginPath();ctx.arc(cue.x,cue.y,cue.r,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle="#0f172a";ctx.lineWidth=2;ctx.stroke();
+  }
+
+  for(const sp of sparks){
+    ctx.fillStyle=`rgba(255,240,170,${sp.life/14})`;
+    ctx.beginPath();ctx.arc(sp.x,sp.y,3,0,Math.PI*2);ctx.fill();
+  }
+};
+
+const posOf=e=>{
+  const r=E.table.getBoundingClientRect();
+  return{x:((e.clientX-r.left)/(r.width||1))*W,y:((e.clientY-r.top)/(r.height||1))*H};
+};
+
+E.table.addEventListener("pointerdown",e=>{
+  if(paused||finished||shotActive||cue.potted)return;
+  e.preventDefault();
+  E.table.setPointerCapture?.(e.pointerId);
+  const pt=posOf(e);
+  if(Math.hypot(pt.x-cue.x,pt.y-cue.y)<=BALL_R+28)aimDrag=pt;
+});
+E.table.addEventListener("pointermove",e=>{
+  if(!aimDrag||paused||finished||shotActive)return;
+  e.preventDefault();
+  aimDrag=posOf(e);
+});
+const release=e=>{
+  if(aimDrag){
+    const dx=cue.x-aimDrag.x,dy=cue.y-aimDrag.y,mag=Math.hypot(dx,dy);
+    if(mag>10){
+      const spd=Math.max(9,Math.min(mag/130,1)*MAX_SPD);
+      hasStarted=true;shotActive=true;shotFrames=0;shotPotted=[];scratch=false;firstHit=null;
+      cue.vx=(dx/mag)*spd;cue.vy=(dy/mag)*spd;
+      setStatus(`Player ${turn+1} shot fired...`);renderUI();
+    }
+  }
+  aimDrag=null;
+  if(e?.pointerId!=null&&E.table.hasPointerCapture?.(e.pointerId))E.table.releasePointerCapture(e.pointerId);
+};
+E.table.addEventListener("pointerup",release);
+E.table.addEventListener("pointercancel",release);
+
+const renderUI=()=>{
+  const lock=hasStarted&&!paused&&!finished;
+  E.modes.innerHTML=MODE_LIST.map(n=>`<button type="button" class="mode ${n===playerCount?"active":""}" data-p="${n}" ${lock?"disabled":""}>${n===1?"Solo":`${n}P`}</button>`).join("");
+  E.turnDot.style.background=COLORS[turn%COLORS.length];
+  E.turnName.textContent=playerCount===1?"Solo":`Player ${turn+1}`;
+  E.pause.disabled=!hasStarted||finished;
+  E.pause.textContent=paused?"▶️ Resume":"⏸ Pause";
+  E.scores.innerHTML=Array.from({length:playerCount},(_,i)=>`<span class="pill"><span class="turn-dot" style="background:${COLORS[i%COLORS.length]};width:9px;height:9px;margin:0"></span>${playerCount===1?"Score":`P${i+1}`}: ${scores[i]}</span>`).join("")
+    +`<span class="pill">Target: ${target.toUpperCase()}</span>`;
+};
+
+E.modes.onclick=e=>{const n=Number(e.target.closest("[data-p]")?.dataset.p);if(n&&n!==playerCount&&!(hasStarted&&!paused&&!finished)){playerCount=n;resetFrame();}};
+E.pause.onclick=()=>{if(finished||!hasStarted)return;paused=!paused;setStatus(paused?"Paused — switch modes or resume.":"Resumed.");renderUI();};
+E.spotCue.onclick=()=>{if(!paused&&!finished&&!shotActive){cue.potted=false;cue.x=BAULK_X-38;cue.y=H/2+24;cue.vx=0;cue.vy=0;}};
+E.reset.onclick=resetFrame;E.restart.onclick=resetFrame;
+
+resetFrame();
+(function loop(){stepPhysics();drawTable();requestAnimationFrame(loop);})();
+})();
+</script>
+</body>
+</html>

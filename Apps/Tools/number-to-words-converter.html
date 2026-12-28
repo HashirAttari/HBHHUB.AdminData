@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Number to Words Converter</title>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.15rem 1.35rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+    }
+    .brand-group { display: flex; align-items: center; gap: 0.85rem; }
+    .brand-title { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { margin: 0.2rem 0 0; font-size: 0.875rem; color: hsl(var(--muted-foreground)); }
+    .header-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .header-actions > div { flex: 0 0 auto; flex-shrink: 0; }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 920px) { .main-grid { grid-template-columns: minmax(0, 1fr); } }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      align-items: start;
+    }
+    .row-2 > div { min-width: 0; }
+    @media (max-width: 600px) {
+      .row-2 { grid-template-columns: minmax(0, 1fr); }
+    }
+    .box-card {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .section-label { font-size: 0.875rem; font-weight: 600; margin: 0; }
+    .words-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.6;
+      min-height: 7rem;
+      word-break: break-word;
+      color: hsl(var(--foreground));
+    }
+    .mono-note {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      color: hsl(var(--muted-foreground));
+      word-break: break-word;
+    }
+    .stats-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    .action-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+      overflow-x: auto;
+    }
+    .action-row > div { flex: 0 0 auto; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <div id="brandAvatar"></div>
+        <div>
+          <h1 class="brand-title">🔢 Number to Words Converter</h1>
+          <p class="brand-sub">Convert numbers to English, South Asian (Lakh/Crore) &amp; custom currency words.</p>
+        </div>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel" aria-label="Converter Settings">
+        <h2 class="panel-title"><span>⚙️ Input &amp; Format Settings</span></h2>
+        <div id="controlsRoot"></div>
+      </section>
+
+      <aside class="panel" aria-label="Converted Output">
+        <h2 class="panel-title">
+          <span>📝 Words Output</span>
+          <span id="statusBadgeSlot"></span>
+        </h2>
+        <div class="stats-row" id="statsSlot"></div>
+        <div class="words-box" id="wordsBox"></div>
+        <div class="mono-note" id="formattedNumNote"></div>
+        <div class="action-row" id="resultActions"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const SYSTEM_OPTIONS = [
+      { label: 'International (Million / Billion)', value: 'international' },
+      { label: 'South Asian (Lakh / Crore)', value: 'indian' }
+    ];
+
+    const CASE_OPTIONS = [
+      { label: 'Title Case', value: 'title' },
+      { label: 'Sentence case', value: 'sentence' },
+      { label: 'UPPERCASE', value: 'upper' },
+      { label: 'lowercase', value: 'lower' }
+    ];
+
+    const PRESETS = {
+      standard: {
+        rawValue: '123456.78', system: 'international', caseMode: 'title',
+        currencyEnabled: false, majorUnit: '', minorUnit: '', symbol: '', includeAnd: false
+      },
+      pkr_cheque: {
+        rawValue: '2575000.50', system: 'indian', caseMode: 'title',
+        currencyEnabled: true, majorUnit: 'Rupees', minorUnit: 'Paisa', symbol: '₨', includeAnd: false
+      },
+      usd_invoice: {
+        rawValue: '48920.25', system: 'international', caseMode: 'title',
+        currencyEnabled: true, majorUnit: 'Dollars', minorUnit: 'Cents', symbol: '$', includeAnd: true
+      },
+      aed_custom: {
+        rawValue: '15450.75', system: 'international', caseMode: 'title',
+        currencyEnabled: true, majorUnit: 'Dirhams', minorUnit: 'Fils', symbol: 'AED', includeAnd: false
+      }
+    };
+
+    const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+    const TEENS = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const INT_SCALES = ['', 'Thousand', 'Million', 'Billion', 'Trillion', 'Quadrillion'];
+
+    let state = structuredClone(PRESETS.standard);
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+
+    function bindInput(container, opts, key) {
+      const sync = val => { state[key] = val; updateOutput(); };
+      const inst = UILib.createInput(container, { ...opts, onChange: sync });
+      const field = container.querySelector('input, textarea') || inst?.input;
+      if (field) {
+        field.addEventListener('input', () => sync(field.value));
+        field.addEventListener('change', () => sync(field.value));
+      }
+    }
+
+    function bindSelect(container, label, options, key, fallback) {
+      UILib.createSelect(container, {
+        label,
+        options,
+        value: state[key],
+        searchable: false,
+        showClear: false,
+        onChange: val => { state[key] = val || fallback; updateOutput(); }
+      });
+    }
+
+    function bindCheckbox(container, label, key, onToggle) {
+      UILib.createCheckbox(container, {
+        label,
+        checked: Boolean(state[key]),
+        onChange: chk => {
+          state[key] = chk;
+          if (onToggle) onToggle(chk);
+          updateOutput();
+        }
+      });
+    }
+
+    function twoDigitsToWords(n) {
+      n = Math.floor(n);
+      if (!n) return '';
+      if (n < 10) return ONES[n];
+      if (n < 20) return TEENS[n - 10];
+      const o = n % 10;
+      return TENS[Math.floor(n / 10)] + (o ? ' ' + ONES[o] : '');
+    }
+
+    function threeDigitsToWords(n, useAnd = false) {
+      n = Math.floor(n);
+      if (!n) return '';
+      const h = Math.floor(n / 100);
+      const rem = n % 100;
+      const parts = [];
+      if (h) parts.push(`${ONES[h]} Hundred`);
+      if (rem) {
+        if (h && useAnd) parts.push('and');
+        parts.push(twoDigitsToWords(rem));
+      }
+      return parts.join(' ');
+    }
+
+    function integerToWordsIntl(numStr, useAnd = false) {
+      const clean = String(numStr || '0').replace(/^0+/, '') || '0';
+      if (clean === '0') return 'Zero';
+      const chunks = [];
+      for (let i = clean.length; i > 0; i -= 3) {
+        chunks.unshift(Number(clean.slice(Math.max(0, i - 3), i)));
+      }
+      return chunks.map((val, idx) => {
+        if (!val) return '';
+        const scaleIdx = chunks.length - 1 - idx;
+        const words = threeDigitsToWords(val, useAnd && scaleIdx === 0 && chunks.length > 1);
+        return INT_SCALES[scaleIdx] ? `${words} ${INT_SCALES[scaleIdx]}` : words;
+      }).filter(Boolean).join(' ').trim();
+    }
+
+    function integerToWordsIndian(numStr, useAnd = false) {
+      const clean = String(numStr || '0').replace(/^0+/, '') || '0';
+      if (clean === '0') return 'Zero';
+      const n = Number(clean);
+      if (!Number.isSafeInteger(n)) return integerToWordsIntl(clean, useAnd);
+
+      const parts = [];
+      const crore = Math.floor(n / 10000000);
+      const remCrore = n % 10000000;
+      const lakh = Math.floor(remCrore / 100000);
+      const remLakh = remCrore % 100000;
+      const thousand = Math.floor(remLakh / 1000);
+      const remThousand = remLakh % 1000;
+
+      if (crore) parts.push(`${integerToWordsIndian(String(crore), false)} ${crore === 1 ? 'Crore' : 'Crores'}`);
+      if (lakh) parts.push(`${twoDigitsToWords(lakh)} ${lakh === 1 ? 'Lakh' : 'Lakhs'}`);
+      if (thousand) parts.push(`${twoDigitsToWords(thousand)} Thousand`);
+      if (remThousand) parts.push(threeDigitsToWords(remThousand, useAnd && parts.length > 0));
+
+      return parts.join(' ').trim();
+    }
+
+    function applyCase(str, mode) {
+      if (!str) return '';
+      if (mode === 'upper') return str.toUpperCase();
+      if (mode === 'lower') return str.toLowerCase();
+      if (mode === 'sentence') return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+      return str.replace(/\b\w+/g, w => (w.toLowerCase() === 'and' ? 'and' : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()));
+    }
+
+    function formatGroupedNumber(intPart, system) {
+      const clean = String(intPart || '0').replace(/^0+/, '') || '0';
+      if (system === 'indian' && clean.length > 3) {
+        const last3 = clean.slice(-3);
+        const rest = clean.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+        return `${rest},${last3}`;
+      }
+      return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function parseNumberInput(raw) {
+      const s = String(raw ?? '').trim().replace(/,/g, '');
+      if (!s || s === '-' || s === '+' || s === '.') {
+        return { valid: false, negative: false, intPart: '0', hasPoint: false, fracPart: '' };
+      }
+      const dotIdx = s.indexOf('.');
+      const hasPoint = dotIdx !== -1;
+      const rawInt = hasPoint ? s.slice(0, dotIdx) : s;
+      const rawFrac = hasPoint ? s.slice(dotIdx + 1) : '';
+
+      if (!/^[+-]?\d*$/.test(rawInt) || !/^\d*$/.test(rawFrac)) {
+        return { valid: false, negative: false, intPart: '0', hasPoint: false, fracPart: '' };
+      }
+      const negative = rawInt.startsWith('-');
+      const digitsOnlyInt = rawInt.replace(/^[+-]/, '');
+      if (!digitsOnlyInt && !rawFrac) {
+        return { valid: false, negative: false, intPart: '0', hasPoint: false, fracPart: '' };
+      }
+      return {
+        valid: true,
+        negative,
+        intPart: digitsOnlyInt.replace(/^0+/, '') || '0',
+        hasPoint,
+        fracPart: rawFrac
+      };
+    }
+
+    function convertToWords() {
+      const parsed = parseNumberInput(state.rawValue);
+      if (!parsed.valid) {
+        return { valid: false, words: '', formatted: '', error: 'Enter a valid number (e.g. 12345 or 99.50).' };
+      }
+
+      const wordsFn = state.system === 'indian' ? integerToWordsIndian : integerToWordsIntl;
+      const prefix = parsed.negative ? 'Minus ' : '';
+      const useCur = Boolean(state.currencyEnabled);
+      const majorUnit = useCur ? (state.majorUnit || '').trim() : '';
+      const minorUnit = useCur ? (state.minorUnit || '').trim() : '';
+      const symbol = useCur ? (state.symbol || '').trim() : '';
+
+      const intWords = wordsFn(parsed.intPart, state.includeAnd);
+      let result = majorUnit ? `${prefix}${intWords} ${majorUnit}` : `${prefix}${intWords}`;
+
+      if (parsed.hasPoint) {
+        if (useCur) {
+          if (parsed.fracPart.length > 0) {
+            const fracWords = wordsFn(parsed.fracPart, false);
+            result += minorUnit ? ` ${fracWords} ${minorUnit}` : ` ${fracWords}`;
+          }
+        } else {
+          result += ' Point';
+          if (parsed.fracPart.length > 0) {
+            result += ` ${wordsFn(parsed.fracPart, false)}`;
+          }
+        }
+      }
+
+      const groupedInt = formatGroupedNumber(parsed.intPart, state.system);
+      const symPrefix = symbol ? `${symbol} ` : '';
+      const formatted = `${parsed.negative ? '-' : ''}${symPrefix}${groupedInt}${parsed.hasPoint ? '.' + parsed.fracPart : ''}`;
+
+      return { valid: true, words: applyCase(result, state.caseMode), formatted, error: '' };
+    }
+
+    function updateOutput() {
+      const res = convertToWords();
+      $('statusBadgeSlot').innerHTML = '';
+      $('statsSlot').innerHTML = '';
+      $('formattedNumNote').textContent = '';
+
+      if (!res.valid) {
+        UILib.createBadge($('statusBadgeSlot'), { text: 'Invalid Input', variant: 'danger' });
+        $('wordsBox').textContent = res.error;
+        return;
+      }
+
+      UILib.createBadge($('statusBadgeSlot'), { text: 'Converted', variant: 'success' });
+      [
+        { text: state.system === 'indian' ? 'Lakh / Crore' : 'International', variant: 'primary' },
+        { text: `Words: ${res.words.trim().split(/\s+/).length}`, variant: 'success' }
+      ].forEach(b => UILib.createBadge($('statsSlot'), b));
+
+      $('wordsBox').textContent = res.words;
+      $('formattedNumNote').textContent = `Formatted: ${res.formatted}`;
+    }
+
+    function buildControls() {
+      const root = $('controlsRoot');
+      root.innerHTML = '';
+
+      const card = el('div', 'box-card');
+      card.appendChild(el('span', 'section-label', '🔢 Number & Formatting'));
+
+      const numSlot = el('div');
+      const row1 = el('div', 'row-2');
+      const [sysCol, caseCol] = [el('div'), el('div')];
+      row1.append(sysCol, caseCol);
+
+      const curCheckSlot = el('div');
+      const curRow = el('div', 'row-2');
+      const [majorCol, minorCol] = [el('div'), el('div')];
+      curRow.append(majorCol, minorCol);
+      const symCol = el('div');
+      const andSlot = el('div');
+
+      card.append(numSlot, row1, curCheckSlot, curRow, symCol, andSlot);
+      root.appendChild(card);
+
+      bindInput(numSlot, {
+        label: 'Number Input',
+        type: 'text',
+        placeholder: 'e.g. 125000 or 49.99',
+        value: state.rawValue
+      }, 'rawValue');
+
+      bindSelect(sysCol, 'Numbering System', SYSTEM_OPTIONS, 'system', 'international');
+      bindSelect(caseCol, 'Text Casing', CASE_OPTIONS, 'caseMode', 'title');
+
+      bindInput(majorCol, {
+        label: 'Main Unit',
+        type: 'text',
+        placeholder: 'e.g. Rupees, Dollars, Riyals...',
+        value: state.majorUnit
+      }, 'majorUnit');
+
+      bindInput(minorCol, {
+        label: 'Decimal Unit',
+        type: 'text',
+        placeholder: 'e.g. Paisa, Cents, Halalas...',
+        value: state.minorUnit
+      }, 'minorUnit');
+
+      bindInput(symCol, {
+        label: 'Currency Symbol / Code (Optional)',
+        type: 'text',
+        placeholder: 'e.g. ₨, $, SAR, AED...',
+        value: state.symbol
+      }, 'symbol');
+
+      const toggleCur = chk => {
+        curRow.style.display = chk ? '' : 'none';
+        symCol.style.display = chk ? '' : 'none';
+      };
+      toggleCur(Boolean(state.currencyEnabled));
+
+      bindCheckbox(
+        curCheckSlot,
+        'Enable Currency Controls (Main Unit, Decimal Unit & Symbol)',
+        'currencyEnabled',
+        toggleCur
+      );
+
+      bindCheckbox(
+        andSlot,
+        'Include "and" before tens/units (e.g. One Hundred and Twenty)',
+        'includeAnd'
+      );
+    }
+
+    function buildHeaderAndActions() {
+      $('brandAvatar').innerHTML = '';
+      UILib.createAvatar($('brandAvatar'), { name: 'Num Words', size: '2.5rem' });
+
+      const headerActions = $('headerActions');
+      headerActions.innerHTML = '';
+      const [tplWrap, resetWrap] = [el('div'), el('div')];
+      headerActions.append(tplWrap, resetWrap);
+
+      UILib.createSelect(tplWrap, {
+        label: '',
+        options: [
+          { label: 'Examples…', value: '' },
+          { label: '🔢 123,456.78 Plain', value: 'standard' },
+          { label: '🇵🇰 25.75 Lakh PKR', value: 'pkr_cheque' },
+          { label: '💵 $48,920.25 USD', value: 'usd_invoice' },
+          { label: '🇦🇪 15,450.75 AED', value: 'aed_custom' }
+        ],
+        value: '',
+        searchable: false,
+        showClear: false,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          state = structuredClone(PRESETS[val]);
+          buildControls();
+          updateOutput();
+          UILib.toast({ title: 'Example Loaded', message: val.replace('_', ' ').toUpperCase(), type: 'info', duration: 2000 });
+          buildHeaderAndActions();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: 'Reset',
+        variant: 'outline',
+        onClick: () => {
+          state = structuredClone(PRESETS.standard);
+          buildControls();
+          updateOutput();
+          UILib.toast({ title: 'Reset Complete', message: 'Converter reset.', type: 'success', duration: 2000 });
+        }
+      });
+
+      const resultActions = $('resultActions');
+      resultActions.innerHTML = '';
+      const [copyWrap, clearNumWrap] = [el('div'), el('div')];
+      resultActions.append(copyWrap, clearNumWrap);
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy Words',
+        variant: 'primary',
+        onClick: async () => {
+          const res = convertToWords();
+          if (!res.valid) return;
+          try {
+            await navigator.clipboard.writeText(res.words);
+            UILib.toast({ title: 'Copied', message: 'Words copied to clipboard.', type: 'success', duration: 2200 });
+          } catch (_) {
+            UILib.toast({ title: 'Copy Failed', message: 'Copy manually from output box.', type: 'error', duration: 2500 });
+          }
+        }
+      });
+
+      UILib.createButton(clearNumWrap, {
+        label: '🧹 Clear Input',
+        variant: 'outline',
+        onClick: () => {
+          state.rawValue = '';
+          buildControls();
+          updateOutput();
+        }
+      });
+    }
+
+    buildHeaderAndActions();
+    buildControls();
+    updateOutput();
+  </script>
+</body>
+</html>
+

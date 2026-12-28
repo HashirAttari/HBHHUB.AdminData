@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loan Calculator Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); display: flex; flex-direction: column; }
+    .app-header { border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 0.9rem 1.5rem; display: flex; justify-content: center; }
+    .header-inner { width: 100%; max-width: 1440px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+    .header-actions > * { flex-shrink: 0; white-space: nowrap; }
+    .container { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem; flex: 1; display: flex; flex-direction: column; gap: 1.25rem; }
+    .toolbar-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 1rem 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; align-items: end; }
+    .workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; flex: 1; align-items: stretch; }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .header-inner { justify-content: center; } }
+    .pane { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; min-height: 560px; }
+    .pane-header { padding: 0.75rem 1rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.35); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; flex-shrink: 0; }
+    .pane-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+    .pane-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+    .pane-body { flex: 1; padding: 1.2rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; background: hsl(var(--background) / 0.35); }
+    .pane-footer { padding: 0.55rem 1rem; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.25); font-size: 0.78rem; color: hsl(var(--muted-foreground)); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; flex-shrink: 0; }
+
+    /* Summary KPI Cards */
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; }
+    .stat-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+    .stat-card.highlight { border-color: hsl(var(--primary) / 0.6); background: hsl(var(--primary) / 0.07); }
+    .stat-lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: hsl(var(--muted-foreground)); font-weight: 600; white-space: nowrap; }
+    .stat-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 1.2rem; font-weight: 700; color: hsl(var(--foreground)); word-break: break-all; overflow-wrap: anywhere; line-height: 1.25; }
+    .stat-card.highlight .stat-val { color: hsl(var(--primary)); }
+
+    /* Polished Schedule Sheet / Receipt */
+    .receipt-sheet {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      box-shadow: 0 4px 16px -4px hsl(var(--foreground) / 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .receipt-head {
+      background: hsl(var(--muted) / 0.45);
+      border-bottom: 1px dashed hsl(var(--border));
+      padding: 0.85rem 1.1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .receipt-head-title { font-weight: 700; font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; color: hsl(var(--foreground)); }
+    .receipt-head-meta { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
+    .receipt-body {
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      font-size: 0.85rem;
+    }
+    .receipt-lbl {
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: hsl(var(--muted-foreground));
+      font-weight: 500;
+    }
+    .receipt-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+      color: hsl(var(--foreground));
+      text-align: right;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .receipt-divider {
+      border-top: 1px dashed hsl(var(--border));
+      margin: 0.25rem 0;
+    }
+    .receipt-row.receipt-total .receipt-lbl {
+      color: hsl(var(--foreground));
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .receipt-row.receipt-total .receipt-num {
+      color: hsl(var(--primary));
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .receipt-foot {
+      border-top: 1px dashed hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      padding: 0.6rem 1.1rem;
+      text-align: center;
+      font-size: 0.74rem;
+      color: hsl(var(--muted-foreground));
+      letter-spacing: 0.03em;
+    }
+    #alertBox:empty { display: none; }
+
+    /* Print Styling */
+    @media print {
+      @page { size: auto; margin: 10mm; }
+      body { background: #fff !important; color: #000 !important; }
+      header, .app-header, .container > *:not(.workspace), .pane:first-child, .pane-header, .pane-footer, #alertBox { display: none !important; }
+      .workspace { display: block !important; }
+      .workspace > .pane:last-child { border: none !important; background: #fff !important; height: auto !important; max-height: none !important; box-shadow: none !important; }
+      .workspace > .pane:last-child .pane-body > .summary-grid { display: none !important; }
+      #printableReceipt {
+        display: flex !important;
+        position: relative !important;
+        width: 100% !important;
+        max-width: 420px !important;
+        margin: 0 auto !important;
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        color: #000 !important;
+      }
+      #printableReceipt .receipt-head { background: #f4f4f4 !important; border-bottom: 1px dashed #999 !important; }
+      #printableReceipt .receipt-head-title, #printableReceipt .receipt-head-meta, #printableReceipt .receipt-lbl, #printableReceipt .receipt-num, #printableReceipt .receipt-foot { color: #000 !important; visibility: visible !important; }
+      #printableReceipt .receipt-divider { border-top: 1px dashed #999 !important; }
+      #printableReceipt .receipt-row.receipt-total .receipt-num { color: #000 !important; font-weight: 800 !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Loan Calculator Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="toolbarControls"></section>
+
+    <section class="workspace">
+      <!-- Left Pane: Loan Configuration -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Loan Parameters</span>
+            <span id="calcBadge"></span>
+          </div>
+          <div class="pane-actions" id="leftActions"></div>
+        </div>
+        <div class="pane-body" id="configBody"></div>
+        <div class="pane-footer">
+          <span id="leftFooterInfo">Amortization calculated monthly</span>
+          <span id="effectiveRateText">Fixed Interest Schedule</span>
+        </div>
+      </div>
+
+      <!-- Right Pane: Summary & Amortization Receipt -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Payment Summary & Schedule</span>
+            <span id="termBadge"></span>
+          </div>
+          <div class="pane-actions" id="rightActions"></div>
+        </div>
+        <div class="pane-body">
+          <div class="summary-grid">
+            <div class="stat-card highlight">
+              <span class="stat-lbl">Monthly Payment</span>
+              <span id="valMonthly" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card highlight">
+              <span class="stat-lbl">Total Interest</span>
+              <span id="valTotalInterest" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-lbl">Total Repayment</span>
+              <span id="valTotalPayment" class="stat-val">0.00</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-lbl">Payoff Term</span>
+              <span id="valPayoffTerm" class="stat-val">0 Mos</span>
+            </div>
+          </div>
+
+          <div class="receipt-sheet" id="printableReceipt">
+            <div class="receipt-head">
+              <span class="receipt-head-title">Amortization Summary</span>
+              <span class="receipt-head-meta" id="receiptMeta">STANDARD LOAN</span>
+            </div>
+            <div class="receipt-body" id="receiptPreview"></div>
+            <div class="receipt-foot" id="receiptFooterNote">Equal Monthly Installments · Verified Schedule</div>
+          </div>
+        </div>
+        <div class="pane-footer">
+          <span id="rightFooterStats">Principal & Interest</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      principal: 250000,
+      annualRate: 6.5,
+      termYears: 30,
+      paymentFrequency: 'monthly', // 'monthly' | 'biweekly'
+      receiptPlainText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function fmt(num) {
+      const safe = Number.isFinite(num) ? num : 0;
+      return safe.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function calculate() {
+      const P = Math.max(0, parseFloat(state.principal) || 0);
+      const annualR = Math.max(0, parseFloat(state.annualRate) || 0);
+      const years = Math.max(0.1, parseFloat(state.termYears) || 1);
+
+      let paymentsPerYear = state.paymentFrequency === 'biweekly' ? 26 : 12;
+      let totalPayments = Math.round(years * paymentsPerYear);
+      let r = (annualR / 100) / paymentsPerYear;
+
+      let payment = 0;
+      let totalPayment = 0;
+      let totalInterest = 0;
+
+      if (P === 0 || totalPayments === 0) {
+        payment = 0;
+        totalPayment = 0;
+        totalInterest = 0;
+      } else if (r === 0) {
+        payment = P / totalPayments;
+        totalPayment = P;
+        totalInterest = 0;
+      } else {
+        payment = P * (r * Math.pow(1 + r, totalPayments)) / (Math.pow(1 + r, totalPayments) - 1);
+        totalPayment = payment * totalPayments;
+        totalInterest = Math.max(0, totalPayment - P);
+      }
+
+      $('valMonthly').textContent = fmt(payment);
+      $('valTotalInterest').textContent = fmt(totalInterest);
+      $('valTotalPayment').textContent = fmt(totalPayment);
+      $('valPayoffTerm').textContent = `${totalPayments} ${state.paymentFrequency === 'biweekly' ? 'Bi-Weeks' : 'Months'}`;
+
+      $('calcBadge').innerHTML = '';
+      UILib.createBadge($('calcBadge'), { text: 'Active', variant: 'secondary' });
+
+      $('termBadge').innerHTML = '';
+      UILib.createBadge($('termBadge'), { text: `${years} ${years === 1 ? 'Year' : 'Years'}`, variant: 'success' });
+
+      $('receiptMeta').textContent = `${totalPayments} PAYMENTS`;
+      $('receiptFooterNote').textContent = `${state.paymentFrequency === 'biweekly' ? 'Bi-Weekly' : 'Monthly'} Amortization · Fixed APR`;
+
+      $('leftFooterInfo').textContent = `Loan term: ${years} years (${totalPayments} installments)`;
+      $('effectiveRateText').textContent = `Rate: ${annualR}% APR (${state.paymentFrequency})`;
+      $('rightFooterStats').textContent = `${state.paymentFrequency === 'biweekly' ? '26 payments/yr' : '12 payments/yr'} · Fixed Interest`;
+      $('statusText').textContent = 'Calculation updated successfully';
+
+      const rows = [
+        ['Principal Loan Amount', fmt(P)],
+        ['Interest Rate (APR)', `${annualR.toFixed(2)}%`],
+        ['Loan Term', `${years} Years (${totalPayments} periods)`],
+        ['---'],
+        [`Installment (${state.paymentFrequency === 'biweekly' ? 'Bi-Weekly' : 'Monthly'})`, fmt(payment), true],
+        ['Total Interest Payable', fmt(totalInterest)],
+        ['Total Overall Repayment', fmt(totalPayment), true]
+      ];
+
+      $('receiptPreview').innerHTML = rows.map(r => {
+        if (r[0] === '---') return `<div class="receipt-divider"></div>`;
+        return `<div class="receipt-row ${r[2] ? 'receipt-total' : ''}"><span class="receipt-lbl">${r[0]}</span><span class="receipt-num">${r[1]}</span></div>`;
+      }).join('');
+
+      state.receiptPlainText = [
+        '=== LOAN AMORTIZATION SCHEDULE ===',
+        `Principal Amount:    ${fmt(P)}`,
+        `Interest Rate (APR): ${annualR.toFixed(2)}%`,
+        `Loan Term:           ${years} Years`,
+        `Payment Frequency:   ${state.paymentFrequency.toUpperCase()}`,
+        '-----------------------------------',
+        `Installment Payment: ${fmt(payment)}`,
+        `Total Interest:      ${fmt(totalInterest)}`,
+        `Total Repayment:     ${fmt(totalPayment)}`
+      ].join('\n');
+    }
+
+    function buildUI() {
+      $('headerControls').innerHTML = '';
+      $('toolbarControls').innerHTML = '';
+      $('configBody').innerHTML = '';
+      $('leftActions').innerHTML = '';
+      $('rightActions').innerHTML = '';
+
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: 'LOAN STUDIO', variant: 'primary' });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample Mortgage',
+        variant: 'outline',
+        onClick: () => {
+          Object.assign(state, { principal: 350000, annualRate: 6.25, termYears: 30, paymentFrequency: 'monthly' });
+          buildUI();
+          calculate();
+          UILib.toast({ title: 'Sample Loaded', message: 'Standard mortgage sample loaded.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Calculator',
+            message: 'Reset loan amount, interest rate, and term to defaults?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, { principal: 250000, annualRate: 6.5, termYears: 30, paymentFrequency: 'monthly' });
+              buildUI();
+              calculate();
+            }
+          });
+        }
+      });
+
+      UILib.createSelect($('toolbarControls'), {
+        label: 'Payment Frequency',
+        options: [
+          { label: 'Monthly (12x / year)', value: 'monthly' },
+          { label: 'Bi-Weekly (26x / year)', value: 'biweekly' }
+        ],
+        value: state.paymentFrequency,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => { state.paymentFrequency = val || 'monthly'; calculate(); }
+      });
+
+      const body = $('configBody');
+
+      UILib.createInput(body, {
+        label: 'Loan Principal Amount',
+        type: 'number',
+        value: String(state.principal),
+        placeholder: '250000',
+        onChange: (val) => { state.principal = parseFloat(val) || 0; calculate(); }
+      });
+
+      UILib.createInput(body, {
+        label: 'Annual Interest Rate (APR %)',
+        type: 'number',
+        value: String(state.annualRate),
+        placeholder: '6.5',
+        onChange: (val) => { state.annualRate = parseFloat(val) || 0; calculate(); }
+      });
+
+      UILib.createInput(body, {
+        label: 'Loan Term (Years)',
+        type: 'number',
+        value: String(state.termYears),
+        placeholder: '30',
+        onChange: (val) => { state.termYears = parseFloat(val) || 1; calculate(); }
+      });
+
+      // Quick Term Presets
+      const presetWrap = document.createElement('div');
+      presetWrap.style.display = 'flex';
+      presetWrap.style.flexDirection = 'column';
+      presetWrap.style.gap = '0.4rem';
+      const presetLbl = document.createElement('span');
+      presetLbl.style.fontSize = '0.82rem';
+      presetLbl.style.fontWeight = '600';
+      presetLbl.textContent = 'Quick Term Presets';
+      const presetRow = document.createElement('div');
+      presetRow.style.display = 'flex';
+      presetRow.style.flexWrap = 'wrap';
+      presetRow.style.gap = '0.45rem';
+      [5, 10, 15, 20, 25, 30].forEach(yrs => {
+        UILib.createButton(presetRow, {
+          label: `${yrs} Yr`,
+          variant: Number(state.termYears) === yrs ? 'primary' : 'outline',
+          size: 'sm',
+          onClick: () => {
+            state.termYears = yrs;
+            buildUI();
+            calculate();
+          }
+        });
+      });
+      presetWrap.appendChild(presetLbl);
+      presetWrap.appendChild(presetRow);
+      body.appendChild(presetWrap);
+
+      UILib.createButton($('leftActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => {
+          state.principal = 0;
+          buildUI();
+          calculate();
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          await navigator.clipboard.writeText(state.receiptPlainText);
+          UILib.toast({ title: 'Copied', message: 'Amortization schedule copied to clipboard.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Print',
+        variant: 'outline',
+        onClick: () => {
+          window.print();
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          UILib.promptDownload({
+            title: 'Download Amortization Schedule',
+            defaultName: 'loan-schedule.txt',
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.receiptPlainText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || 'loan-schedule.txt';
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 1800 });
+            }
+          });
+        }
+      });
+    }
+
+    buildUI();
+    calculate();
+  </script>
+</body>
+</html>

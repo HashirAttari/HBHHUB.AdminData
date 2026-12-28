@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API Mock & Webhook Payload Tester</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:72rem;margin:0 auto;padding:.875rem;display:flex;flex-direction:column;gap:.75rem}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.625rem}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch}
+.row-same>*{flex:1 1 11.25rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;align-items:center;width:100%}
+.btn-row>*{flex:0 1 auto;min-width:0}
+.full-drop{width:100%}
+.full-drop>*{width:100%}
+.ta{width:100%;max-height:13rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--input));background:hsl(var(--background));color:hsl(var(--foreground));font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.out-box{max-height:16rem;overflow:auto;padding:.625rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.35);font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.log-list{max-height:14rem;overflow-y:auto;display:flex;flex-direction:column;gap:.375rem}
+.log-item{padding:.5rem .625rem;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--background));display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;font:.78rem/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.pill{font-size:.75rem;padding:.125rem .375rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+.split{display:flex;flex-wrap:wrap;gap:.75rem}
+.split>.pane{flex:1 1 22.5rem;min-width:0;display:flex;flex-direction:column;gap:.5rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div><h1 class="title">🔌 API Mock & Webhook Payload Tester</h1><div class="sub">Simulate mock endpoints & webhooks, inspect live responses, logs & export snippets</div></div>
+      <div id="badge-slot"></div>
+    </div>
+    <div id="row-inputs"></div>
+    <div id="row-selects"></div>
+    <div id="row-sliders"></div>
+    <div id="row-tags"></div>
+    <div id="row-switches"></div>
+    <div id="row-btns"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd"><span class="sub">Mock Response Body / Webhook Template</span></div>
+      <div id="resp-drop-slot" class="full-drop"></div>
+      <textarea id="mock-ta" class="ta" spellcheck="false"></textarea>
+      <div class="hd"><span class="sub">Incoming Test Payload (Request / Webhook)</span></div>
+      <div id="req-drop-slot" class="full-drop"></div>
+      <textarea id="req-ta" class="ta" spellcheck="false"></textarea>
+    </div>
+    <div class="card pane">
+      <div class="hd"><span class="sub">Simulated Response Output</span><span id="resp-meta" class="pill">Idle</span></div>
+      <div id="resp-btns"></div>
+      <pre id="resp-pre" class="out-box">Click "Test Request" or "Fire Webhook" to see the simulated response here.</pre>
+      <div class="hd"><span class="sub">Generated Code Snippet</span></div>
+      <div id="snip-select"></div>
+      <div id="snip-btns"></div>
+      <pre id="out-pre" class="out-box"></pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd"><span class="sub">Execution & Webhook Log</span><span id="log-stat" class="pill">0 events</span></div>
+    <div id="alert-slot"></div>
+    <div id="log-list" class="log-list"></div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const SAMPLE_MOCK=JSON.stringify({id:'evt_9821',status:'delivered',receivedAt:'{{timestamp}}',echo:'{{payload}}'},null,2);
+const SAMPLE_REQ=JSON.stringify({event:'payment.succeeded',amount:4900,currency:'usd',customer:'cus_live_42'},null,2);
+
+const S={
+  method:'POST',path:'/api/v1/webhooks/stripe',statusCode:200,delayMs:250,
+  reqHeaders:['Content-Type: application/json','X-Webhook-Signature: sha256=demo'],
+  snipFmt:'curl',wrapEnvelope:true,includeHeaders:true,
+  logs:[]
+};
+
+function tryJson(str){
+  try{return JSON.parse(str);}catch(_){return str;}
+}
+
+function buildFilledResponse(){
+  const rawMock=$('mock-ta').value,rawReq=$('req-ta').value;
+  let reqObj=tryJson(rawReq);
+  const reqStr=typeof reqObj==='object'&&reqObj!==null?JSON.stringify(reqObj):rawReq;
+  let filled=rawMock.replace(/\{\{timestamp\}\}/g,new Date().toISOString());
+  if(filled.includes('"{{payload}}"')){
+    filled=filled.replace('"{{payload}}"',typeof reqObj==='object'&&reqObj!==null?reqStr:JSON.stringify(rawReq));
+  }else{
+    filled=filled.replace(/\{\{payload\}\}/g,reqStr.replace(/"/g,'\\"'));
+  }
+  const data=tryJson(filled);
+  return S.wrapEnvelope
+    ?{ok:S.statusCode<400,status:S.statusCode,method:S.method,path:S.path,timestamp:new Date().toISOString(),data}
+    :data;
+}
+
+function renderOut(){
+  const rawReq=$('req-ta').value;
+  const filled=buildFilledResponse();
+  const filledText=typeof filled==='string'?filled:JSON.stringify(filled,null,2);
+  const hdrLines=S.reqHeaders.map(h=>{
+    const idx=h.indexOf(':');
+    return idx===-1?[h.trim(),'']:[h.slice(0,idx).trim(),h.slice(idx+1).trim()];
+  }).filter(([k])=>k);
+
+  if(S.snipFmt==='curl'){
+    const hPart=hdrLines.map(([k,v])=>`  -H '${k}: ${v}'`).join(' \\\n');
+    const bodyPart=S.method==='GET'?'':` \\\n  -d '${rawReq.replace(/'/g,"'\\''")}'`;
+    $('out-pre').textContent=`curl -X ${S.method} 'https://mock.local${S.path}'${hPart?` \\\n${hPart}`:''}${bodyPart}`;
+  }else if(S.snipFmt==='fetch'){
+    const hObj=Object.fromEntries(hdrLines);
+    const opts={method:S.method};
+    if(S.includeHeaders&&Object.keys(hObj).length)opts.headers=hObj;
+    if(S.method!=='GET')opts.body='__BODY__';
+    const txt=JSON.stringify(opts,null,2).replace('"__BODY__"',`JSON.stringify(${rawReq.trim()||'{}'})`);
+    $('out-pre').textContent=`await fetch("https://mock.local${S.path}", ${txt});`;
+  }else if(S.snipFmt==='express'){
+    $('out-pre').textContent=`app.${S.method.toLowerCase()}("${S.path}", (req, res) => {\n  setTimeout(() => {\n    res.status(${S.statusCode}).json(${filledText});\n  }, ${S.delayMs});\n});`;
+  }else{
+    $('out-pre').textContent=filledText;
+  }
+}
+
+function pushLog(type,msg){
+  S.logs.unshift({ts:new Date().toLocaleTimeString(),type,msg});
+  if(S.logs.length>40)S.logs.pop();
+  renderLogs();
+}
+
+function renderLogs(){
+  $('log-stat').textContent=`${S.logs.length} event(s)`;
+  const box=$('log-list');
+  box.innerHTML='';
+  if(!S.logs.length){
+    const d=document.createElement('div');d.className='sub';d.textContent='No test runs yet. Click Test Request or Fire Webhook.';
+    box.append(d);return;
+  }
+  S.logs.forEach(item=>{
+    const row=document.createElement('div');row.className='log-item';
+    const left=document.createElement('span');left.textContent=`[${item.ts}] ${item.msg}`;
+    const pill=document.createElement('span');pill.className='pill';pill.textContent=item.type.toUpperCase();
+    row.append(left,pill);box.append(row);
+  });
+}
+
+async function runSimulation(kind){
+  $('alert-slot').innerHTML='';
+  $('badge-slot').innerHTML='';
+  $('resp-meta').textContent=`Running (${S.delayMs}ms)...`;
+  UILib.createBadge($('badge-slot'),{text:`Simulating (${S.delayMs}ms)...`,variant:'primary'});
+  const t0=performance.now();
+  await new Promise(r=>setTimeout(r,S.delayMs));
+  const elapsed=Math.round(performance.now()-t0);
+
+  let reqValid=true;
+  if($('req-ta').value.trim()){
+    try{JSON.parse($('req-ta').value);}catch(_){reqValid=false;}
+  }
+  const respPayload=buildFilledResponse();
+  $('resp-pre').textContent=typeof respPayload==='string'?respPayload:JSON.stringify(respPayload,null,2);
+  $('resp-meta').textContent=`HTTP ${S.statusCode} · ${elapsed}ms`;
+
+  const ok=S.statusCode<400&&reqValid;
+  $('badge-slot').innerHTML='';
+  UILib.createBadge($('badge-slot'),{
+    text:ok?`HTTP ${S.statusCode} OK`:`HTTP ${S.statusCode} Issue`,
+    variant:ok?'success':'danger'
+  });
+
+  if(!reqValid){
+    UILib.createAlert($('alert-slot'),{title:'Invalid Payload JSON',message:'Payload was sent as raw text because JSON parsing failed.',type:'warning'});
+  }else if(S.statusCode>=400){
+    UILib.createAlert($('alert-slot'),{title:`Simulated Error ${S.statusCode}`,message:`Endpoint ${S.path} responded with status ${S.statusCode}.`,type:'danger'});
+  }else{
+    UILib.createAlert($('alert-slot'),{title:`${kind} Succeeded`,message:`${S.method} ${S.path} → ${S.statusCode} in ${elapsed}ms.`,type:'success'});
+  }
+  pushLog(ok?'success':'error',`${kind}: ${S.method} ${S.path} -> ${S.statusCode} (${elapsed}ms)`);
+  renderOut();
+}
+
+function loadFileTo(file,targetId){
+  if(!file)return;
+  const r=new FileReader();
+  r.onload=()=>{$(targetId).value=String(r.result||'');renderOut();};
+  r.readAsText(file);
+}
+
+function buildControls(){
+  const rIn=$('row-inputs'),rSl=$('row-selects'),rSd=$('row-sliders'),rTg=$('row-tags'),rSw=$('row-switches'),rBt=$('row-btns'),rpBt=$('resp-btns'),sSl=$('snip-select'),sBt=$('snip-btns'),respDrp=$('resp-drop-slot'),reqDrp=$('req-drop-slot');
+  [rIn,rSl,rSd,rTg,rSw,rBt,rpBt,sSl,sBt,respDrp,reqDrp].forEach(n=>n.innerHTML='');
+
+  const inRow=document.createElement('div');inRow.className='row-same';rIn.append(inRow);
+  const i1=document.createElement('div'),i2=document.createElement('div');inRow.append(i1,i2);
+  UILib.createInput(i1,{label:'Endpoint Path',placeholder:'/api/v1/webhook',value:S.path,showClear:true,onChange:v=>{S.path=v||'/';renderOut();}});
+  UILib.createInput(i2,{label:'Response Status Code',placeholder:'200',value:String(S.statusCode),onChange:v=>{const n=parseInt(v,10);if(!Number.isNaN(n)&&n>=100&&n<=599){S.statusCode=n;renderOut();}}});
+
+  const slRow=document.createElement('div');slRow.className='row-same';rSl.append(slRow);
+  const s1=document.createElement('div');slRow.append(s1);
+  UILib.createSelect(s1,{
+    label:'HTTP Method',searchable:false,showClear:false,value:S.method,
+    options:['GET','POST','PUT','PATCH','DELETE'].map(m=>({label:m,value:m})),
+    onChange:v=>{if(v){S.method=v;renderOut();}}
+  });
+
+  const sdRow=document.createElement('div');sdRow.className='row-same';rSd.append(sdRow);
+  const d1=document.createElement('div');sdRow.append(d1);
+  UILib.createSlider(d1,{label:'Simulated Latency',min:0,max:2000,step:50,value:S.delayMs,suffix:' ms',onChange:v=>{S.delayMs=v;renderOut();}});
+
+  const tgRow=document.createElement('div');tgRow.className='row-same';rTg.append(tgRow);
+  const t1=document.createElement('div');tgRow.append(t1);
+  UILib.createTagInput(t1,{label:'Headers (Key: Value)',tags:S.reqHeaders,placeholder:'Add header & Enter...',onChange:t=>{S.reqHeaders=t;renderOut();}});
+
+  const swRow=document.createElement('div');swRow.className='row-same';rSw.append(swRow);
+  const w1=document.createElement('div'),w2=document.createElement('div');swRow.append(w1,w2);
+  UILib.createSwitch(w1,{label:'Wrap Response Envelope',checked:S.wrapEnvelope,onChange:v=>{S.wrapEnvelope=v;renderOut();}});
+  UILib.createSwitch(w2,{label:'Include Headers in Fetch',checked:S.includeHeaders,onChange:v=>{S.includeHeaders=v;renderOut();}});
+
+  const btRow=document.createElement('div');btRow.className='btn-row';rBt.append(btRow);
+  const b1=document.createElement('div'),b2=document.createElement('div'),b3=document.createElement('div');btRow.append(b1,b2,b3);
+  UILib.createButton(b1,{label:'▶ Test Request',variant:'primary',onClick:()=>runSimulation('Mock Request')});
+  UILib.createButton(b2,{label:'📨 Fire Webhook',variant:'secondary',onClick:()=>runSimulation('Webhook Event')});
+  UILib.createButton(b3,{label:'↺ Reset',variant:'outline',onClick:()=>{
+    Object.assign(S,{method:'POST',path:'/api/v1/webhooks/stripe',statusCode:200,delayMs:250,reqHeaders:['Content-Type: application/json','X-Webhook-Signature: sha256=demo'],snipFmt:'curl',wrapEnvelope:true,includeHeaders:true,logs:[]});
+    $('mock-ta').value=SAMPLE_MOCK;$('req-ta').value=SAMPLE_REQ;$('alert-slot').innerHTML='';
+    $('resp-pre').textContent='Click "Test Request" or "Fire Webhook" to see the simulated response here.';
+    $('resp-meta').textContent='Idle';
+    buildControls();renderOut();renderLogs();
+    UILib.toast({title:'Reset',message:'Restored defaults.',type:'info',duration:1500});
+  }});
+
+  const rpbRow=document.createElement('div');rpbRow.className='btn-row';rpBt.append(rpbRow);
+  const rcBtn=document.createElement('div'),rdBtn=document.createElement('div');rpbRow.append(rcBtn,rdBtn);
+  UILib.createButton(rcBtn,{label:'📋 Copy Response',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('resp-pre').textContent);
+    UILib.toast({title:'Copied',message:'Response copied.',type:'success',duration:1500});
+  }});
+  UILib.createButton(rdBtn,{label:'⬇ Save Response',variant:'outline',onClick:()=>{
+    UILib.promptDownload({
+      title:'Save Simulated Response',
+      defaultName:'mock-response.json',
+      onConfirm:name=>{
+        const blob=new Blob([$('resp-pre').textContent],{type:'application/json;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+      }
+    });
+  }});
+
+  const esRow=document.createElement('div');esRow.className='row-same';sSl.append(esRow);
+  const es1=document.createElement('div');esRow.append(es1);
+  UILib.createSelect(es1,{
+    label:'Snippet / Preview Format',searchable:false,showClear:false,value:S.snipFmt,
+    options:[
+      {label:'cURL Command',value:'curl'},
+      {label:'JavaScript fetch()',value:'fetch'},
+      {label:'Express Route Handler',value:'express'},
+      {label:'JSON Response Body',value:'json'}
+    ],
+    onChange:v=>{if(v){S.snipFmt=v;renderOut();}}
+  });
+
+  const ebRow=document.createElement('div');ebRow.className='btn-row';sBt.append(ebRow);
+  const cBtn=document.createElement('div'),dBtn=document.createElement('div');ebRow.append(cBtn,dBtn);
+  UILib.createButton(cBtn,{label:'📋 Copy Snippet',variant:'secondary',onClick:()=>{
+    navigator.clipboard?.writeText($('out-pre').textContent);
+    UILib.toast({title:'Copied',message:'Snippet copied.',type:'success',duration:1500});
+  }});
+  UILib.createButton(dBtn,{label:'⬇ Export Snippet',variant:'primary',onClick:()=>{
+    const ext=S.snipFmt==='curl'?'sh':S.snipFmt==='json'?'json':'js';
+    UILib.promptDownload({
+      title:'Save Snippet',
+      defaultName:`mock-snippet.${ext}`,
+      onConfirm:name=>{
+        const blob=new Blob([$('out-pre').textContent],{type:'text/plain;charset=utf-8'});
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),500);
+        UILib.toast({title:'Saved',message:name,type:'success',duration:1800});
+      }
+    });
+  }});
+
+  UILib.createFileDropzone(respDrp,{
+    accept:'.json,.txt',placeholder:'Load response JSON',
+    onChange:f=>loadFileTo(f,'mock-ta')
+  });
+  UILib.createFileDropzone(reqDrp,{
+    accept:'.json,.txt',placeholder:'Load payload JSON',
+    onChange:f=>loadFileTo(f,'req-ta')
+  });
+}
+
+$('mock-ta').value=SAMPLE_MOCK;
+$('req-ta').value=SAMPLE_REQ;
+$('mock-ta').addEventListener('input',renderOut);
+$('req-ta').addEventListener('input',renderOut);
+buildControls();
+UILib.createBadge($('badge-slot'),{text:'Ready',variant:'default'});
+renderOut();
+renderLogs();
+})();
+</script>
+</body>
+</html>
+

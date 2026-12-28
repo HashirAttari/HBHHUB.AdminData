@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mind Mapper</title>
+<link rel="stylesheet" href="./theme.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.45 var(--font-body, system-ui,-apple-system,Segoe UI,sans-serif)}
+.app{min-height:100vh;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px clamp(12px,3vw,30px);border-bottom:1px solid hsl(var(--border));background:hsl(var(--card));flex-wrap:wrap;box-shadow:0 3px 16px hsl(var(--foreground)/.04);z-index:2}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo{width:38px;height:38px;border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));display:grid;place-items:center;flex:none;box-shadow:0 5px 12px hsl(var(--primary)/.25)}
+.logo svg{width:22px}
+.brand-title{font-weight:780;letter-spacing:-.03em}
+.brand-sub{font-size:.76rem;color:hsl(var(--muted-foreground))}
+.toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.separator{height:25px;width:1px;background:hsl(var(--border));margin:0 2px}
+.export-slot{min-width:118px}
+.export-slot .ui-box{min-height:2.2rem;padding:0 .65rem;font-size:.82rem;font-weight:500}
+.export-slot .ui-pop{min-width:130px;right:0;left:auto}
+.workspace{display:grid;grid-template-columns:minmax(250px,295px) minmax(0,1fr);flex:1;min-height:0}
+.sidebar{padding:17px 14px;border-right:1px solid hsl(var(--border));background:hsl(var(--card));display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-width:0}
+.controls{display:grid;grid-template-columns:1fr;gap:16px;min-width:0}
+.section-title{font-size:.72rem;font-weight:780;letter-spacing:.1em;text-transform:uppercase;color:hsl(var(--muted-foreground));margin:0 0 9px}
+.field-label{font-size:.82rem;font-weight:680;display:block;margin-bottom:6px}
+.help{font-size:.77rem;color:hsl(var(--muted-foreground));margin:6px 0 0}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.actions-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px}
+.actions-grid .ui-btn{width:100%;height:2.2rem}
+.status{font-size:.78rem;min-height:18px;color:hsl(var(--muted-foreground));overflow-wrap:anywhere}
+.status.error{color:hsl(var(--destructive))}
+.status.good{color:hsl(var(--success))}
+.canvas-wrap{position:relative;min-width:0;min-height:410px;overflow:hidden;background-color:hsl(var(--background));background-image:radial-gradient(hsl(var(--border)) .8px,transparent .8px);background-size:19px 19px}
+.canvas{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y;cursor:grab}
+.canvas.dragging{cursor:grabbing}
+.map{position:relative;min-width:100%;min-height:100%;width:max-content;height:max-content;padding:170px 200px}
+.wires{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.wire{fill:none;stroke:hsl(var(--border));stroke-width:2.2;stroke-linecap:round}
+.nodes{position:relative;display:flex;align-items:center;z-index:1}
+.branch{display:flex;align-items:center;position:relative}
+.children{display:flex;flex-direction:column;gap:18px;padding:12px 0 12px 74px;position:relative}
+.children:before{content:"";position:absolute;left:0;top:calc(50% - 1px);width:38px;height:2px;background:hsl(var(--border))}
+.node{position:relative;min-width:96px;max-width:240px;padding:10px 36px 10px 13px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));box-shadow:0 5px 15px hsl(var(--foreground)/.06);cursor:pointer;user-select:none;overflow-wrap:anywhere;white-space:pre-wrap;transition:border-color .14s,box-shadow .14s,transform .14s}
+.node:hover{border-color:hsl(var(--primary)/.6);transform:translateY(-1px)}
+.node.selected{border-color:hsl(var(--primary));box-shadow:0 0 0 3px hsl(var(--primary)/.2),0 5px 15px hsl(var(--foreground)/.08)}
+.node.search-match{outline:3px solid hsl(var(--accent));outline-offset:3px}
+.node.search-current{outline:4px solid hsl(var(--primary));outline-offset:4px}
+.node.root{font-size:1.05rem;font-weight:760;padding:14px 40px 14px 18px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:hsl(var(--primary));max-width:280px}
+.node-text{outline:none;min-width:30px;white-space:pre-wrap}
+.node-text:focus{cursor:text}
+.node-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:1px solid hsl(var(--border));border-radius:calc(var(--radius)*.6);background:hsl(var(--card));color:hsl(var(--muted-foreground));display:grid;place-items:center;font-size:15px;line-height:1;padding:0;cursor:pointer}
+.node-toggle:hover{background:hsl(var(--muted));color:hsl(var(--foreground))}
+.node.root .node-toggle{background:hsl(var(--primary-foreground)/.18);color:inherit;border-color:hsl(var(--primary-foreground)/.35)}
+.node.root .node-toggle:hover{background:hsl(var(--primary-foreground)/.28)}
+.searchbar{display:flex;align-items:center;gap:6px;min-width:min(310px,42vw);max-width:400px;flex:1}
+.search-input-slot{flex:1;min-width:120px}
+.search-input-slot .ui-err{display:none}
+.search-count{min-width:42px;text-align:center;font-size:.75rem;color:hsl(var(--muted-foreground));white-space:nowrap}
+.zoom{position:absolute;bottom:14px;right:14px;display:flex;align-items:center;gap:4px;padding:5px;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);box-shadow:0 4px 14px hsl(var(--foreground)/.1);z-index:2}
+.zoom .ui-btn{padding:0 .5rem;min-height:2.2rem;font-size:.78rem}
+.zoom-label{min-width:44px;text-align:center;font-size:.78rem;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+.empty-hint{position:absolute;left:50%;bottom:17px;transform:translateX(-50%);font-size:.76rem;color:hsl(var(--muted-foreground));white-space:nowrap;pointer-events:none}
+#file{display:none}
+.canvas-wrap:fullscreen{width:100vw;height:100vh;min-height:100vh;background-color:hsl(var(--background))}
+.canvas-wrap:fullscreen .canvas{inset:0}
+.canvas-wrap:fullscreen .map{padding:175px 220px}
+@media(max-width:900px){
+ .topbar{align-items:flex-start}
+ .searchbar{order:3;max-width:none;flex-basis:100%}
+}
+@media(max-width:760px){
+ .workspace{grid-template-columns:1fr}
+ .sidebar{border-right:0;border-bottom:1px solid hsl(var(--border));padding:12px;gap:10px}
+ .sidebar .controls{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+ .sidebar .help{display:none}
+ .sidebar .section-title{margin-bottom:5px}
+ .canvas-wrap{min-height:55vh}
+ .toolbar{gap:5px}
+ .hide-mobile{display:none}
+}
+@media(max-width:480px){
+ .topbar{padding:10px}
+ .brand-sub{display:none}
+ .toolbar{width:100%;justify-content:space-between}
+ .toolbar .ui-btn{flex:1;height:2.2rem}
+ .toolbar .separator{display:none}
+ .searchbar{min-width:100%}
+ .sidebar .controls{grid-template-columns:1fr}
+ .canvas-wrap{min-height:52vh}
+ .map{padding:140px 140px}
+ .node{max-width:190px}
+ .empty-hint{font-size:.68rem}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/>
+        <path d="m9 11 6-4M9 13l6 4"/>
+      </svg>
+    </div>
+    <div><div class="brand-title">Mind Mapper</div><div class="brand-sub">Plan thoughts, connect ideas</div></div>
+  </div>
+
+  <div class="searchbar" role="search">
+    <div class="search-input-slot" id="search-slot"></div>
+    <span class="search-count" id="searchCount" aria-live="polite"></span>
+    <div id="search-nav-slot" style="display:flex;gap:4px"></div>
+  </div>
+
+  <nav class="toolbar" id="toolbar-container" aria-label="Mind map actions"></nav>
+</header>
+
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="controls">
+      <section>
+        <h2 class="section-title">Selected idea</h2>
+        <div id="f-editText"></div>
+        <p class="help">Double-click a node or edit here.</p>
+      </section>
+
+      <section>
+        <h2 class="section-title">Add ideas</h2>
+        <div class="actions-grid" id="action-buttons"></div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Appearance</h2>
+        <div class="row">
+          <div id="f-nodeColor"></div>
+          <div id="f-textColor"></div>
+        </div>
+        <p class="help">Applies to selected idea.</p>
+      </section>
+
+      <section class="hide-mobile">
+        <h2 class="section-title">Quick keys</h2>
+        <p class="help">Tab: child · Enter: sibling · Delete: remove · Ctrl/⌘+Z: undo</p>
+      </section>
+    </div>
+    <div class="status" id="status" aria-live="polite">Ready. Select an idea to begin.</div>
+  </aside>
+
+  <main class="canvas-wrap" id="canvasWrap" aria-label="Mind map workspace">
+    <div class="canvas" id="canvas">
+      <div class="map" id="map">
+        <svg class="wires" id="wires"></svg>
+        <div class="nodes" id="nodes"></div>
+      </div>
+    </div>
+    <div class="empty-hint">Click an idea to select · drag the canvas to pan</div>
+    <div class="zoom" id="zoom-container"></div>
+  </main>
+</div>
+<input type="file" id="file" accept=".json,application/json">
+</div>
+
+<script src="./dist/uilib.js"></script>
+<script>
+(()=>{"use strict";
+const $=s=>document.querySelector(s);
+const map=$("#map"),nodesEl=$("#nodes"),canvas=$("#canvas"),wrap=$("#canvasWrap"),wires=$("#wires"),status=$("#status");
+let serial=0,selected=null,scale=1,history=[],histAt=-1,loading=false,searchMatches=[],searchIndex=-1;
+
+const make=(text,parent=null,style={})=>({id:"n"+(++serial),text,parent,children:[],color:style.color||"",textColor:style.textColor||"",collapsed:false});
+let root=make("My big idea");
+
+function say(s,type=""){status.textContent=s;status.className="status"+(type?" "+type:"")}
+function snapshot(){return JSON.stringify({root,serial})}
+function saveHistory(){
+  if(loading)return;
+  const s=snapshot();
+  if(history[histAt]===s)return;
+  history=history.slice(0,histAt+1);history.push(s);
+  if(history.length>80)history.shift();
+  histAt=history.length-1;updateHistoryButtons()
+}
+function find(id,n=root){if(!n)return null;if(n.id===id)return n;for(const c of n.children){const f=find(id,c);if(f)return f}return null}
+function parentOf(n){return n?.parent?find(n.parent):null}
+function allChildren(n){return n.children.flatMap(c=>[c,...allChildren(c)])}
+
+const applyBtnHeight = (btn) => { if(btn && btn.style) btn.style.minHeight = "2.2rem"; };
+
+const searchInput=UILib.createInput($("#search-slot"),{
+  placeholder:"Search ideas...",
+  onChange:()=>{searchIndex=0;updateSearch();}
+});
+searchInput.el.querySelector("input").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){e.preventDefault();goSearch(e.shiftKey?-1:1);}
+  if(e.key==="Escape"){searchInput.setValue("");searchIndex=-1;updateSearch();}
+});
+const bPrev = UILib.createButton($("#search-nav-slot"),{label:"↑",variant:"outline",onClick:()=>goSearch(-1)});
+const bNext = UILib.createButton($("#search-nav-slot"),{label:"↓",variant:"outline",onClick:()=>goSearch(1)});
+applyBtnHeight(bPrev); applyBtnHeight(bNext);
+
+const toolbar=$("#toolbar-container");
+const btnUndo=UILib.createButton(toolbar,{label:"Undo",variant:"outline",onClick:()=>undo(-1)});
+const btnRedo=UILib.createButton(toolbar,{label:"Redo",variant:"outline",onClick:()=>undo(1)});
+const sep=document.createElement("span");sep.className="separator";toolbar.appendChild(sep);
+
+// Export Dropdown via UILib.createSelect
+const exportSlot=document.createElement("div");
+exportSlot.className="export-slot";
+toolbar.appendChild(exportSlot);
+
+const exportSelect=UILib.createSelect(exportSlot,{
+  value:"export",
+  options:[
+    {label:"Export",value:"export"},
+    {label:"PNG",value:"png"},
+    {label:"SVG",value:"svg"},
+    {label:"JPG",value:"jpg"},
+    {label:"JSON",value:"json"}
+  ],
+  onChange:val=>{
+    if(val==="export")return;
+    // Reset label back to "Export" immediately
+    const lblSpan=exportSelect.el.querySelector(".ui-box span");
+    if(lblSpan)lblSpan.textContent="Export";
+
+    if(val==="json")promptExportJson();
+    else if(val==="png")promptExportImage("png");
+    else if(val==="svg")promptExportImage("svg");
+    else if(val==="jpg")promptExportImage("jpg");
+  }
+});
+
+const btnOpn=UILib.createButton(toolbar,{label:"Open",variant:"outline",onClick:()=>$("#file").click()});
+[btnUndo, btnRedo, btnOpn].forEach(applyBtnHeight);
+
+function updateHistoryButtons(){
+  btnUndo.disabled=histAt<=0;
+  btnRedo.disabled=histAt>=history.length-1;
+  btnUndo.style.opacity=btnUndo.disabled?"0.42":"1";
+  btnRedo.style.opacity=btnRedo.disabled?"0.42":"1";
+}
+
+const editInput=UILib.createInput($("#f-editText"),{
+  label:"Text",
+  placeholder:"Select an idea to edit",
+  onChange:v=>{
+    const n=find(selected);
+    if(n){
+      n.text=v;
+      const el=document.querySelector(`.node[data-id="${n.id}"] .node-text`);
+      if(el)el.textContent=n.text;
+      requestAnimationFrame(drawWires);
+      updateSearch();
+    }
+  }
+});
+editInput.el.querySelector("input").addEventListener("change",()=>{saveHistory();say("Idea updated.","good");});
+
+const actGrid=$("#action-buttons");
+const btnAddChild=UILib.createButton(actGrid,{label:"＋ Child idea",variant:"primary",onClick:addChild});
+const btnAddSibling=UILib.createButton(actGrid,{label:"＋ Sibling",variant:"outline",onClick:addSibling});
+const btnDelete=UILib.createButton(actGrid,{label:"Delete",variant:"outline",onClick:remove});
+const btnFitMap=UILib.createButton(actGrid,{label:"Fit map",variant:"outline",onClick:fitMap});
+[btnAddChild, btnAddSibling, btnDelete, btnFitMap].forEach(applyBtnHeight);
+
+UILib.createColorPicker($("#f-nodeColor"),{
+  label:"Node color",
+  value:"#5b65d8",
+  onChange:str=>{
+    const n=find(selected);
+    if(n){
+      n.color=str;
+      const el=document.querySelector(`.node[data-id="${n.id}"]`);
+      if(el){el.style.background=n.color;if(!n.textColor)el.style.color="#fff";}
+      saveHistory();
+    }
+  }
+});
+UILib.createColorPicker($("#f-textColor"),{
+  label:"Text color",
+  value:"#ffffff",
+  onChange:str=>{
+    const n=find(selected);
+    if(n){
+      n.textColor=str;
+      const el=document.querySelector(`.node[data-id="${n.id}"]`);
+      if(el)el.style.color=n.textColor;
+      saveHistory();
+    }
+  }
+});
+
+const zoomContainer=$("#zoom-container");
+const bZoomOut = UILib.createButton(zoomContainer,{label:"−",variant:"outline",onClick:()=>setScale(scale-.1)});
+const zoomLabel=document.createElement("span");
+zoomLabel.className="zoom-label";
+zoomLabel.textContent="100%";
+zoomContainer.appendChild(zoomLabel);
+const bZoomIn = UILib.createButton(zoomContainer,{label:"+",variant:"outline",onClick:()=>setScale(scale+.1)});
+const bZoomFit = UILib.createButton(zoomContainer,{label:"⌗",variant:"outline",onClick:fitMap});
+const btnFullscreen = UILib.createButton(zoomContainer,{label:"⛶",variant:"outline",onClick:toggleFullscreen});
+[bZoomOut, bZoomIn, bZoomFit, btnFullscreen].forEach(applyBtnHeight);
+
+function render(){
+  nodesEl.replaceChildren();
+  function branch(n,isRoot=false){
+    const group=document.createElement("div");group.className="branch";
+    const el=document.createElement("div");
+    el.className="node"+(isRoot?" root":"")+(n.id===selected?" selected":"");
+    el.dataset.id=n.id;
+    if(n.color)el.style.background=n.color;
+    if(n.textColor)el.style.color=n.textColor;
+    if(isRoot&&!n.color){el.style.background="hsl(var(--primary))";el.style.color="hsl(var(--primary-foreground))"}
+
+    const t=document.createElement("div");
+    t.className="node-text";
+    t.textContent=n.text;
+    el.append(t);
+
+    if(n.children.length){
+      const toggle=document.createElement("button");
+      toggle.className="node-toggle";
+      toggle.type="button";
+      toggle.textContent=n.collapsed?"+":"−";
+      toggle.title=n.collapsed?"Expand children":"Collapse children";
+      toggle.setAttribute("aria-label",toggle.title);
+      toggle.addEventListener("click",e=>{
+        e.stopPropagation();
+        n.collapsed=!n.collapsed;
+        saveHistory();
+        render();
+        say(n.collapsed?"Ideas collapsed.":"Ideas expanded.","good");
+      });
+      el.append(toggle);
+    }
+
+    el.addEventListener("click",e=>{if(e.target===t&&t.isContentEditable)return;select(n.id)});
+    el.addEventListener("dblclick",()=>{t.contentEditable="true";t.focus();document.getSelection()?.selectAllChildren(t)});
+    t.addEventListener("keydown",e=>{
+      if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();t.blur()}
+      if(e.key==="Escape"){t.textContent=n.text;t.blur()}
+    });
+    t.addEventListener("blur",()=>{
+      if(t.contentEditable==="true"){
+        t.contentEditable="false";
+        if(n.text!==t.textContent){n.text=t.textContent.trim()||"New idea";select(n.id);saveHistory();render();say("Idea updated.","good")}
+      }
+    });
+    el.draggable=true;
+    el.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",n.id);e.dataTransfer.effectAllowed="move"});
+    el.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("text/plain")){e.preventDefault();e.dataTransfer.dropEffect="move"}});
+    el.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();moveNode(e.dataTransfer.getData("text/plain"),n.id)});
+    group.append(el);
+
+    if(n.children.length&&!n.collapsed){
+      const col=document.createElement("div");col.className="children";
+      n.children.forEach(c=>col.append(branch(c)));group.append(col)
+    }
+    return group
+  }
+  nodesEl.append(branch(root,true));
+  requestAnimationFrame(()=>{drawWires();updateSearch()});
+  syncSidebar();updateHistoryButtons()
+}
+function drawWires(){
+  const mapRect=map.getBoundingClientRect();
+  const scaleVal = scale || 1;
+  wires.setAttribute("width",map.scrollWidth);wires.setAttribute("height",map.scrollHeight);
+  wires.setAttribute("viewBox",`0 0 ${map.scrollWidth} ${map.scrollHeight}`);wires.replaceChildren();
+  for(const n of [root,...allChildren(root)])if(n.children.length&&!n.collapsed){
+    const p=document.querySelector(`.node[data-id="${n.id}"]`);if(!p)continue;
+    const pr=p.getBoundingClientRect();
+    const x1=(pr.right-mapRect.left)/scaleVal, y1=(pr.top+pr.height/2-mapRect.top)/scaleVal;
+    for(const c of n.children){
+      const el=document.querySelector(`.node[data-id="${c.id}"]`);if(!el)continue;
+      const cr=el.getBoundingClientRect();
+      const x2=(cr.left-mapRect.left)/scaleVal, y2=(cr.top+cr.height/2-mapRect.top)/scaleVal;
+      const m=(x1+x2)/2;
+      const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+      path.setAttribute("d",`M ${x1} ${y1} C ${m} ${y1}, ${m} ${y2}, ${x2} ${y2}`);
+      path.setAttribute("class","wire");wires.append(path)
+    }
+  }
+}
+function syncSidebar(){
+  const n=find(selected);
+  editInput.setValue(n?n.text:"");
+  const has=!!n;
+  btnAddChild.disabled=!has;
+  btnAddSibling.disabled=!has||n.id===root.id;
+  btnDelete.disabled=!has||n.id===root.id;
+  [btnAddChild,btnAddSibling,btnDelete].forEach(b=>b.style.opacity=b.disabled?"0.42":"1");
+}
+function select(id){selected=id;render()}
+function focusNode(id){
+  const el=document.querySelector(`.node[data-id="${CSS.escape(id)}"]`);
+  if(!el)return;
+  const er=el.getBoundingClientRect(),cr=canvas.getBoundingClientRect();
+  canvas.scrollBy({left:er.left+er.width/2-(cr.left+cr.width/2),top:er.top+er.height/2-(cr.top+cr.height/2),behavior:"smooth"});
+}
+function addChild(){
+  const n=find(selected);if(!n)return;
+  if(n.collapsed)n.collapsed=false;
+  const c=make("New idea",n.id);n.children.push(c);selected=c.id;render();saveHistory();say("Child idea added. Type to edit.","good");
+  const el=document.querySelector(`.node[data-id="${c.id}"] .node-text`);if(el){el.contentEditable="true";el.focus();document.getSelection()?.selectAllChildren(el)}
+}
+function addSibling(){
+  const n=find(selected),p=n&&parentOf(n);if(!p)return;
+  if(p.collapsed)p.collapsed=false;
+  const c=make("New idea",p.id);p.children.splice(p.children.indexOf(n)+1,0,c);selected=c.id;render();saveHistory();say("Sibling idea added. Type to edit.","good");
+  const el=document.querySelector(`.node[data-id="${c.id}"] .node-text`);if(el){el.contentEditable="true";el.focus();document.getSelection()?.selectAllChildren(el)}
+}
+function remove(){
+  const n=find(selected),p=n&&parentOf(n);if(!p)return;
+  p.children.splice(p.children.indexOf(n),1);selected=p.id;render();saveHistory();say("Idea and its branch deleted.")
+}
+function moveNode(id,targetId){
+  const n=find(id),target=find(targetId);
+  if(!n||!target||n===root||n===target||allChildren(n).includes(target)){say("That move would create a loop.","error");return}
+  const old=parentOf(n);old.children.splice(old.children.indexOf(n),1);n.parent=target.id;
+  if(target.collapsed)target.collapsed=false;
+  target.children.push(n);
+  selected=n.id;render();saveHistory();say("Idea moved.","good")
+}
+function undo(dir){
+  const next=histAt+dir;if(next<0||next>=history.length)return;
+  histAt=next;loading=true;
+  try{const s=JSON.parse(history[histAt]);root=s.root;serial=s.serial;selected=find(selected)?selected:root.id;render();say(dir<0?"Undid last change.":"Change restored.")}
+  catch{say("Could not restore this edit.","error")}
+  loading=false;updateHistoryButtons()
+}
+function setScale(v){
+  scale=Math.max(.5,Math.min(1.7,v));map.style.transform=`scale(${scale})`;map.style.transformOrigin="top left";
+  zoomLabel.textContent=Math.round(scale*100)+"%";requestAnimationFrame(drawWires)
+}
+function fitMap(){setScale(1);canvas.scrollTo({left:0,top:0,behavior:"smooth"})}
+
+function updateSearch(){
+  const query=searchInput.getValue().trim().toLowerCase();
+  searchMatches=query?[root,...allChildren(root)].filter(n=>n.text.toLowerCase().includes(query)):[];
+  if(!searchMatches.length)searchIndex=-1;
+  if(searchMatches.length&&searchIndex<0)searchIndex=0;
+  const count=$("#searchCount");
+  count.textContent=query?(searchMatches.length?`${searchIndex+1}/${searchMatches.length}`:"0"):"";
+  document.querySelectorAll(".node").forEach(el=>{
+    el.classList.remove("search-match","search-current");
+    const i=searchMatches.findIndex(n=>n.id===el.dataset.id);
+    if(i>=0)el.classList.add(i===searchIndex?"search-current":"search-match")
+  })
+}
+function goSearch(direction){
+  if(!searchMatches.length){updateSearch();if(!searchMatches.length)return}
+  searchIndex=(searchIndex+direction+searchMatches.length)%searchMatches.length;
+  const n=searchMatches[searchIndex];
+  let p=parentOf(n);
+  while(p){p.collapsed=false;p=parentOf(p)}
+  selected=n.id;render();focusNode(n.id);updateSearch()
+}
+
+async function toggleFullscreen(){
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else if(wrap.requestFullscreen)await wrap.requestFullscreen();
+    else say("Full screen isn't supported in this browser.","error")
+  }catch{say("Couldn't enter full screen.","error")}
+}
+document.addEventListener("fullscreenchange",()=>{
+  btnFullscreen.title=document.fullscreenElement===wrap?"Exit full screen":"Full screen";
+  requestAnimationFrame(drawWires);
+});
+
+document.addEventListener("keydown",e=>{
+  const typing=e.target.matches("textarea,input,[contenteditable=true]");
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();undo(e.shiftKey?1:-1);return}
+  if(typing)return;
+  if(e.key==="Tab"){e.preventDefault();addChild()}
+  else if(e.key==="Enter"){e.preventDefault();addSibling()}
+  else if(e.key==="Backspace"||e.key==="Delete"){e.preventDefault();remove()}
+});
+
+let pan=null;
+canvas.addEventListener("pointerdown",e=>{
+  if(e.target.closest(".node,.zoom"))return;
+  pan={x:e.clientX,y:e.clientY,l:canvas.scrollLeft,t:canvas.scrollTop};
+  canvas.classList.add("dragging");canvas.setPointerCapture(e.pointerId)
+});
+canvas.addEventListener("pointermove",e=>{
+  if(pan){canvas.scrollLeft=pan.l-(e.clientX-pan.x);canvas.scrollTop=pan.t-(e.clientY-pan.y)}
+});
+canvas.addEventListener("pointerup",()=>{pan=null;canvas.classList.remove("dragging")});
+canvas.addEventListener("pointercancel",()=>{pan=null;canvas.classList.remove("dragging")});
+canvas.addEventListener("wheel",e=>{
+  if(e.ctrlKey){e.preventDefault();setScale(scale+(e.deltaY<0?.05:-.05))}
+},{passive:false});
+
+const saveFile=(name,data,type)=>{
+  const a=document.createElement("a"),u=URL.createObjectURL(new Blob([data],{type}));
+  a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)
+};
+
+function promptExportJson(){
+  UILib.promptDownload({
+    title:"Export as JSON",
+    message:"Enter filename for your JSON mind map:",
+    defaultName:"mind-map",
+    confirmText:"Export",
+    onConfirm:name=>{
+      const fname=name.endsWith(".json")?name:name+".json";
+      saveFile(fname,JSON.stringify({version:1,root},null,2),"application/json");
+      say("Editable map exported as JSON.","good");
+      UILib.toast({title:"Exported",message:fname,type:"success"});
+    }
+  });
+}
+
+function promptExportImage(ext){
+  UILib.promptDownload({
+    title:`Export as ${ext.toUpperCase()}`,
+    message:`Enter filename for your ${ext.toUpperCase()} image:`,
+    defaultName:"mind-map",
+    confirmText:"Export",
+    onConfirm:name=>{
+      const fname=name.endsWith(`.${ext}`)?name:`${name}.${ext}`;
+      exportMapVisual(ext, fname);
+    }
+  });
+}
+
+$("#file").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());if(!data.root||!Array.isArray(data.root.children))throw Error();
+    const validate=(n,depth=0)=>{
+      if(depth>80||!n||typeof n.text!=="string"||!Array.isArray(n.children))throw Error();
+      n.id=String(n.id||"n"+(++serial));
+      n.collapsed=!!n.collapsed;
+      n.children.forEach(c=>{c.parent=n.id;validate(c,depth+1)})
+    };
+    validate(data.root);root=data.root;
+    serial=Math.max(serial,...allChildren(root).map(n=>parseInt(n.id.replace(/\D/g,""))||0));
+    selected=root.id;history=[];histAt=-1;saveHistory();render();fitMap();say("Map opened successfully.","good")
+  }catch{say("Couldn't open that file. Choose a valid Mind Mapper JSON file.","error")}
+  e.target.value=""
+});
+
+async function exportMapVisual(format, filename){
+  // Save current collapse state of all nodes
+  const allNodes = [root, ...allChildren(root)];
+  const savedStates = new Map();
+  let hadCollapsed = false;
+  allNodes.forEach(n => {
+    savedStates.set(n.id, n.collapsed);
+    if(n.collapsed) { n.collapsed = false; hadCollapsed = true; }
+  });
+
+  // Re-render expanded if needed
+  if(hadCollapsed) {
+    render();
+    drawWires();
+  }
+
+  try{    await document.fonts.ready;
+    const prevScale = scale;
+    scale = 1;
+    map.style.transform = "scale(1)";
+    map.style.transformOrigin = "top left";
+    drawWires();
+
+    /*await document.fonts.ready;
+    const oldTransform = map.style.transform;
+    map.style.transform = "none";
+    drawWires();*/
+    
+    const mapRect = map.getBoundingClientRect();
+    const w = map.scrollWidth, h = map.scrollHeight;
+    const computedBg = getComputedStyle(document.body).backgroundColor || "#1e222d";
+
+    let pathsSvg = "";
+    document.querySelectorAll("#wires path").forEach(path => {
+      const d = path.getAttribute("d");
+      pathsSvg += `<path d="${d}" fill="none" stroke="hsl(220,20%,88%)" stroke-width="2.2" stroke-linecap="round"/>\n`;
+    });
+
+    let nodesSvg = "";
+    document.querySelectorAll(".node").forEach(nodeEl => {
+      const r = nodeEl.getBoundingClientRect();
+      const left = r.left - mapRect.left;
+      const top = r.top - mapRect.top;
+      const width = r.width;
+      const height = r.height;
+      const bg = window.getComputedStyle(nodeEl).backgroundColor;
+      const color = window.getComputedStyle(nodeEl).color;
+      const text = nodeEl.querySelector(".node-text")?.textContent || "";
+      const isRoot = nodeEl.classList.contains("root");
+
+      nodesSvg += `<g transform="translate(${left}, ${top})">
+        <rect width="${width}" height="${height}" rx="12" fill="${bg}" stroke="${isRoot ? '#7c65d8' : 'hsl(220,20%,88%)'}" stroke-width="1"/>
+        <text x="16" y="${height/2 + 5}" fill="${color}" font-family="system-ui, -apple-system, sans-serif" font-size="${isRoot ? '17' : '15'}" font-weight="${isRoot ? '750' : '500'}">${escapeXml(text)}</text>
+      </g>\n`;
+    });
+
+    /*map.style.transform = oldTransform;*/
+    scale = prevScale;
+    map.style.transform = `scale(${prevScale})`;
+    map.style.transformOrigin = "top left";
+    drawWires();
+
+    function escapeXml(unsafe) {
+      return unsafe.replace(/[<>&'"]/g, c => {
+        switch (c) {
+          case '<': return '&lt;';
+          case '>': return '&gt;';
+          case '&': return '&amp;';
+          case '\'': return '&apos;';
+          case '"': return '&quot;';
+        }
+      });
+    }
+
+    const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+      <rect width="100%" height="100%" fill="${computedBg}"/>
+      <g>${pathsSvg}</g>
+      <g>${nodesSvg}</g>
+    </svg>`;
+
+    // Restore original collapsed states immediately
+    if(hadCollapsed) {
+      allNodes.forEach(n => { n.collapsed = savedStates.get(n.id); });
+      render();
+    }
+
+    if(format === "svg") {
+      saveFile(filename, svgContent, "image/svg+xml;charset=utf-8");
+      say("SVG exported successfully.", "good");
+      UILib.toast({title:"Exported", message:filename, type:"success"});
+      return;
+    }
+
+    const blob = new Blob([svgContent], {type: "image/svg+xml;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = w * 2; c.height = h * 2;
+      const ctx = c.getContext("2d");
+      ctx.scale(2, 2);
+      ctx.fillStyle = computedBg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      const mimeType = format === "jpg" ? "image/jpeg" : "image/png";
+      c.toBlob(b => {
+        if(!b){ say(`${format.toUpperCase()} export failed.`,"error"); return; }
+        const a = document.createElement("a"), u = URL.createObjectURL(b);
+        a.href = u; a.download = filename; a.click();
+        setTimeout(()=>URL.revokeObjectURL(u), 1000);
+        say(`${format.toUpperCase()} exported successfully.`, "good");
+        UILib.toast({title:"Exported", message:filename, type:"success"});
+      }, mimeType, 0.95);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); say(`${format.toUpperCase()} export failed.`,"error"); };
+    img.src = url;
+  }catch(err){
+    if(hadCollapsed) {
+      allNodes.forEach(n => { n.collapsed = savedStates.get(n.id); });
+      render();
+    }   
+    scale = prevScale;
+    map.style.transform = `scale(${prevScale})`;
+    map.style.transformOrigin = "top left";
+    drawWires();
+
+    say(`${format.toUpperCase()} export failed.`,"error");
+  }
+}
+
+window.addEventListener("resize",()=>requestAnimationFrame(drawWires));
+selected=root.id;render();saveHistory();fitMap();
+})();
+</script>
+</body>
+</html>

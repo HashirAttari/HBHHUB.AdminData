@@ -21,7 +21,7 @@ button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
 .info{display:flex;gap:8px;margin-bottom:9px}
 .reset{width:50px;min-width:50px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));cursor:pointer}
 .reset:hover{background:hsl(var(--accent));color:hsl(var(--accent-foreground))}
-.stats{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(18px,9vw,45px);border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));font-weight:800}
+.stats{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(14px,5vw,32px);flex-wrap:wrap;padding-inline:10px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));font-weight:800}
 .board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,2.4vw,13px);padding:clamp(10px,4vw,22px);border:1px solid hsl(var(--border));border-radius:calc(var(--radius)*1.5);background:hsl(var(--card));box-shadow:0 12px 35px hsl(var(--foreground)/.08)}
 .tile{aspect-ratio:1;min-width:0;border:2px solid transparent;border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));font-size:clamp(1.05rem,5vw,1.7rem);font-weight:800;cursor:pointer;touch-action:manipulation;transition:transform .14s,background-color .18s,border-color .18s,box-shadow .18s}
 .tile:hover:not(:disabled){transform:scale(1.035)}
@@ -44,7 +44,7 @@ button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
 .confetti{position:fixed;top:-14px;width:8px;height:12px;z-index:30;pointer-events:none;border-radius:2px;animation:fall linear forwards}
 @keyframes pulse{50%{transform:scale(1.12)}}
 @keyframes fall{to{transform:translate3d(var(--x),105vh,0) rotate(var(--r));opacity:0}}
-@media(max-width:400px){.level{padding-inline:10px;font-size:.88rem}.board{gap:6px;padding:9px}.stats{gap:13px;font-size:.88rem}}
+@media(max-width:400px){.level{padding-inline:10px;font-size:.88rem}.board{gap:6px;padding:9px}.stats{gap:10px;font-size:.85rem}}
 @media(max-width:330px){.board{gap:4px;padding:7px}.tile{border-radius:6px;font-size:1rem}.level{padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
 </style>
@@ -58,7 +58,8 @@ button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
 <button class="reset" id="reset" type="button">🔄</button>
 <div class="stats">
 <span>⏱ <b id="time"></b></span>
-<span>🏀 <b id="score"></b></span>
+<span>✅ <b id="correct"></b></span>
+<span>❌ <b id="wrong"></b></span>
 </div>
 </div>
 <div class="board" id="board"></div>
@@ -83,13 +84,16 @@ button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
 const $=id=>document.getElementById(id);
 const TOTAL=10;
 const SYMBOLS=["{}","<>","[]","()"];
+const PAIR_MAP={"{":"}","<":">","[":"]","(":")"};
 const LEVELS={simple:[60,1],easy:[50,2],medium:[40,3],hard:[30,4]};
+const STATS_KEY="hbh_bracket_match_stats_v1";
 
 const E={
   levels:$("levels"),
   board:$("board"),
   time:$("time"),
-  score:$("score"),
+  correct:$("correct"),
+  wrong:$("wrong"),
   start:$("start"),
   reset:$("reset"),
   overlay:$("overlay"),
@@ -102,11 +106,51 @@ const E={
 let level="simple";
 let cards=[];
 let selected=[];
-let score=0;
+let correctCount=0;
+let wrongCount=0;
 let time=0;
 let timer=null;
+let resolveTimeout=null;
+let confettiTimeout=null;
 let finished=false;
 let resolving=false;
+let roundSaved=false;
+
+const loadSavedStats=()=>{
+  try{
+    const raw=localStorage.getItem(STATS_KEY);
+    const parsed=raw?JSON.parse(raw):null;
+    return{
+      wins:Number(parsed?.wins)||0,
+      losses:Number(parsed?.losses)||0,
+      totalCorrect:Number(parsed?.totalCorrect)||0,
+      totalWrong:Number(parsed?.totalWrong)||0
+    };
+  }catch{
+    return{wins:0,losses:0,totalCorrect:0,totalWrong:0};
+  }
+};
+
+let savedStats=loadSavedStats();
+
+const persistRoundStats=win=>{
+  if(roundSaved)return;
+  roundSaved=true;
+  savedStats={
+    wins:savedStats.wins+(win?1:0),
+    losses:savedStats.losses+(win?0:1),
+    totalCorrect:savedStats.totalCorrect+correctCount,
+    totalWrong:savedStats.totalWrong+wrongCount
+  };
+  try{
+    localStorage.setItem(STATS_KEY,JSON.stringify(savedStats));
+  }catch{}
+};
+
+const uid=()=>
+  (typeof crypto!=="undefined"&&typeof crypto.randomUUID==="function")
+    ?crypto.randomUUID()
+    :`id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
 
 const shuffle=a=>{
   a=[...a];
@@ -116,6 +160,9 @@ const shuffle=a=>{
   }
   return a;
 };
+
+const isComplementaryPair=(a,b)=>
+  a.id!==b.id&&a.pair===b.pair&&(PAIR_MAP[a.char]===b.char||PAIR_MAP[b.char]===a.char);
 
 const createBoard=()=>{
   const count=LEVELS[level][1];
@@ -127,20 +174,8 @@ const createBoard=()=>{
 
     while(n--){
       board.push(
-        {
-          id:crypto.randomUUID(),
-          char:pair[0],
-          pair,
-          state:"normal",
-          locked:false
-        },
-        {
-          id:crypto.randomUUID(),
-          char:pair[1],
-          pair,
-          state:"normal",
-          locked:false
-        }
+        {id:uid(),char:pair[0],pair,state:"normal",locked:false},
+        {id:uid(),char:pair[1],pair,state:"normal",locked:false}
       );
     }
   });
@@ -150,20 +185,22 @@ const createBoard=()=>{
 
 const render=()=>{
   E.levels.innerHTML=Object.keys(LEVELS).map(x=>`
-    <button class="level ${x===level?"active":""}" data-level="${x}">
+    <button type="button" class="level ${x===level?"active":""}" data-level="${x}">
       ${x}
     </button>
   `).join("");
 
   E.time.textContent=`${time}s`;
-  E.score.textContent=score;
+  E.correct.textContent=correctCount;
+  E.wrong.textContent=wrongCount;
   E.start.textContent=timer?"⏸ Pause":"▶️ Start";
 
   E.board.innerHTML=cards.map(c=>`
     <button
+      type="button"
       class="tile ${c.state}"
       data-id="${c.id}"
-      ${!timer||finished||resolving||c.locked?"disabled":""}
+      ${!timer||finished||resolving||c.locked||c.state==="selected"?"disabled":""}
     >${c.char}</button>
   `).join("");
 };
@@ -173,6 +210,10 @@ const stop=()=>{
     clearInterval(timer);
     timer=null;
   }
+  if(resolveTimeout){
+    clearTimeout(resolveTimeout);
+    resolveTimeout=null;
+  }
 };
 
 const finish=win=>{
@@ -180,12 +221,13 @@ const finish=win=>{
 
   stop();
   finished=true;
+  persistRoundStats(win);
 
   E.icon.textContent=win?"🏆":"⏹";
-  E.title.textContent=win?"You Win!":"Game Over!";
+  E.title.textContent=win?"You Win!":"Time's Up!";
   E.text.textContent=win
-    ?`All ${TOTAL} pairs matched!`
-    :`You matched ${score}/${TOTAL} pairs.`;
+    ?`All ${TOTAL} pairs matched · ${wrongCount} wrong ${wrongCount===1?"move":"moves"} (Career: ${savedStats.wins}W / ${savedStats.totalWrong}❌).`
+    :`Matched ${correctCount}/${TOTAL} pairs · ${wrongCount} wrong ${wrongCount===1?"move":"moves"} (Career: ${savedStats.wins}W / ${savedStats.totalWrong}❌).`;
 
   E.overlay.classList.remove("hide");
   render();
@@ -197,26 +239,22 @@ const reset=()=>{
   stop();
   cards=createBoard();
   selected=[];
-  score=0;
+  correctCount=0;
+  wrongCount=0;
   time=LEVELS[level][0];
   finished=false;
   resolving=false;
+  roundSaved=false;
   E.overlay.classList.add("hide");
   clearConfetti();
   render();
 };
 
 const checkBoardEnd=()=>{
-  if(score===TOTAL){
+  if(correctCount===TOTAL){
     finish(true);
     return true;
   }
-
-  if(cards.every(card=>card.locked)){
-    finish(false);
-    return true;
-  }
-
   return false;
 };
 
@@ -226,6 +264,7 @@ const toggleTimer=()=>{
   if(timer){
     stop();
   }else{
+    stop();
     timer=setInterval(()=>{
       time--;
 
@@ -245,8 +284,7 @@ const selectCard=id=>{
   if(!timer||finished||resolving)return;
 
   const card=cards.find(c=>c.id===id);
-
-  if(!card||card.locked)return;
+  if(!card||card.locked||selected.some(c=>c.id===id))return;
 
   card.state="selected";
   selected.push(card);
@@ -255,20 +293,32 @@ const selectCard=id=>{
   if(selected.length!==2)return;
 
   const [a,b]=selected;
-  const match=a.pair===b.pair;
-
-  a.locked=true;
-  b.locked=true;
-
-  a.state=match?"matched":"wrong";
-  b.state=match?"matched":"wrong";
-
-  if(match)score++;
+  const match=isComplementaryPair(a,b);
 
   resolving=true;
+
+  if(match){
+    a.locked=true;
+    b.locked=true;
+    a.state="matched";
+    b.state="matched";
+    correctCount++;
+  }else{
+    a.state="wrong";
+    b.state="wrong";
+    wrongCount++;
+  }
+
   render();
 
-  setTimeout(()=>{
+  resolveTimeout=setTimeout(()=>{
+    resolveTimeout=null;
+    if(!match){
+      a.state="normal";
+      b.state="normal";
+      a.locked=false;
+      b.locked=false;
+    }
     selected=[];
     resolving=false;
 
@@ -277,6 +327,8 @@ const selectCard=id=>{
 };
 
 const confetti=()=>{
+  clearConfetti();
+
   const colors=[
     "hsl(var(--primary))",
     "hsl(var(--success))",
@@ -302,15 +354,20 @@ const confetti=()=>{
   }
 
   document.body.appendChild(fragment);
-  setTimeout(clearConfetti,3300);
+  confettiTimeout=setTimeout(clearConfetti,3300);
 };
 
 const clearConfetti=()=>{
+  if(confettiTimeout){
+    clearTimeout(confettiTimeout);
+    confettiTimeout=null;
+  }
   document.querySelectorAll(".confetti").forEach(x=>x.remove());
 };
 
 E.levels.onclick=e=>{
-  const value=e.target.dataset.level;
+  const btn=e.target.closest("[data-level]");
+  const value=btn?.dataset.level;
 
   if(value){
     level=value;
@@ -319,7 +376,8 @@ E.levels.onclick=e=>{
 };
 
 E.board.onclick=e=>{
-  const id=e.target.dataset.id;
+  const btn=e.target.closest("[data-id]");
+  const id=btn?.dataset.id;
 
   if(id)selectCard(id);
 };

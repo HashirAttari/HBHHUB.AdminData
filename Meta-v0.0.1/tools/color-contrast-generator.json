@@ -1,0 +1,12 @@
+{
+  "title": "Color Contrast Studio",
+  "description": "Measure foreground-to-background contrast ratios and verify WCAG AA/AAA readability for UI palettes.",
+  "keywords": [
+    "color contrast generator",
+    "color contrast generator online",
+    "color utility",
+    "bundle: color-contrast-generator",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🎨"
+}

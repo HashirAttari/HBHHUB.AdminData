@@ -1,0 +1,12 @@
+{
+  "title": "Random Number Generator",
+  "description": "Generate random integers or decimals within custom ranges with optional uniqueness and sorting.",
+  "keywords": [
+    "random number generator",
+    "random number generator online",
+    "random utility",
+    "bundle: random-number-generator",
+    "csv/tsv conversion"
+  ],
+  "emoji_icon": "🎲"
+}

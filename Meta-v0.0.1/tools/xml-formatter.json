@@ -1,0 +1,12 @@
+{
+  "title": "XML Formatter (Code Formatter & Minifier)",
+  "description": "Indent XML feeds, sitemaps, and configuration files with clean tag nesting and attribute alignment.",
+  "keywords": [
+    "xml formatter",
+    "xml formatter online",
+    "xml utility",
+    "bundle: code-formatter,code-minifier,json-formatter,json-minifier,xml-formatter,xml-minifier,css-formatter,css-minifier",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

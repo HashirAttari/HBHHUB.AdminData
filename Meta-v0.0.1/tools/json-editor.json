@@ -1,0 +1,12 @@
+{
+  "title": "JSON Editor (JSON Studio)",
+  "description": "Edit, search, and restructure JSON documents with live syntax validation and formatting tools.",
+  "keywords": [
+    "json editor",
+    "json editor online",
+    "json utility",
+    "bundle: json-editor,json-schema-editor,json-flattener,yaml-editor",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

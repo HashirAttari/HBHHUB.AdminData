@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🖼️ PDF to Images</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; max-width: 100vw; overflow-x: clip;
+      background: hsl(var(--background)); color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, sans-serif; font-size: 0.85rem; line-height: 1.4;
+    }
+    .shell { display: flex; flex-direction: column; gap: 0.7rem; padding: 0.7rem; max-width: 82rem; margin: 0 auto; }
+    .panel { background: hsl(var(--card)); color: hsl(var(--card-foreground)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); }
+    .topbar, .sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .topbar { padding: 0.55rem 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; }
+    .title { margin: 0; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+    .row-flex { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: normal; }
+    .main-grid { display: grid; grid-template-columns: minmax(21rem, 26rem) minmax(0, 1fr); gap: 0.7rem; align-items: start; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+    .col { display: flex; flex-direction: column; gap: 0.65rem; padding: 0.75rem; min-width: 0; }
+    .sec-head { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+    .slot { min-width: 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .drop-zone {
+      padding: 1rem; border-radius: var(--radius);
+      border: 1.5px dashed hsl(var(--border)); background: hsl(var(--muted) / 0.22);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 0.45rem; text-align: center; transition: border-color 0.15s, background 0.15s;
+    }
+    .drop-zone.dragover { border-color: hsl(var(--primary)); background: hsl(var(--primary) / 0.08); }
+    .drop-zone.locked { opacity: 0.65; pointer-events: none; }
+    .drop-title { font-weight: 700; font-size: 0.86rem; }
+    .drop-sub { font-size: 0.73rem; color: hsl(var(--muted-foreground)); }
+
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .meta-pill {
+      flex: 1 1 8rem; padding: 0.45rem 0.6rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--background));
+      display: flex; flex-direction: column; gap: 0.1rem; overflow-wrap: anywhere;
+    }
+    .meta-pill span:first-child { font-size: 0.68rem; color: hsl(var(--muted-foreground)); }
+    .meta-pill span:last-child { font: 700 0.82rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .img-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+      gap: 0.6rem; max-height: 34rem; overflow-y: auto;
+    }
+    .img-card {
+      display: flex; flex-direction: column; gap: 0.45rem;
+      padding: 0.5rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.22);
+      min-width: 0;
+    }
+    .thumb-wrap {
+      aspect-ratio: 4 / 3; width: 100%; overflow: hidden; border-radius: calc(var(--radius) - 2px);
+      background: hsl(var(--background)); border: 1px solid hsl(var(--border));
+      display: flex; align-items: center; justify-content: center;
+    }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .img-title { font-weight: 600; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .img-sub { font-size: 0.69rem; color: hsl(var(--muted-foreground)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .img-acts { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; }
+    .empty-state {
+      grid-column: 1 / -1; padding: 2.2rem 1rem; text-align: center;
+      color: hsl(var(--muted-foreground)); border: 1px dashed hsl(var(--border));
+      border-radius: var(--radius); font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="panel topbar">
+      <div class="brand">
+        <h1 class="title">🖼️ PDF to Images</h1>
+        <div id="countBadge"></div>
+      </div>
+      <div class="row-flex" id="topActions"></div>
+    </header>
+
+    <div class="main-grid">
+      <aside class="panel col" id="ctrlCol"></aside>
+
+      <main class="panel col">
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-title">Drop a PDF file here</div>
+          <div class="drop-sub">Render pages or extract embedded images to PNG, JPEG, or WebP</div>
+          <div class="row-flex" id="pickBtns"></div>
+        </div>
+
+        <div class="meta-strip" id="metaStrip"></div>
+
+        <div class="sec-head">
+          <span>Generated Images</span>
+          <span id="statusTxt" class="mono">Ready</span>
+        </div>
+        <div class="img-grid" id="imgGrid"></div>
+      </main>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden />
+
+  <script>
+    (() => {
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
+      const DEFAULTS = { mode: 'pages', format: 'image/png', quality: 0.88, scale: 1.5, pageRange: '1-' };
+      const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+
+      const $ = id => document.getElementById(id);
+      const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
+      const mount = (id, fn) => { const h = $(id); h.innerHTML = ''; fn(h); };
+      const addCtrl = (parent, fn) => { const d = el('div', 'slot'); parent.appendChild(d); return fn(d); };
+      const fmtBytes = b => !Number.isFinite(b) || b <= 0 ? '0 B' : b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(2)} MB`;
+      const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+      const triggerDownload = (url, fileName) => Object.assign(el('a'), { href: url, download: fileName }).click();
+
+      let st = { ...DEFAULTS };
+      let source = null; // { baseName, pdfDoc, numPages }
+      let images = []; // { label, fileName, width, height, blob, url }
+      let busy = false;
+
+      const setStatus = txt => { $('statusTxt').textContent = txt; };
+      const setBusy = flag => { busy = flag; $('dropZone').classList.toggle('locked', busy); buildTopbar(); };
+
+      function revokeImages() {
+        images.forEach(im => im.url && URL.revokeObjectURL(im.url));
+        images = [];
+      }
+
+      function parsePageNums(rangeStr, total) {
+        const raw = String(rangeStr || '').trim();
+        if (!raw) return Array.from({ length: total }, (_, i) => i + 1);
+        const set = new Set();
+        for (const part of raw.split(',').map(s => s.trim()).filter(Boolean)) {
+          const m = part.match(/^(\d+)\s*-\s*(\d*)$/);
+          if (m) {
+            const s = Math.max(1, +m[1]);
+            const e = m[2] ? Math.min(total, +m[2]) : total;
+            for (let p = s; p <= e; p++) set.add(p);
+          } else if (/^\d+$/.test(part)) {
+            const p = +part;
+            if (p >= 1 && p <= total) set.add(p);
+          }
+        }
+        return [...set].sort((a, b) => a - b);
+      }
+
+      // Shared helper: turn any canvas into a scaled/encoded image item
+      async function canvasToOutput(srcCanvas, label, fileBase, scaleFactor = 1) {
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, Math.round(srcCanvas.width * scaleFactor));
+        out.height = Math.max(1, Math.round(srcCanvas.height * scaleFactor));
+        out.getContext('2d').drawImage(srcCanvas, 0, 0, out.width, out.height);
+
+        const mime = st.format || 'image/png';
+        const q = mime === 'image/png' ? undefined : st.quality;
+        const blob = await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('Encode failed')), mime, q));
+        return {
+          label,
+          fileName: `${fileBase}.${EXT[mime] || 'png'}`,
+          width: out.width,
+          height: out.height,
+          blob,
+          url: URL.createObjectURL(blob)
+        };
+      }
+
+      async function renderPageCanvas(page) {
+        const viewport = page.getViewport({ scale: st.scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        const ctx = canvas.getContext('2d', { alpha: false });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport, background: '#ffffff' }).promise;
+        return canvas;
+      }
+
+      // Extract embedded raster images from a PDF page via operator list
+      async function extractPageCanvases(page) {
+        const opList = await page.getOperatorList();
+        const { paintImageXObject, paintJpegXObject } = pdfjsLib.OPS;
+        const seen = new Set();
+        const out = [];
+
+        for (let i = 0; i < opList.fnArray.length; i++) {
+          const fn = opList.fnArray[i];
+          const objId = opList.argsArray[i]?.[0];
+          if ((fn !== paintImageXObject && fn !== paintJpegXObject) || !objId || seen.has(objId)) continue;
+          seen.add(objId);
+
+          const img = await new Promise(res => page.objs.has(objId) ? res(page.objs.get(objId)) : page.objs.get(objId, res));
+          if (!img?.width || !img?.height) continue;
+
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const ctx = c.getContext('2d');
+
+          if (img.bitmap) {
+            ctx.drawImage(img.bitmap, 0, 0);
+          } else if (img.data) {
+            const id = ctx.createImageData(img.width, img.height);
+            const px = img.width * img.height;
+            if (img.data.length === px * 4) id.data.set(img.data);
+            else if (img.data.length === px * 3) {
+              for (let s = 0, d = 0; s < img.data.length; s += 3, d += 4) {
+                id.data[d] = img.data[s]; id.data[d + 1] = img.data[s + 1]; id.data[d + 2] = img.data[s + 2]; id.data[d + 3] = 255;
+              }
+            } else if (img.data.length === px) {
+              for (let s = 0, d = 0; s < img.data.length; s++, d += 4) {
+                id.data[d] = id.data[d + 1] = id.data[d + 2] = img.data[s]; id.data[d + 3] = 255;
+              }
+            } else continue;
+            ctx.putImageData(id, 0, 0);
+          } else continue;
+
+          out.push(c);
+        }
+        return out;
+      }
+
+      async function runConversion() {
+        if (!source || busy) return;
+        setBusy(true);
+        revokeImages();
+
+        try {
+          const pageNums = parsePageNums(st.pageRange, source.numPages);
+          const built = [];
+          let imgIdx = 0;
+
+          for (let i = 0; i < pageNums.length; i++) {
+            const p = pageNums[i];
+            setStatus(`${st.mode === 'pages' ? 'Rendering' : 'Scanning'} page ${p} (${i + 1}/${pageNums.length})…`);
+            await nextFrame();
+            const page = await source.pdfDoc.getPage(p);
+
+            if (st.mode === 'pages') {
+              const c = await renderPageCanvas(page);
+              built.push(await canvasToOutput(c, `Page ${p}`, `${source.baseName}-page-${p}`));
+            } else {
+              const rawCanvases = await extractPageCanvases(page);
+              for (const rc of rawCanvases) {
+                imgIdx++;
+                built.push(await canvasToOutput(rc, `Page ${p} • Img ${imgIdx}`, `${source.baseName}-p${p}-img-${imgIdx}`, st.scale / 1.5));
+              }
+            }
+            page.cleanup();
+          }
+
+          images = built;
+          setStatus(`${images.length} ${images.length === 1 ? 'image' : 'images'} ready`);
+        } catch (err) {
+          revokeImages();
+          setStatus('Conversion error');
+          UILib.toast({ title: 'Conversion failed', message: err.message || 'Could not convert PDF.', type: 'error' });
+        } finally {
+          setBusy(false);
+          renderAll();
+        }
+      }
+
+      async function loadPdf(file) {
+        if (!file || busy) return;
+        if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
+          return UILib.toast({ title: 'Invalid file', message: 'Please choose a valid .pdf file.', type: 'error' });
+        }
+        if (!window.pdfjsLib) {
+          return UILib.toast({ title: 'PDF.js missing', message: 'Could not load PDF.js.', type: 'error' });
+        }
+
+        setBusy(true);
+        setStatus('Loading PDF…');
+        await nextFrame();
+
+        try {
+          if (source?.pdfDoc) await source.pdfDoc.destroy();
+          const pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+          if (!pdfDoc.numPages) throw new Error('No pages found in PDF.');
+          source = { baseName: file.name.replace(/\.pdf$/i, '') || 'document', pdfDoc, numPages: pdfDoc.numPages };
+          setBusy(false);
+          await runConversion();
+        } catch (err) {
+          source = null;
+          revokeImages();
+          setBusy(false);
+          setStatus('Ready');
+          renderAll();
+          UILib.toast({ title: 'Could not read PDF', message: err.message || 'Invalid PDF file.', type: 'error' });
+        }
+      }
+
+      function saveSingleImage(img) {
+        if (!img || busy) return;
+        UILib.promptDownload({
+          title: 'Save Image',
+          defaultName: img.fileName,
+          onConfirm: name => {
+            const ext = EXT[st.format] || 'png';
+            const clean = String(name || img.fileName).trim() || img.fileName;
+            triggerDownload(img.url, new RegExp(`\\.${ext}$`, 'i').test(clean) ? clean : `${clean}.${ext}`);
+          }
+        });
+      }
+
+      async function downloadAllImages() {
+        if (!images.length || busy) return;
+        setBusy(true);
+        try {
+          for (let i = 0; i < images.length; i++) {
+            setStatus(`Downloading ${i + 1}/${images.length}: ${images[i].fileName}…`);
+            triggerDownload(images[i].url, images[i].fileName);
+            await new Promise(r => setTimeout(r, 180));
+          }
+          UILib.toast({ title: 'Downloads started', message: `${images.length} images triggered.`, type: 'success' });
+        } finally {
+          setBusy(false);
+          setStatus(`${images.length} images ready`);
+        }
+      }
+
+      async function clearAll() {
+        if (source?.pdfDoc) await source.pdfDoc.destroy();
+        source = null;
+        revokeImages();
+        setStatus('Ready');
+        renderAll();
+      }
+
+      const updateState = (patch, rebuild = false) => {
+        Object.assign(st, patch);
+        if (rebuild) buildControls();
+        if (source && !busy) runConversion();
+        else renderAll();
+      };
+
+      function buildTopbar() {
+        mount('countBadge', b => UILib.createBadge(b, {
+          text: images.length ? `${images.length} ${images.length === 1 ? 'image' : 'images'}` : (source ? `${source.numPages} pages` : 'No PDF'),
+          variant: images.length ? 'primary' : 'secondary'
+        }));
+
+        mount('topActions', row => {
+          addCtrl(row, s => UILib.createButton(s, {
+            label: busy ? '⏳ Working…' : '⬇️ Download All',
+            variant: 'primary',
+            disabled: !images.length || busy,
+            onClick: downloadAllImages
+          }));
+          addCtrl(row, s => UILib.createButton(s, {
+            label: '🗑 Clear',
+            variant: 'outline',
+            disabled: (!source && !images.length) || busy,
+            onClick: () => UILib.modal({
+              title: 'Clear PDF & Images?',
+              message: 'Remove the loaded PDF and generated image previews?',
+              confirmText: 'Clear',
+              cancelText: 'Cancel',
+              onConfirm: clearAll
+            })
+          }));
+        });
+
+        mount('pickBtns', row => addCtrl(row, s => UILib.createButton(s, {
+          label: '📄 Pick PDF',
+          variant: 'primary',
+          disabled: busy,
+          onClick: () => $('fileInput').click()
+        })));
+      }
+
+      function buildControls() {
+        mount('ctrlCol', col => {
+          col.appendChild(el('div', 'sec-head', 'Extraction & Output'));
+          addCtrl(col, s => UILib.createSelect(s, {
+            label: 'Output Mode',
+            options: [{ label: 'Render Pages', value: 'pages' }, { label: 'Extract Embedded Images', value: 'embedded' }],
+            value: st.mode, searchable: false, showClear: false,
+            onChange: v => updateState({ mode: v })
+          }));
+          addCtrl(col, s => UILib.createSelect(s, {
+            label: 'Image Format',
+            options: [{ label: 'PNG (.png)', value: 'image/png' }, { label: 'JPEG (.jpg)', value: 'image/jpeg' }, { label: 'WebP (.webp)', value: 'image/webp' }],
+            value: st.format, searchable: false, showClear: false,
+            onChange: v => updateState({ format: v }, true)
+          }));
+          if (st.format !== 'image/png') {
+            addCtrl(col, s => UILib.createSlider(s, {
+              label: 'Quality', min: 0.2, max: 1, step: 0.02, value: st.quality,
+              onChange: v => updateState({ quality: +v })
+            }));
+          }
+          addCtrl(col, s => UILib.createSlider(s, {
+            label: 'Render Scale', min: 0.5, max: 3, step: 0.25, value: st.scale,
+            onChange: v => updateState({ scale: +v })
+          }));
+          addCtrl(col, s => UILib.createInput(s, {
+            label: 'Page Range (e.g. 1-3, 5)', type: 'text', value: st.pageRange, placeholder: '1-',
+            onChange: v => updateState({ pageRange: v })
+          }));
+        });
+      }
+
+      function renderMeta() {
+        const totalOut = images.reduce((acc, im) => acc + im.blob.size, 0);
+        mount('metaStrip', strip => {
+          [['Source Pages', source ? String(source.numPages) : '0'], ['Output Images', String(images.length)], ['Total Image Size', fmtBytes(totalOut)]]
+            .forEach(([k, v]) => {
+              const pill = el('div', 'meta-pill');
+              pill.append(el('span', null, k), el('span', null, v));
+              strip.appendChild(pill);
+            });
+        });
+      }
+
+      function renderImages() {
+        mount('imgGrid', grid => {
+          if (!images.length) {
+            grid.appendChild(el('div', 'empty-state', source
+              ? 'No images produced for the current mode or page range.'
+              : 'No PDF loaded yet. Pick or drop a .pdf file to convert.'));
+            return;
+          }
+          const frag = document.createDocumentFragment();
+          images.forEach(im => {
+            const card = el('div', 'img-card');
+            const wrap = el('div', 'thumb-wrap');
+            const imgEl = el('img');
+            imgEl.src = im.url;
+            imgEl.alt = im.fileName;
+            wrap.appendChild(imgEl);
+            card.append(wrap, el('div', 'img-title', im.fileName), el('div', 'img-sub', `${im.label} • ${im.width}×${im.height} • ${fmtBytes(im.blob.size)}`));
+            const acts = el('div', 'img-acts');
+            addCtrl(acts, s => UILib.createButton(s, { label: '⬇️ Save', variant: 'outline', disabled: busy, onClick: () => saveSingleImage(im) }));
+            card.appendChild(acts);
+            frag.appendChild(card);
+          });
+          grid.appendChild(frag);
+        });
+      }
+
+      const renderAll = () => { buildTopbar(); renderMeta(); renderImages(); };
+
+      $('fileInput').addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) loadPdf(f); });
+      const dz = $('dropZone');
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); if (!busy) dz.classList.add('dragover'); }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
+      dz.addEventListener('drop', e => { if (!busy && e.dataTransfer?.files?.[0]) loadPdf(e.dataTransfer.files[0]); });
+
+      buildControls();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
+

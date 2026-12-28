@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scientific Calculator</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;font-family:inherit;background:hsl(var(--background));color:hsl(var(--foreground));padding:1rem;overflow-x:hidden}
+.calc-shell{max-width:29rem;margin:0 auto;display:flex;flex-direction:column;gap:0.75rem}
+.calc-body{background:hsl(var(--card));border:0.06rem solid hsl(var(--border));border-radius:var(--radius);padding:0.9rem;display:flex;flex-direction:column;gap:0.65rem;box-shadow:0 0.75rem 2rem hsl(var(--foreground)/0.08)}
+.calc-top{display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap}
+.calc-brand{font-size:1rem;font-weight:700;letter-spacing:-0.01em}
+.screen{background:hsl(var(--muted)/0.45);border:0.06rem solid hsl(var(--border));border-radius:calc(var(--radius) - 0.15rem);padding:0.75rem 0.85rem;display:flex;flex-direction:column;align-items:flex-end;gap:0.2rem;overflow:hidden}
+.screen-expr{font-size:0.8rem;line-height:1.25;min-height:1.05rem;color:hsl(var(--muted-foreground));word-break:break-all;text-align:right}
+.screen-val{font-size:1.95rem;font-weight:700;line-height:1.15;letter-spacing:-0.02em;word-break:break-all;text-align:right;width:100%}
+.strip-row{display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap}
+.pill-group{display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap}
+.mem-pill{font-size:0.74rem;padding:0.2rem 0.5rem;border-radius:999rem;background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
+.sci-panel{display:none;flex-direction:column;gap:0.38rem;padding-top:0.25rem;border-top:0.06rem solid hsl(var(--border))}
+.sci-panel.open{display:flex}
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.38rem}
+.grid-5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0.35rem}
+.grid-4>div,.grid-5>div{min-width:0;display:flex}
+.grid-4>div>.ui-btn,.grid-5>div>.ui-btn{width:100%;justify-content:center;padding-inline:0.25rem;font-size:0.88rem;font-weight:600}
+.grid-5>div>.ui-btn{font-size:0.76rem;padding-inline:0.18rem}
+.hist-card{background:hsl(var(--card));border:0.06rem solid hsl(var(--border));border-radius:var(--radius);padding:0.75rem 0.9rem;display:flex;flex-direction:column;gap:0.55rem}
+.hist-list{max-height:9.5rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.35rem}
+.hist-row{display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.45rem 0.6rem;border-radius:calc(var(--radius) - 0.2rem);border:0.06rem solid hsl(var(--border));background:hsl(var(--muted)/0.3);font-size:0.82rem;cursor:pointer}
+.hist-row:hover{background:hsl(var(--muted)/0.65)}
+.hist-exp{color:hsl(var(--muted-foreground));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-res{font-weight:700;white-space:nowrap}
+.hist-empty{font-size:0.8rem;color:hsl(var(--muted-foreground))}
+.hist-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.4rem}
+.hist-actions>div{min-width:0;display:flex}
+.hist-actions>div>.ui-btn{width:100%;justify-content:center;font-size:0.78rem}
+.kbd-hint{font-size:0.74rem;color:hsl(var(--muted-foreground));text-align:center}
+</style>
+</head>
+<body>
+<div class="calc-shell">
+  <div class="calc-body">
+    <div class="calc-top">
+      <div class="calc-brand">Scientific Calculator</div>
+      <div id="badgeSlot"></div>
+    </div>
+
+    <div class="screen">
+      <div class="screen-expr" id="exprText"></div>
+      <div class="screen-val" id="valText">0</div>
+    </div>
+
+    <div class="strip-row">
+      <div class="pill-group">
+        <div id="sciSwitch"></div>
+        <div id="degSwitch"></div>
+      </div>
+      <div class="pill-group">
+        <span class="mem-pill" id="anglePill">DEG</span>
+        <span class="mem-pill" id="ansPill">ANS: 0</span>
+        <span class="mem-pill" id="memText">M: 0</span>
+      </div>
+    </div>
+
+    <div class="sci-panel" id="sciPanel"></div>
+
+    <div class="grid-5" id="memGrid"></div>
+    <div class="grid-4" id="padGrid"></div>
+  </div>
+
+  <div class="hist-card">
+    <div class="strip-row">
+      <span class="calc-brand" style="font-size:0.88rem">History</span>
+      <span class="mem-pill" id="histCount">0</span>
+    </div>
+    <div class="hist-list" id="histList"></div>
+    <div class="hist-actions" id="histActions"></div>
+  </div>
+
+  <div class="kbd-hint">Keys: 0–9 · . · + − * / % ^ · Enter / = · Backspace · Esc</div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let cur="0",prev="",op="",mem=0,ans=0,justEq=false,sci=!true,useRad=false,hist=[];
+
+const PHI=(1+Math.sqrt(5))/2;
+
+const fmt=n=>{
+  if(typeof n!=="number"||!isFinite(n))return"Error";
+  if(Math.abs(n)>0&&(Math.abs(n)>=1e12||Math.abs(n)<1e-9)){
+    return n.toExponential(8).replace(/\.?0+e/,"e");
+  }
+  const rounded=Math.round(n*1e10)/1e10;
+  return Object.is(rounded,-0)?"0":String(rounded);
+};
+
+const toRad=deg=>deg*Math.PI/180;
+const fromRad=rad=>useRad?rad:rad*180/Math.PI;
+
+function factorial(n){
+  if(!Number.isInteger(n)||n<0||n>170)return NaN;
+  let res=1;
+  for(let i=2;i<=n;i++)res*=i;
+  return res;
+}
+
+function nPr(n,r){
+  if(!Number.isInteger(n)||!Number.isInteger(r)||n<0||r<0||r>n)return NaN;
+  let res=1;
+  for(let i=0;i<r;i++)res*=(n-i);
+  return res;
+}
+
+function nCr(n,r){
+  if(!Number.isInteger(n)||!Number.isInteger(r)||n<0||r<0||r>n)return NaN;
+  const k=Math.min(r,n-r);
+  let num=1,den=1;
+  for(let i=1;i<=k;i++){
+    num*=(n-k+i);
+    den*=i;
+  }
+  return num/den;
+}
+
+function setBadge(label,variant){
+  $("badgeSlot").innerHTML="";
+  UILib.createBadge($("badgeSlot"),{text:label,variant});
+}
+
+function render(){
+  $("valText").textContent=cur;
+  $("exprText").textContent=prev&&op
+    ? `${fmt(Number(prev))} ${op}`
+    : (justEq&&prev?`${fmt(Number(prev))} =`:"");
+  $("anglePill").textContent=useRad?"RAD":"DEG";
+  $("ansPill").textContent=`ANS: ${fmt(ans)}`;
+  $("memText").textContent=`M: ${fmt(mem)}`;
+  $("histCount").textContent=String(hist.length);
+  setBadge(cur==="Error"?"Error":(op?op:"Ready"),cur==="Error"?"danger":(op?"warning":"success"));
+  renderHist();
+}
+
+function renderHist(){
+  const list=$("histList");
+  list.innerHTML="";
+  if(!hist.length){
+    list.innerHTML='<div class="hist-empty">No calculations yet.</div>';
+    return;
+  }
+  hist.slice().reverse().forEach(item=>{
+    const row=document.createElement("div");
+    row.className="hist-row";
+    row.title="Click to load result";
+    row.innerHTML=`<span class="hist-exp">${item.exp}</span><span class="hist-res">${item.res}</span>`;
+    row.onclick=()=>{
+      cur=String(item.val);
+      prev="";op="";justEq=true;
+      render();
+    };
+    list.appendChild(row);
+  });
+}
+
+function inputNum(v){
+  if(cur==="Error"){
+    cur=v==="."?"0.":String(v);
+    prev="";op="";justEq=false;
+    render();
+    return;
+  }
+  if(justEq){
+    cur=v==="."?"0.":String(v);
+    justEq=false;prev="";op="";
+  }else if(cur==="0"&&v!=="."){
+    cur=String(v);
+  }else if(v==="."&&cur.includes(".")){
+    return;
+  }else if(cur.replace(/[^0-9]/g,"").length>=15){
+    return;
+  }else{
+    cur+=String(v);
+  }
+  render();
+}
+
+function setOp(nextOp){
+  if(cur==="Error")return;
+  if(op&&prev&&!justEq){
+    calc(true);
+    if(cur==="Error")return;
+  }
+  prev=cur;
+  op=nextOp;
+  justEq=false;
+  cur="0";
+  render();
+}
+
+function calc(chaining=false){
+  if(!op||!prev)return;
+  const a=Number(prev),b=Number(cur);
+  let r;
+  if(op==="+")r=a+b;
+  else if(op==="-")r=a-b;
+  else if(op==="×")r=a*b;
+  else if(op==="÷")r=b===0?NaN:a/b;
+  else if(op==="%")r=b===0?NaN:a%b;
+  else if(op==="MOD")r=b===0?NaN:((a%b)+b)%b;
+  else if(op==="^"||op==="xʸ")r=Math.pow(a,b);
+  else if(op==="ʸ√x")r=b===0?NaN:Math.pow(a,1/b);
+  else if(op==="nPr")r=nPr(a,b);
+  else if(op==="nCr")r=nCr(a,b);
+  else return;
+
+  if(typeof r!=="number"||!isFinite(r)){
+    cur="Error";prev="";op="";justEq=false;
+    render();
+    UILib.toast({title:"Calculation Error",message:"Invalid arithmetic operation",type:"error"});
+    return;
+  }
+
+  ans=r;
+  const formatted=fmt(r);
+  hist.push({exp:`${fmt(a)} ${op} ${fmt(b)}`,res:formatted,val:r});
+  if(hist.length>50)hist.shift();
+  prev=String(r);
+  cur=formatted;
+  if(!chaining)op="";
+  justEq=!chaining;
+  render();
+}
+
+function clearAll(){
+  cur="0";prev="";op="";justEq=false;
+  render();
+}
+
+function back(){
+  if(cur==="Error"||justEq){clearAll();return;}
+  cur=cur.length<=1?"0":cur.slice(0,-1);
+  if(cur==="-")cur="0";
+  render();
+}
+
+function sciFn(fn){
+  const v=Number(cur);
+  let r;
+  try{
+    if(fn==="π")r=Math.PI;
+    else if(fn==="e")r=Math.E;
+    else if(fn==="φ")r=PHI;
+    else if(fn==="ANS")r=ans;
+    else if(fn==="√")r=v<0?NaN:Math.sqrt(v);
+    else if(fn==="³√x")r=Math.cbrt(v);
+    else if(fn==="x²")r=v*v;
+    else if(fn==="x³")r=v*v*v;
+    else if(fn==="10ˣ")r=Math.pow(10,v);
+    else if(fn==="eˣ")r=Math.exp(v);
+    else if(fn==="2ˣ")r=Math.pow(2,v);
+    else if(fn==="1/x")r=v===0?NaN:1/v;
+    else if(fn==="|x|")r=Math.abs(v);
+    else if(fn==="n!")r=factorial(v);
+    else if(fn==="ln")r=v<=0?NaN:Math.log(v);
+    else if(fn==="log")r=v<=0?NaN:Math.log10(v);
+    else if(fn==="log₂")r=v<=0?NaN:Math.log2(v);
+    else if(fn==="sin")r=Math.sin(useRad?v:toRad(v));
+    else if(fn==="cos")r=Math.cos(useRad?v:toRad(v));
+    else if(fn==="tan"){
+      const deg=useRad?v*180/Math.PI:v;
+      r=Math.abs(deg%180)===90?NaN:Math.tan(useRad?v:toRad(v));
+    }
+    else if(fn==="sin⁻¹")r=v<-1||v>1?NaN:fromRad(Math.asin(v));
+    else if(fn==="cos⁻¹")r=v<-1||v>1?NaN:fromRad(Math.acos(v));
+    else if(fn==="tan⁻¹")r=fromRad(Math.atan(v));
+    else if(fn==="sinh")r=Math.sinh(v);
+    else if(fn==="cosh")r=Math.cosh(v);
+    else if(fn==="tanh")r=Math.tanh(v);
+    else if(fn==="EXP"){
+      const expFactor=Math.pow(10,Number.isInteger(v)?v:0);
+      r=(prev&&op?Number(prev):1)*expFactor;
+    }
+  }catch(_){
+    r=NaN;
+  }
+
+  if(typeof r!=="number"||!isFinite(r)){
+    UILib.toast({title:"Math Error",message:"Input out of domain for "+fn,type:"error"});
+    return;
+  }
+
+  if(fn==="π"||fn==="e"||fn==="φ"||fn==="ANS"){
+    if(op&&!justEq){
+      cur=fmt(r);
+    }else{
+      cur=fmt(r);
+      prev="";op="";justEq=true;
+    }
+    render();
+    return;
+  }
+
+  ans=r;
+  cur=fmt(r);
+  justEq=true;
+  render();
+}
+
+function addBtn(grid,label,variant,fn){
+  const cell=document.createElement("div");
+  grid.appendChild(cell);
+  UILib.createButton(cell,{label,variant:variant||"secondary",onClick:fn});
+}
+
+function buildSci(){
+  const panel=$("sciPanel");
+  panel.innerHTML="";
+  panel.classList.toggle("open",sci);
+  if(!sci)return;
+
+  const rows=[
+    [["sin",()=>sciFn("sin")],["cos",()=>sciFn("cos")],["tan",()=>sciFn("tan")],["1/x",()=>sciFn("1/x")]],
+    [["sin⁻¹",()=>sciFn("sin⁻¹")],["cos⁻¹",()=>sciFn("cos⁻¹")],["tan⁻¹",()=>sciFn("tan⁻¹")],["|x|",()=>sciFn("|x|")]],
+    [["sinh",()=>sciFn("sinh")],["cosh",()=>sciFn("cosh")],["tanh",()=>sciFn("tanh")],["n!",()=>sciFn("n!")]],
+    [["x²",()=>sciFn("x²")],["x³",()=>sciFn("x³")],["xʸ",()=>setOp("xʸ")],["√",()=>sciFn("√")]],
+    [["³√x",()=>sciFn("³√x")],["ʸ√x",()=>setOp("ʸ√x")],["10ˣ",()=>sciFn("10ˣ")],["eˣ",()=>sciFn("eˣ")]],
+    [["2ˣ",()=>sciFn("2ˣ")],["ln",()=>sciFn("ln")],["log",()=>sciFn("log")],["log₂",()=>sciFn("log₂")]],
+    [["nPr",()=>setOp("nPr")],["nCr",()=>setOp("nCr")],["MOD",()=>setOp("MOD")],["EXP",()=>sciFn("EXP")]],
+    [["π",()=>sciFn("π")],["e",()=>sciFn("e")],["φ",()=>sciFn("φ")],["ANS",()=>sciFn("ANS")]]
+  ];
+
+  rows.forEach(items=>{
+    const g=document.createElement("div");
+    g.className="grid-4";
+    panel.appendChild(g);
+    items.forEach(([l,f])=>addBtn(g,l,"outline",f));
+  });
+}
+
+function buildKeypad(){
+  const memGrid=$("memGrid");
+  memGrid.innerHTML="";
+  [
+    ["MC",()=>{mem=0;render();}],
+    ["MR",()=>{cur=fmt(mem);justEq=true;render();}],
+    ["M+",()=>{mem+=(Number(cur)||0);render();}],
+    ["M-",()=>{mem-=(Number(cur)||0);render();}],
+    ["MS",()=>{mem=Number(cur)||0;render();}]
+  ].forEach(([l,f])=>addBtn(memGrid,l,"outline",f));
+
+  const pad=$("padGrid");
+  pad.innerHTML="";
+  const keys=[
+    ["C","outline",clearAll],
+    ["⌫","outline",back],
+    ["%","outline",()=>setOp("%")],
+    ["÷","outline",()=>setOp("÷")],
+
+    ["7","secondary",()=>inputNum("7")],
+    ["8","secondary",()=>inputNum("8")],
+    ["9","secondary",()=>inputNum("9")],
+    ["×","outline",()=>setOp("×")],
+
+    ["4","secondary",()=>inputNum("4")],
+    ["5","secondary",()=>inputNum("5")],
+    ["6","secondary",()=>inputNum("6")],
+    ["−","outline",()=>setOp("-")],
+
+    ["1","secondary",()=>inputNum("1")],
+    ["2","secondary",()=>inputNum("2")],
+    ["3","secondary",()=>inputNum("3")],
+    ["+","outline",()=>setOp("+")],
+
+    ["±","outline",()=>{
+      if(cur!=="0"&&cur!=="Error"){
+        cur=cur.startsWith("-")?cur.slice(1):"-"+cur;
+        render();
+      }
+    }],
+    ["0","secondary",()=>inputNum("0")],
+    [".","secondary",()=>inputNum(".")],
+    ["=","primary",()=>calc(false)]
+  ];
+  keys.forEach(([l,v,f])=>addBtn(pad,l,v,f));
+}
+
+function buildControls(){
+  $("sciSwitch").innerHTML="";
+  UILib.createSwitch($("sciSwitch"),{
+    label:"Scientific",
+    checked:sci,
+    onChange:v=>{
+      sci=v;
+      buildSci();
+    }
+  });
+
+  $("degSwitch").innerHTML="";
+  UILib.createSwitch($("degSwitch"),{
+    label:"Radians",
+    checked:useRad,
+    onChange:v=>{
+      useRad=v;
+      render();
+    }
+  });
+
+  const act=$("histActions");
+  act.innerHTML="";
+  addBtn(act,"Copy","secondary",()=>{
+    navigator.clipboard?.writeText(cur);
+    UILib.toast({title:"Copied",message:cur,type:"success"});
+  });
+  addBtn(act,"Clear","outline",()=>{
+    hist=[];
+    render();
+  });
+  addBtn(act,"Reset","outline",()=>{
+    UILib.modal({
+      title:"Reset calculator?",
+      message:"This clears display, ANS, memory, and history.",
+      confirmText:"Reset",
+      cancelText:"Cancel",
+      onConfirm:()=>{
+        mem=0;ans=0;hist=[];sci=true;useRad=false;
+        clearAll();
+        buildControls();
+        buildSci();
+        buildKeypad();
+      }
+    });
+  });
+}
+
+buildControls();
+buildSci();
+buildKeypad();
+render();
+
+document.addEventListener("keydown",e=>{
+  if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"))return;
+  if(e.key>="0"&&e.key<="9")inputNum(e.key);
+  else if(e.key===".")inputNum(".");
+  else if(e.key==="+")setOp("+");
+  else if(e.key==="-")setOp("-");
+  else if(e.key==="*")setOp("×");
+  else if(e.key==="/"){e.preventDefault();setOp("÷");}
+  else if(e.key==="%")setOp("%");
+  else if(e.key==="^")setOp("xʸ");
+  else if(e.key==="Enter"||e.key==="="){e.preventDefault();calc(false);}
+  else if(e.key==="Backspace")back();
+  else if(e.key==="Escape")clearAll();
+});
+})();
+</script>
+</body>
+</html>
+

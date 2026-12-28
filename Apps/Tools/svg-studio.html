@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVG Studio — Vector Maker & Editor</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    body {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.85rem;
+      line-height: 1.35;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .studio-app { display: flex; flex-direction: column; height: 100vh; width: 100%; overflow: hidden; }
+
+    /* Top Bar */
+    .topbar {
+      height: 3.1rem;
+      padding: 0 0.75rem;
+      background: hsl(var(--card));
+      border-bottom: 1px solid hsl(var(--border));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+      overflow-x: auto;
+    }
+    .brand { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+    .brand-title { margin: 0; font-size: 0.98rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+    .top-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+    .top-actions > div { flex-shrink: 0; }
+
+    /* Main Workspace */
+    .workspace { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+
+    /* Left Tool Rail */
+    .tool-rail {
+      width: 3.35rem;
+      flex-shrink: 0;
+      background: hsl(var(--card));
+      border-right: 1px solid hsl(var(--border));
+      padding: 0.4rem 0.28rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.28rem;
+      overflow-y: auto;
+    }
+    .tool-btn {
+      width: 2.55rem;
+      height: 2.35rem;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      background: transparent;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      font-size: 0.95rem;
+      line-height: 1;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+      user-select: none;
+    }
+    .tool-btn:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+    .tool-btn.active {
+      background: hsl(var(--primary) / 0.14);
+      color: hsl(var(--primary));
+      border-color: hsl(var(--primary) / 0.45);
+    }
+    .tool-lbl { font-size: 0.54rem; font-weight: 700; margin-top: 0.12rem; letter-spacing: 0.02em; text-transform: uppercase; }
+    .rail-sep { width: 1.75rem; height: 1px; background: hsl(var(--border)); margin: 0.12rem 0; flex-shrink: 0; }
+
+    /* Center Canvas Stage */
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      background: hsl(var(--muted) / 0.42);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .stage-toolbar {
+      height: 2.35rem;
+      padding: 0 0.65rem;
+      background: hsl(var(--card) / 0.9);
+      border-bottom: 1px solid hsl(var(--border));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+      overflow-x: auto;
+    }
+    .stage-info { display: flex; align-items: center; gap: 0.45rem; font-size: 0.74rem; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.72rem; }
+    .stage-zoom-group { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+    .mini-icon-btn {
+      height: 1.65rem;
+      padding: 0 0.45rem;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.2rem;
+    }
+    .mini-icon-btn:hover { background: hsl(var(--muted)); }
+    .mini-icon-btn.active { background: hsl(var(--primary) / 0.15); border-color: hsl(var(--primary)); color: hsl(var(--primary)); }
+
+    .canvas-viewport {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .artboard-outer {
+      position: relative;
+      box-shadow: 0 14px 36px -12px hsl(var(--foreground) / 0.22);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      flex-shrink: 0;
+      transform-origin: center center;
+    }
+    .artboard-checker {
+      background-image:
+        linear-gradient(45deg, hsl(var(--muted)) 25%, transparent 25%),
+        linear-gradient(-45deg, hsl(var(--muted)) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, hsl(var(--muted)) 75%),
+        linear-gradient(-45deg, transparent 75%, hsl(var(--muted)) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .artboard-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+    .artboard-svg.tool-select { cursor: default; }
+
+    /* Right Inspector Dock */
+    .inspector-panel {
+      width: 22rem;
+      flex-shrink: 0;
+      background: hsl(var(--card));
+      border-left: 1px solid hsl(var(--border));
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .inspector-mode-bar {
+      padding: 0.5rem 0.65rem 0.25rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      flex-shrink: 0;
+    }
+    .inspector-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0.55rem 0.65rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+    .sec-card {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.55rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.73rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: hsl(var(--muted-foreground));
+    }
+
+    /* Layer List */
+    .layer-list { display: flex; flex-direction: column; gap: 0.28rem; max-height: 15rem; overflow-y: auto; }
+    .layer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem;
+      padding: 0.32rem 0.45rem;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      cursor: pointer;
+      font-size: 0.76rem;
+    }
+    .layer-item:hover { background: hsl(var(--muted) / 0.6); }
+    .layer-item.selected { border-color: hsl(var(--primary)); background: hsl(var(--primary) / 0.1); font-weight: 600; }
+    .layer-main { display: flex; align-items: center; gap: 0.38rem; min-width: 0; flex: 1; }
+    .layer-swatch { width: 0.82rem; height: 0.82rem; border-radius: 0.2rem; border: 1px solid hsl(var(--border)); flex-shrink: 0; }
+    .layer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .layer-btns { display: flex; align-items: center; gap: 0.18rem; flex-shrink: 0; }
+    .l-mini {
+      width: 1.35rem;
+      height: 1.35rem;
+      border-radius: 0.25rem;
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-size: 0.68rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .l-mini:hover { background: hsl(var(--muted)); }
+    .l-mini.off { opacity: 0.42; }
+
+    .svg-code-box {
+      width: 100%;
+      min-height: 13rem;
+      max-height: 22rem;
+      overflow: auto;
+      padding: 0.55rem;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: hsl(var(--foreground));
+    }
+
+    .acc-header-wrap { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; width: 100%; }
+    .acc-del-btn {
+      border: 1px solid hsl(var(--destructive) / 0.4);
+      background: hsl(var(--destructive) / 0.1);
+      color: hsl(var(--destructive));
+      border-radius: 0.25rem;
+      padding: 0.05rem 0.35rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 900px) {
+      html, body { height: auto; overflow: auto; }
+      .studio-app { height: auto; min-height: 100vh; overflow: visible; }
+      .workspace { flex-wrap: wrap; height: auto; overflow: visible; }
+      .tool-rail { width: 3.15rem; }
+      .stage-wrap { height: 22rem; }
+      .canvas-viewport { padding: 0.75rem; }
+      .inspector-panel { width: 100%; border-left: none; border-top: 1px solid hsl(var(--border)); height: auto; overflow: visible; }
+      .inspector-scroll { overflow: visible; }
+    }
+
+    /* Final Layout & Button Rules */
+    .ctrl-grid { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: stretch; }
+    .ctrl-grid > div { flex: 1 1 8.5rem; min-width: 8.5rem; }
+
+    .preset-grid { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: stretch; }
+    .preset-btn {
+      flex: 1 1 8rem;
+      min-width: 8rem;
+      padding: 0.4rem 0.45rem;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .preset-btn:hover { border-color: hsl(var(--primary)); background: hsl(var(--primary) / 0.08); }
+
+    .btn-container { display: unset; }
+    .btn-container > * + * { margin-left: 0.4rem; }
+  </style>
+</head>
+<body>
+  <div class="studio-app">
+    <header class="topbar">
+      <div class="brand">
+        <div id="brandAvatar"></div>
+        <h1 class="brand-title">SVG Studio</h1>
+        <div id="modeBadgeSlot"></div>
+      </div>
+      <div class="top-actions" id="topActionsSlot"></div>
+    </header>
+
+    <div class="workspace">
+      <aside class="tool-rail" id="toolRail" aria-label="Drawing Tools"></aside>
+
+      <main class="stage-wrap">
+        <div class="stage-toolbar">
+          <div class="stage-info">
+            <span id="artboardBadgeSlot"></span>
+            <span class="mono" id="cursorCoords">X: 0, Y: 0</span>
+            <span class="mono" id="selSummary">None</span>
+          </div>
+          <div class="stage-zoom-group">
+            <button type="button" class="mini-icon-btn" id="gridToggleBtn" title="Toggle Grid">⊞ Grid</button>
+            <button type="button" class="mini-icon-btn" id="snapToggleBtn" title="Toggle Snap">🧲 Snap</button>
+            <button type="button" class="mini-icon-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+            <span class="mono" id="zoomLabel">100%</span>
+            <button type="button" class="mini-icon-btn" id="zoomInBtn" title="Zoom In">+</button>
+            <button type="button" class="mini-icon-btn" id="zoomResetBtn" title="Fit / 100%">1:1</button>
+          </div>
+        </div>
+
+        <div class="canvas-viewport" id="canvasViewport">
+          <div class="artboard-outer artboard-checker" id="artboardOuter">
+            <svg id="svgCanvas" class="artboard-svg tool-select" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
+      </main>
+
+      <aside class="inspector-panel">
+        <div class="inspector-mode-bar" id="inspectorModeSlot"></div>
+        <div class="inspector-scroll" id="inspectorScroll"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const TOOLS = [
+      { id: 'select', icon: '↖', label: 'Select' },
+      { id: 'rect', icon: '▭', label: 'Rect' },
+      { id: 'circle', icon: '◯', label: 'Circle' },
+      { id: 'ellipse', icon: '⬭', label: 'Oval' },
+      { id: 'line', icon: '╱', label: 'Line' },
+      { id: 'polygon', icon: '⬠', label: 'Poly' },
+      { id: 'path', icon: '✒', label: 'Pen' },
+      { id: 'text', icon: 'T', label: 'Text' }
+    ];
+
+    const PRESETS = [
+      {
+        id: 'badge', name: 'Launch Badge', icon: '🚀', width: 400, height: 400, bgColor: '#0f172a',
+        layers: [
+          { type: 'circle', name: 'Outer Glow Ring', x: 200, y: 185, rx: 132, ry: 132, fill: '#1e293b', stroke: '#38bdf8', strokeWidth: 4, opacity: 1, rxCorner: 0, rotation: 0, text: '', fontSize: 28, points: '' },
+          { type: 'polygon', name: 'Starburst', x: 200, y: 162, rx: 64, ry: 64, fill: '#38bdf8', stroke: '#f8fafc', strokeWidth: 2, opacity: 1, rxCorner: 0, rotation: 0, text: '', fontSize: 28, points: '200,104 218,142 260,148 230,177 237,219 200,199 163,219 170,177 140,148 182,142' },
+          { type: 'text', name: 'Title Label', x: 200, y: 264, rx: 80, ry: 20, fill: '#f8fafc', stroke: 'none', strokeWidth: 0, opacity: 1, rxCorner: 0, rotation: 0, text: 'SVG STUDIO', fontSize: 24, fontWeight: '700', textAnchor: 'middle', points: '' }
+        ]
+      },
+      {
+        id: 'card', name: 'App Icon', icon: '🎨', width: 400, height: 400, bgColor: '#ffffff',
+        layers: [
+          { type: 'rect', name: 'Squircle Base', x: 50, y: 50, rx: 300, ry: 300, fill: '#6366f1', stroke: '#4338ca', strokeWidth: 3, opacity: 1, rxCorner: 64, rotation: 0, text: '', fontSize: 24, points: '' },
+          { type: 'circle', name: 'Sun Disc', x: 155, y: 155, rx: 46, ry: 46, fill: '#fbbf24', stroke: 'none', strokeWidth: 0, opacity: 1, rxCorner: 0, rotation: 0, text: '', fontSize: 24, points: '' },
+          { type: 'path', name: 'Wave Curve', x: 0, y: 0, rx: 100, ry: 100, fill: 'none', stroke: '#ffffff', strokeWidth: 12, opacity: 0.95, rxCorner: 0, rotation: 0, text: '', fontSize: 24, points: '', d: 'M 80 275 Q 150 215 215 265 T 320 245' }
+        ]
+      },
+      {
+        id: 'chart', name: 'Analytics Card', icon: '📊', width: 520, height: 340, bgColor: '#f8fafc',
+        layers: [
+          { type: 'rect', name: 'Bar 1', x: 85, y: 160, rx: 48, ry: 120, fill: '#94a3b8', stroke: 'none', strokeWidth: 0, opacity: 1, rxCorner: 8, rotation: 0, text: '', fontSize: 16, points: '' },
+          { type: 'rect', name: 'Bar 2', x: 165, y: 110, rx: 48, ry: 170, fill: '#6366f1', stroke: 'none', strokeWidth: 0, opacity: 1, rxCorner: 8, rotation: 0, text: '', fontSize: 16, points: '' },
+          { type: 'rect', name: 'Bar 3', x: 245, y: 75, rx: 48, ry: 205, fill: '#10b981', stroke: 'none', strokeWidth: 0, opacity: 1, rxCorner: 8, rotation: 0, text: '', fontSize: 16, points: '' },
+          { type: 'rect', name: 'Bar 4', x: 325, y: 135, rx: 48, ry: 145, fill: '#f59e0b', stroke: 'none', strokeWidth: 0, opacity: 1, rxCorner: 8, rotation: 0, text: '', fontSize: 16, points: '' },
+          { type: 'text', name: 'Header', x: 85, y: 46, rx: 120, ry: 20, fill: '#0f172a', stroke: 'none', strokeWidth: 0, opacity: 1, rxCorner: 0, rotation: 0, text: 'Q4 Growth Metrics', fontSize: 20, fontWeight: '700', textAnchor: 'start', points: '' }
+        ]
+      },
+      {
+        id: 'geo', name: 'Geometric Art', icon: '❖', width: 400, height: 400, bgColor: '#111827',
+        layers: [
+          { type: 'rect', name: 'Rotated Frame', x: 110, y: 110, rx: 180, ry: 180, fill: 'none', stroke: '#ec4899', strokeWidth: 5, opacity: 1, rxCorner: 12, rotation: 45, text: '', fontSize: 20, points: '' },
+          { type: 'ellipse', name: 'Orbit Ring', x: 200, y: 200, rx: 130, ry: 65, fill: 'none', stroke: '#22d3ee', strokeWidth: 4, opacity: 0.9, rxCorner: 0, rotation: -25, text: '', fontSize: 20, points: '' },
+          { type: 'circle', name: 'Core Node', x: 200, y: 200, rx: 34, ry: 34, fill: '#f43f5e', stroke: '#ffffff', strokeWidth: 3, opacity: 1, rxCorner: 0, rotation: 0, text: '', fontSize: 20, points: '' }
+        ]
+      }
+    ];
+
+    const state = {
+      tool: 'select',
+      activeSection: 'props',
+      width: 400,
+      height: 400,
+      bgColor: '#0f172a',
+      transparentBg: false,
+      showGrid: true,
+      snapGrid: true,
+      gridSize: 16,
+      zoom: 1,
+      layers: [],
+      selectedId: null,
+      history: [],
+      historyIdx: -1,
+      extraDefs: []
+    };
+
+    let dragState = null;
+    let penPoints = [];
+    let uidCounter = 1;
+    let codeHeaderNodes = [];
+    let liveCodeBoxEl = null;
+    let isRenderingInspector = false;
+
+    const $ = id => document.getElementById(id);
+    const clone = obj => JSON.parse(JSON.stringify(obj));
+    const parseNums = str => (str || '').match(/-?\d+(\.\d+)?/g)?.map(Number) || [];
+
+    function el(tag, cls, txt) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    }
+
+    function svgEl(tag, attrs = {}) {
+      const n = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      return n;
+    }
+
+    function makeSecHead(leftText, rightText) {
+      const h = el('div', 'sec-head');
+      h.appendChild(el('span', '', leftText));
+      if (rightText !== undefined) h.appendChild(el('span', '', rightText));
+      return h;
+    }
+
+    const nextId = () => 'el_' + (uidCounter++);
+    const snap = v => (state.snapGrid ? Math.round(v / (state.gridSize || 16)) * (state.gridSize || 16) : Math.round(v));
+    const getSelected = () => state.layers.find(l => l.id === state.selectedId) || null;
+    const escAttr = s => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    function pushHistory() {
+      const snapshot = JSON.stringify({
+        width: state.width, height: state.height, bgColor: state.bgColor,
+        transparentBg: state.transparentBg, layers: state.layers, selectedId: state.selectedId
+      });
+      if (state.historyIdx >= 0 && state.history[state.historyIdx] === snapshot) return;
+      state.history = state.history.slice(0, state.historyIdx + 1);
+      state.history.push(snapshot);
+      if (state.history.length > 40) state.history.shift();
+      state.historyIdx = state.history.length - 1;
+    }
+
+    function applySnapshot(jsonStr) {
+      const d = JSON.parse(jsonStr);
+      Object.assign(state, { width: d.width, height: d.height, bgColor: d.bgColor, transparentBg: d.transparentBg, layers: d.layers, selectedId: d.selectedId });
+      penPoints = [];
+      renderAll();
+    }
+
+    const undo = () => { if (state.historyIdx > 0) applySnapshot(state.history[--state.historyIdx]); };
+    const redo = () => { if (state.historyIdx < state.history.length - 1) applySnapshot(state.history[++state.historyIdx]); };
+
+    function createDefaultLayer(type, x, y) {
+      const idx = state.layers.length + 1;
+      const sx = snap(x), sy = snap(y);
+      return {
+        id: nextId(), type,
+        name: `${type.charAt(0).toUpperCase() + type.slice(1)} ${idx}`,
+        visible: true, locked: false,
+        x: sx, y: sy,
+        rx: type === 'line' ? sx + 100 : 50,
+        ry: type === 'line' ? sy : 40,
+        fill: '#6366f1', stroke: '#0f172a', strokeWidth: 2, opacity: 1,
+        rxCorner: type === 'rect' ? 8 : 0, rotation: 0,
+        text: type === 'text' ? 'Hello SVG' : '', fontSize: 24, fontWeight: '600', textAnchor: 'start',
+        points: type === 'polygon' ? `${sx},${sy - 45} ${sx + 48},${sy + 35} ${sx - 48},${sy + 35}` : '',
+        d: type === 'path' ? `M ${sx} ${sy} L ${sx + 80} ${sy - 30} L ${sx + 150} ${sy + 20}` : ''
+      };
+    }
+
+    function svgPointFromEvent(evt) {
+      const rect = $('svgCanvas').getBoundingClientRect();
+      return {
+        x: (evt.clientX - rect.left) * (state.width / (rect.width || 1)),
+        y: (evt.clientY - rect.top) * (state.height / (rect.height || 1))
+      };
+    }
+
+    function getCenter(l) {
+      if (l.type === 'rect') return { cx: l.x + Math.abs(l.rx) / 2, cy: l.y + Math.abs(l.ry) / 2 };
+      if (l.type === 'line') return { cx: (l.x + l.rx) / 2, cy: (l.y + l.ry) / 2 };
+      return { cx: l.x, cy: l.y };
+    }
+
+    function transformPoints(pointsStr, fn) {
+      const nums = parseNums(pointsStr);
+      if (nums.length < 4) return pointsStr || '';
+      const out = [];
+      for (let i = 0; i < nums.length; i += 2) {
+        const [nx, ny] = fn(nums[i], nums[i + 1]);
+        out.push(`${nx},${ny}`);
+      }
+      return out.join(' ');
+    }
+
+    function transformPathCoords(dStr, fn) {
+      let idx = 0;
+      let curX = 0;
+      return (dStr || '').replace(/-?\d+(?:\.\d+)?/g, raw => {
+        const val = Number(raw);
+        if ((idx++ % 2) === 0) {
+          curX = val;
+          return '';
+        }
+        const [nx, ny] = fn(curX, val);
+        return `${nx} ${ny}`;
+      }).replace(/\s{2,}/g, ' ').trim();
+    }
+
+    function scaleCoordsSmooth(str, isPath, scale) {
+      const nums = parseNums(str);
+      if (nums.length < 2) return str || '';
+      const xs = nums.filter((_, i) => i % 2 === 0);
+      const ys = nums.filter((_, i) => i % 2 === 1);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const fn = (x, y) => [
+        Number((cx + (x - cx) * scale).toFixed(1)),
+        Number((cy + (y - cy) * scale).toFixed(1))
+      ];
+      return isPath ? transformPathCoords(str, fn) : transformPoints(str, fn);
+    }
+
+    function finishPenTool() {
+      if (penPoints.length < 2) {
+        penPoints = [];
+        renderSvgCanvas();
+        return;
+      }
+      const dStr = penPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      const layer = createDefaultLayer('path', penPoints[0].x, penPoints[0].y);
+      layer.d = dStr;
+      state.layers.push(layer);
+      state.selectedId = layer.id;
+      penPoints = [];
+      pushHistory();
+      updateLayerBadge();
+      setTool('select');
+    }
+
+    function layerToSvgTag(l) {
+      if (!l.visible) return '';
+      const c = getCenter(l);
+      const transform = l.rotation ? ` transform="rotate(${Number(l.rotation) || 0} ${c.cx} ${c.cy})"` : '';
+      const opAttr = l.opacity < 1 ? ` opacity="${Number(l.opacity).toFixed(2)}"` : '';
+      const strokeAttr = l.stroke && l.stroke !== 'none' && Number(l.strokeWidth) > 0
+        ? ` stroke="${escAttr(l.stroke)}" stroke-width="${Number(l.strokeWidth)}"` : '';
+      const fillAttr = ` fill="${escAttr(l.fill || 'none')}"`;
+
+      switch (l.type) {
+        case 'rect': {
+          const rxA = l.rxCorner > 0 ? ` rx="${Number(l.rxCorner)}"` : '';
+          return `  <rect x="${Number(l.x)}" y="${Number(l.y)}" width="${Math.max(4, Math.abs(l.rx))}" height="${Math.max(4, Math.abs(l.ry))}"${rxA}${fillAttr}${strokeAttr}${opAttr}${transform} />`;
+        }
+        case 'circle':
+          return `  <circle cx="${Number(l.x)}" cy="${Number(l.y)}" r="${Math.max(4, Math.abs(l.rx))}"${fillAttr}${strokeAttr}${opAttr}${transform} />`;
+        case 'ellipse':
+          return `  <ellipse cx="${Number(l.x)}" cy="${Number(l.y)}" rx="${Math.max(4, Math.abs(l.rx))}" ry="${Math.max(4, Math.abs(l.ry))}"${fillAttr}${strokeAttr}${opAttr}${transform} />`;
+        case 'line': {
+          const sw = Math.max(1, Number(l.strokeWidth) || 2);
+          const st = l.stroke && l.stroke !== 'none' ? l.stroke : '#0f172a';
+          return `  <line x1="${Number(l.x)}" y1="${Number(l.y)}" x2="${Number(l.rx)}" y2="${Number(l.ry)}"${fillAttr} stroke="${escAttr(st)}" stroke-width="${sw}" stroke-linecap="round"${opAttr}${transform} />`;
+        }
+        case 'polygon':
+          return `  <polygon points="${escAttr(l.points)}"${fillAttr}${strokeAttr}${opAttr}${transform} />`;
+        case 'path': {
+          const sw = Math.max(1, Number(l.strokeWidth) || 2);
+          const st = l.stroke && l.stroke !== 'none' ? l.stroke : '#0f172a';
+          return `  <path d="${escAttr(l.d)}"${fillAttr} stroke="${escAttr(st)}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${opAttr}${transform} />`;
+        }
+        case 'text':
+          return `  <text x="${Number(l.x)}" y="${Number(l.y)}" font-size="${Math.max(8, Number(l.fontSize) || 24)}" font-weight="${escAttr(l.fontWeight || '600')}" text-anchor="${escAttr(l.textAnchor || 'start')}" font-family="system-ui, -apple-system, sans-serif"${fillAttr}${strokeAttr}${opAttr}${transform}>${escAttr(l.text)}</text>`;
+        default:
+          return '';
+      }
+    }
+
+    function generateSvgString(includeBg = true) {
+      const lines = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${state.width} ${state.height}" width="${state.width}" height="${state.height}">`];
+      if (includeBg && !state.transparentBg && state.bgColor) {
+        lines.push(`  <rect width="100%" height="100%" fill="${escAttr(state.bgColor)}" />`);
+      }
+      for (const layer of state.layers) {
+        const tag = layerToSvgTag(layer);
+        if (tag) lines.push(tag);
+      }
+      lines.push('</svg>');
+      return lines.join('\n');
+    }
+
+    function syncLiveCodeBox() {
+      if (liveCodeBoxEl && document.body.contains(liveCodeBoxEl)) {
+        liveCodeBoxEl.textContent = generateSvgString(!state.transparentBg);
+      }
+    }
+
+    function updateLayerBadge() {
+      const slot = $('modeBadgeSlot');
+      if (!slot) return;
+      slot.innerHTML = '';
+      UILib.createBadge(slot, { text: `${state.layers.length} Layers`, variant: 'primary' });
+    }
+
+    function renderSvgCanvas() {
+      const svg = $('svgCanvas');
+      const outer = $('artboardOuter');
+      outer.style.width = `${state.width}px`;
+      outer.style.height = `${state.height}px`;
+      outer.style.transform = `scale(${state.zoom})`;
+      outer.classList.toggle('artboard-checker', state.transparentBg);
+      outer.style.background = state.transparentBg ? '' : state.bgColor;
+
+      svg.setAttribute('viewBox', `0 0 ${state.width} ${state.height}`);
+      svg.className = `artboard-svg tool-${state.tool}`;
+      svg.innerHTML = '';
+
+      if (state.showGrid) {
+        const g = svgEl('g', { stroke: '#94a3b8', 'stroke-opacity': '0.22', 'stroke-width': '1' });
+        const step = state.gridSize || 16;
+        for (let x = step; x < state.width; x += step) g.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: state.height }));
+        for (let y = step; y < state.height; y += step) g.appendChild(svgEl('line', { x1: 0, y1: y, x2: state.width, y2: y }));
+        svg.appendChild(g);
+      }
+
+      state.layers.forEach(l => {
+        if (!l.visible) return;
+        const c = getCenter(l);
+        const transform = l.rotation ? `rotate(${l.rotation} ${c.cx} ${c.cy})` : '';
+        const base = {
+          'data-id': l.id,
+          opacity: l.opacity,
+          fill: l.fill && l.fill !== 'none' ? l.fill : 'none',
+          style: `cursor: ${l.locked ? 'not-allowed' : (state.tool === 'select' ? 'move' : 'inherit')}`
+        };
+        if (transform) base.transform = transform;
+        if (l.stroke && l.stroke !== 'none' && l.strokeWidth > 0) {
+          base.stroke = l.stroke;
+          base['stroke-width'] = l.strokeWidth;
+        }
+
+        let node = null;
+        if (l.type === 'rect') node = svgEl('rect', { ...base, x: l.x, y: l.y, width: Math.max(4, Math.abs(l.rx)), height: Math.max(4, Math.abs(l.ry)), rx: l.rxCorner || 0 });
+        else if (l.type === 'circle') node = svgEl('circle', { ...base, cx: l.x, cy: l.y, r: Math.max(4, Math.abs(l.rx)) });
+        else if (l.type === 'ellipse') node = svgEl('ellipse', { ...base, cx: l.x, cy: l.y, rx: Math.max(4, Math.abs(l.rx)), ry: Math.max(4, Math.abs(l.ry)) });
+        else if (l.type === 'line') node = svgEl('line', { ...base, x1: l.x, y1: l.y, x2: l.rx, y2: l.ry, stroke: l.stroke && l.stroke !== 'none' ? l.stroke : '#0f172a', 'stroke-width': Math.max(1, l.strokeWidth || 2), 'stroke-linecap': 'round' });
+        else if (l.type === 'polygon') node = svgEl('polygon', { ...base, points: l.points || `${l.x},${l.y}` });
+        else if (l.type === 'path') node = svgEl('path', { ...base, d: l.d || `M ${l.x} ${l.y}`, stroke: l.stroke && l.stroke !== 'none' ? l.stroke : '#0f172a', 'stroke-width': Math.max(1, l.strokeWidth || 2), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+        else if (l.type === 'text') {
+          node = svgEl('text', { ...base, x: l.x, y: l.y, 'font-size': l.fontSize || 24, 'font-weight': l.fontWeight || '600', 'text-anchor': l.textAnchor || 'start', 'font-family': 'system-ui, -apple-system, sans-serif' });
+          node.textContent = l.text || 'Text';
+        }
+
+        if (node) {
+          node.addEventListener('pointerdown', e => {
+            if (state.tool !== 'select') return;
+            e.stopPropagation();
+            if (l.locked) return;
+            const changed = state.selectedId !== l.id;
+            state.selectedId = l.id;
+            dragState = { mode: 'move', startPt: svgPointFromEvent(e), origLayer: clone(l), moved: false };
+            renderSelectionOverlay();
+            if (changed) renderInspectorBody();
+          });
+          svg.appendChild(node);
+        }
+      });
+
+      if (penPoints.length > 0) {
+        svg.appendChild(svgEl('path', {
+          d: penPoints.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' '),
+          fill: 'none', stroke: '#6366f1', 'stroke-width': 2.5, 'stroke-dasharray': '4 3'
+        }));
+        penPoints.forEach(p => svg.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: 4, fill: '#ffffff', stroke: '#6366f1', 'stroke-width': 2 })));
+      }
+
+      svg.appendChild(svgEl('g', { id: 'selectionOverlay' }));
+      renderSelectionOverlay();
+      syncLiveCodeBox();
+    }
+
+    function renderSelectionOverlay() {
+      const overlay = $('selectionOverlay');
+      if (!overlay) return;
+      overlay.innerHTML = '';
+      const sel = getSelected();
+      const selLbl = $('selSummary');
+      if (!sel || !sel.visible) {
+        selLbl.textContent = 'None';
+        return;
+      }
+      selLbl.textContent = `${sel.name} (${sel.type})`;
+
+      let bx = sel.x, by = sel.y, bw = 40, bh = 40;
+      if (sel.type === 'rect') {
+        bw = Math.max(4, Math.abs(sel.rx));
+        bh = Math.max(4, Math.abs(sel.ry));
+      } else if (sel.type === 'circle') {
+        const r = Math.max(4, Math.abs(sel.rx));
+        bx = sel.x - r; by = sel.y - r; bw = bh = r * 2;
+      } else if (sel.type === 'ellipse') {
+        const rx = Math.max(4, Math.abs(sel.rx)), ry = Math.max(4, Math.abs(sel.ry));
+        bx = sel.x - rx; by = sel.y - ry; bw = rx * 2; bh = ry * 2;
+      } else if (sel.type === 'line') {
+        bx = Math.min(sel.x, sel.rx); by = Math.min(sel.y, sel.ry);
+        bw = Math.max(8, Math.abs(sel.rx - sel.x)); bh = Math.max(8, Math.abs(sel.ry - sel.y));
+      } else if (sel.type === 'text') {
+        const fs = sel.fontSize || 24;
+        bw = Math.max(30, (sel.text || 'Text').length * fs * 0.56);
+        bh = fs * 1.2;
+        by = sel.y - fs * 0.85;
+        if (sel.textAnchor === 'middle') bx = sel.x - bw / 2;
+        else if (sel.textAnchor === 'end') bx = sel.x - bw;
+      } else {
+        const nums = parseNums(sel.type === 'polygon' ? sel.points : sel.d);
+        if (nums.length >= 2) {
+          const xs = nums.filter((_, i) => i % 2 === 0);
+          const ys = nums.filter((_, i) => i % 2 === 1);
+          bx = Math.min(...xs); by = Math.min(...ys);
+          bw = Math.max(12, Math.max(...xs) - bx); bh = Math.max(12, Math.max(...ys) - by);
+        }
+      }
+
+      overlay.appendChild(svgEl('rect', {
+        x: bx - 3, y: by - 3, width: bw + 6, height: bh + 6,
+        fill: 'none', stroke: '#2563eb', 'stroke-width': 1.5, 'stroke-dasharray': '4 3', 'pointer-events': 'none'
+      }));
+
+      const handle = svgEl('rect', {
+        x: bx + bw - 1, y: by + bh - 1, width: 9, height: 9,
+        fill: '#ffffff', stroke: '#2563eb', 'stroke-width': 2, cursor: 'nwse-resize'
+      });
+      handle.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        if (sel.locked) return;
+        dragState = { mode: 'resize', startPt: svgPointFromEvent(e), origLayer: clone(sel), moved: false };
+      });
+      overlay.appendChild(handle);
+    }
+
+    function shiftLayerCoords(layer, dx, dy) {
+      if (layer.type === 'line') {
+        layer.x = snap(layer.x + dx); layer.y = snap(layer.y + dy);
+        layer.rx = snap(layer.rx + dx); layer.ry = snap(layer.ry + dy);
+      } else if (layer.type === 'polygon' && layer.points) {
+        layer.points = transformPoints(layer.points, (x, y) => [snap(x + dx), snap(y + dy)]);
+      } else if (layer.type === 'path' && layer.d) {
+        layer.d = transformPathCoords(layer.d, (x, y) => [snap(x + dx), snap(y + dy)]);
+      } else {
+        layer.x = snap(layer.x + dx); layer.y = snap(layer.y + dy);
+      }
+    }
+
+    function bindCanvasEvents() {
+      const svg = $('svgCanvas');
+
+      svg.addEventListener('pointermove', e => {
+        const pt = svgPointFromEvent(e);
+        $('cursorCoords').textContent = `X: ${Math.round(pt.x)}, Y: ${Math.round(pt.y)}`;
+
+        if (state.tool === 'path' && dragState?.mode === 'pen-drag') {
+          const sp = { x: snap(pt.x), y: snap(pt.y) };
+          const last = penPoints[penPoints.length - 1];
+          if (!last || Math.hypot(sp.x - last.x, sp.y - last.y) >= 28) {
+            penPoints.push(sp);
+            dragState.moved = true;
+            renderSvgCanvas();
+          }
+          return;
+        }
+
+        if (!dragState) return;
+        const dx = pt.x - dragState.startPt.x;
+        const dy = pt.y - dragState.startPt.y;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) dragState.moved = true;
+
+        const cur = getSelected();
+        if (!cur) return;
+        const o = dragState.origLayer;
+
+        if (dragState.mode === 'create') {
+          if (cur.type === 'rect') {
+            cur.x = snap(dx < 0 ? o.x + dx : o.x);
+            cur.y = snap(dy < 0 ? o.y + dy : o.y);
+            cur.rx = Math.max(16, snap(Math.abs(dx)));
+            cur.ry = Math.max(16, snap(Math.abs(dy)));
+          } else if (cur.type === 'circle') {
+            cur.rx = cur.ry = Math.max(16, snap(Math.abs(dx) || Math.abs(dy)));
+          } else if (cur.type === 'ellipse') {
+            cur.rx = Math.max(16, snap(Math.abs(dx)));
+            cur.ry = Math.max(12, snap(Math.abs(dy)));
+          } else if (cur.type === 'line') {
+            cur.rx = snap(o.rx + dx);
+            cur.ry = snap(o.ry + dy);
+          }
+          renderSvgCanvas();
+        } else if (dragState.mode === 'move') {
+          Object.assign(cur, clone(o));
+          shiftLayerCoords(cur, dx, dy);
+          renderSvgCanvas();
+        } else if (dragState.mode === 'resize') {
+          const scale = Math.max(0.25, 1 + (dx + dy) / 140);
+          if (cur.type === 'rect') {
+            cur.rx = Math.max(16, snap(o.rx + dx));
+            cur.ry = Math.max(16, snap(o.ry + dy));
+          } else if (cur.type === 'circle') {
+            cur.rx = cur.ry = Math.max(12, snap(o.rx * scale));
+          } else if (cur.type === 'ellipse') {
+            cur.rx = Math.max(14, snap(o.rx + dx));
+            cur.ry = Math.max(10, snap(o.ry + dy));
+          } else if (cur.type === 'line') {
+            cur.rx = snap(o.rx + dx);
+            cur.ry = snap(o.ry + dy);
+          } else if (cur.type === 'text') {
+            cur.fontSize = Math.max(10, Math.min(140, Math.round((o.fontSize || 24) * scale)));
+          } else if (cur.type === 'polygon' && o.points) {
+            cur.points = scaleCoordsSmooth(o.points, false, scale);
+          } else if (cur.type === 'path' && o.d) {
+            cur.d = scaleCoordsSmooth(o.d, true, scale);
+          }
+          renderSvgCanvas();
+        }
+      });
+
+      svg.addEventListener('pointerdown', e => {
+        if (e.target !== svg && e.target.id !== 'selectionOverlay') return;
+        const pt = svgPointFromEvent(e);
+
+        if (state.tool === 'select') {
+          if (state.selectedId !== null) {
+            state.selectedId = null;
+            renderSelectionOverlay();
+            renderInspectorBody();
+          }
+          return;
+        }
+
+        if (state.tool === 'path') {
+          const sp = { x: snap(pt.x), y: snap(pt.y) };
+          penPoints.push(sp);
+          dragState = { mode: 'pen-drag', startPt: sp, moved: false };
+          renderSvgCanvas();
+          return;
+        }
+
+        if (state.tool === 'polygon') {
+          const cx = snap(pt.x), cy = snap(pt.y), r = 48;
+          const pts = Array.from({ length: 5 }, (_, i) => {
+            const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+            return `${Math.round(cx + r * Math.cos(ang))},${Math.round(cy + r * Math.sin(ang))}`;
+          });
+          const layer = createDefaultLayer('polygon', cx, cy);
+          layer.points = pts.join(' ');
+          state.layers.push(layer);
+          state.selectedId = layer.id;
+          pushHistory();
+          updateLayerBadge();
+          setTool('select');
+          return;
+        }
+
+        const newLayer = createDefaultLayer(state.tool, pt.x, pt.y);
+        state.layers.push(newLayer);
+        state.selectedId = newLayer.id;
+        updateLayerBadge();
+
+        if (state.tool === 'text') {
+          pushHistory();
+          setTool('select');
+          return;
+        }
+
+        dragState = { mode: 'create', startPt: { x: snap(pt.x), y: snap(pt.y) }, origLayer: clone(newLayer), moved: false };
+        renderSvgCanvas();
+      });
+
+      svg.addEventListener('dblclick', () => {
+        if (state.tool === 'path' && penPoints.length >= 2) finishPenTool();
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (!dragState) return;
+        if (dragState.mode === 'pen-drag') { dragState = null; return; }
+        const { moved, mode } = dragState;
+        dragState = null;
+        if (mode === 'create' || moved) {
+          pushHistory();
+          renderSvgCanvas();
+          renderInspectorBody();
+        }
+      });
+
+      window.addEventListener('keydown', e => {
+        const tag = e.target?.tagName || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+        if (e.key === 'Enter' && state.tool === 'path' && penPoints.length >= 2) {
+          e.preventDefault(); finishPenTool();
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) {
+          e.preventDefault(); deleteLayer(state.selectedId);
+        } else if (e.key === 'Escape') {
+          penPoints = []; setTool('select');
+        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault(); e.shiftKey ? redo() : undo();
+        }
+      });
+    }
+
+    function setTool(toolId) {
+      if (state.tool === 'path' && toolId !== 'path' && penPoints.length >= 2) { finishPenTool(); return; }
+      state.tool = toolId;
+      if (toolId !== 'path') penPoints = [];
+      renderToolRail();
+      renderSvgCanvas();
+      renderInspectorBody();
+    }
+
+    function renderToolRail() {
+      const rail = $('toolRail');
+      rail.innerHTML = '';
+      TOOLS.forEach(t => {
+        const btn = el('button', `tool-btn${state.tool === t.id ? ' active' : ''}`);
+        btn.type = 'button'; btn.title = `${t.label} Tool`;
+        btn.append(el('span', '', t.icon), el('span', 'tool-lbl', t.label));
+        btn.addEventListener('click', () => setTool(t.id));
+        rail.appendChild(btn);
+      });
+      rail.appendChild(el('div', 'rail-sep'));
+      [
+        ['↶', 'Undo', 'Undo (Ctrl+Z)', undo],
+        ['↷', 'Redo', 'Redo (Ctrl+Shift+Z)', redo],
+        ['⎘', 'Dup', 'Duplicate Selected', duplicateSelected],
+        ['🗑', 'Del', 'Delete Selected', () => state.selectedId && deleteLayer(state.selectedId)]
+      ].forEach(([icon, lbl, title, fn]) => {
+        const b = el('button', 'tool-btn');
+        b.type = 'button'; b.title = title;
+        b.append(el('span', '', icon), el('span', 'tool-lbl', lbl));
+        b.addEventListener('click', fn);
+        rail.appendChild(b);
+      });
+    }
+
+    function duplicateSelected() {
+      const sel = getSelected();
+      if (!sel) return;
+      const copy = clone(sel);
+      copy.id = nextId();
+      copy.name = `${sel.name || 'Layer'} Copy`;
+      shiftLayerCoords(copy, 20, 20);
+      state.layers.push(copy);
+      state.selectedId = copy.id;
+      pushHistory();
+      updateLayerBadge();
+      renderSvgCanvas();
+      renderInspectorBody();
+      UILib.toast({ title: 'Duplicated', message: `${copy.name} added`, type: 'info', duration: 1500 });
+    }
+
+    function deleteLayer(id) {
+      const idx = state.layers.findIndex(l => l.id === id);
+      if (idx === -1) return;
+      const [removed] = state.layers.splice(idx, 1);
+      if (state.selectedId === id) state.selectedId = state.layers[idx]?.id || state.layers[idx - 1]?.id || null;
+      pushHistory();
+      updateLayerBadge();
+      renderSvgCanvas();
+      renderInspectorBody();
+      UILib.toast({ title: 'Deleted', message: `Removed ${removed.name}`, type: 'info', duration: 1500 });
+    }
+
+    function moveLayerOrder(id, delta) {
+      const idx = state.layers.findIndex(l => l.id === id);
+      const target = idx + delta;
+      if (idx === -1 || target < 0 || target >= state.layers.length) return;
+      const [item] = state.layers.splice(idx, 1);
+      state.layers.splice(target, 0, item);
+      pushHistory();
+      renderSvgCanvas();
+      renderInspectorBody();
+    }
+
+    function triggerDownload(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportPng() {
+      const svgStr = generateSvgString(!state.transparentBg);
+      const img = new Image();
+      const url = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = state.width; canvas.height = state.height;
+        canvas.getContext('2d').drawImage(img, 0, 0, state.width, state.height);
+        URL.revokeObjectURL(url);
+        UILib.promptDownload({
+          title: 'Export PNG', defaultName: 'artwork.png',
+          onConfirm: name => {
+            const fn = ((name || 'artwork.png').trim() || 'artwork.png');
+            const outName = fn.endsWith('.png') ? fn : `${fn}.png`;
+            canvas.toBlob(pngBlob => {
+              if (!pngBlob) return;
+              triggerDownload(pngBlob, outName, 'image/png');
+              UILib.toast({ title: 'Exported PNG', message: `Saved ${outName}`, type: 'success', duration: 1800 });
+            }, 'image/png');
+          }
+        });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); UILib.toast({ title: 'Export Error', message: 'Could not rasterize SVG to PNG.', type: 'error' }); };
+      img.src = url;
+    }
+
+    function importSvgFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const doc = new DOMParser().parseFromString(String(reader.result || ''), 'image/svg+xml');
+        const svgEl = doc.querySelector('svg');
+        if (!svgEl || doc.querySelector('parsererror')) {
+          UILib.toast({ title: 'Invalid SVG', message: 'Please select a valid .svg file.', type: 'error' });
+          return;
+        }
+        const vb = (svgEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+        state.width = Math.max(100, Math.min(2000, Math.round(Number(svgEl.getAttribute('width')) || (vb.length === 4 && vb[2]) || 480)));
+        state.height = Math.max(100, Math.min(2000, Math.round(Number(svgEl.getAttribute('height')) || (vb.length === 4 && vb[3]) || 360)));
+
+        const imported = [];
+        Array.from(svgEl.children).forEach((node, i) => {
+          const tag = node.tagName.toLowerCase();
+          if (tag === 'defs') return;
+          const fill = node.getAttribute('fill') || '#6366f1';
+          const stroke = node.getAttribute('stroke') || 'none';
+          const strokeWidth = Number(node.getAttribute('stroke-width')) || (stroke !== 'none' ? 2 : 0);
+          const opacity = Number(node.getAttribute('opacity')) || 1;
+          const base = { name: `${tag[0].toUpperCase() + tag.slice(1)} ${i + 1}`, fill, stroke, strokeWidth, opacity };
+
+          if (tag === 'rect') {
+            const x = Number(node.getAttribute('x')) || 0, y = Number(node.getAttribute('y')) || 0;
+            const rw = Number(node.getAttribute('width')) || 80, rh = Number(node.getAttribute('height')) || 60;
+            if (x === 0 && y === 0 && rw >= state.width && rh >= state.height) {
+              state.bgColor = fill !== 'none' ? fill : '#ffffff';
+              state.transparentBg = fill === 'none';
+              return;
+            }
+            imported.push({ ...createDefaultLayer('rect', x, y), ...base, rx: rw, ry: rh, rxCorner: Number(node.getAttribute('rx')) || 0 });
+          } else if (tag === 'circle') {
+            const r = Number(node.getAttribute('r')) || 40;
+            imported.push({ ...createDefaultLayer('circle', Number(node.getAttribute('cx')) || 100, Number(node.getAttribute('cy')) || 100), ...base, rx: r, ry: r });
+          } else if (tag === 'ellipse') {
+            imported.push({ ...createDefaultLayer('ellipse', Number(node.getAttribute('cx')) || 100, Number(node.getAttribute('cy')) || 100), ...base, rx: Number(node.getAttribute('rx')) || 50, ry: Number(node.getAttribute('ry')) || 30 });
+          } else if (tag === 'line') {
+            imported.push({ ...createDefaultLayer('line', Number(node.getAttribute('x1')) || 20, Number(node.getAttribute('y1')) || 20), ...base, rx: Number(node.getAttribute('x2')) || 140, ry: Number(node.getAttribute('y2')) || 140, stroke: stroke !== 'none' ? stroke : '#0f172a', strokeWidth: strokeWidth || 2 });
+          } else if (tag === 'polygon') {
+            imported.push({ ...createDefaultLayer('polygon', 100, 100), ...base, points: node.getAttribute('points') || '' });
+          } else if (tag === 'path') {
+            imported.push({ ...createDefaultLayer('path', 20, 20), ...base, d: node.getAttribute('d') || '', stroke: stroke !== 'none' ? stroke : '#0f172a', strokeWidth: strokeWidth || 2 });
+          } else if (tag === 'text') {
+            imported.push({ ...createDefaultLayer('text', Number(node.getAttribute('x')) || 40, Number(node.getAttribute('y')) || 60), ...base, text: node.textContent || 'Text', fontSize: Number(node.getAttribute('font-size')) || 24, textAnchor: node.getAttribute('text-anchor') || 'start', fontWeight: node.getAttribute('font-weight') || '600' });
+          }
+        });
+
+        state.layers = imported;
+        state.selectedId = imported[0]?.id || null;
+        pushHistory();
+        renderAll();
+        UILib.toast({ title: 'Imported SVG', message: `Loaded ${imported.length} layers`, type: 'success', duration: 1800 });
+      };
+      reader.readAsText(file);
+    }
+
+    function applyPreset(presetId) {
+      const p = PRESETS.find(item => item.id === presetId);
+      if (!p) return;
+      Object.assign(state, { width: p.width, height: p.height, bgColor: p.bgColor, transparentBg: false });
+      state.layers = p.layers.map(l => ({ id: nextId(), visible: true, locked: false, textAnchor: l.textAnchor || 'start', fontWeight: l.fontWeight || '600', ...l }));
+      state.selectedId = state.layers[0]?.id || null;
+      pushHistory();
+      renderAll();
+      UILib.toast({ title: 'Template Loaded', message: p.name, type: 'success', duration: 1500 });
+    }
+
+    function buildTopBar() {
+      $('brandAvatar').innerHTML = '';
+      UILib.createAvatar($('brandAvatar'), { name: 'SVG', size: '1.9rem' });
+      updateLayerBadge();
+
+      const slot = $('topActionsSlot');
+      slot.innerHTML = '';
+      const [newWrap, importWrap, exportWrap] = [el('div'), el('div'), el('div')];
+      slot.append(newWrap, importWrap, exportWrap);
+
+      UILib.createButton(newWrap, {
+        label: 'New', variant: 'outline',
+        onClick: () => UILib.modal({
+          title: 'New Blank Canvas', message: 'Clear all current layers and start fresh?', confirmText: 'Clear Canvas', cancelText: 'Cancel',
+          onConfirm: () => { state.layers = []; state.selectedId = null; penPoints = []; pushHistory(); renderAll(); UILib.toast({ title: 'Cleared', message: 'Started new blank SVG', type: 'info', duration: 1500 }); }
+        })
+      });
+
+      UILib.createButton(importWrap, {
+        label: 'Import SVG', variant: 'outline',
+        onClick: () => {
+          const holder = el('div');
+          UILib.createFileDropzone(holder, { label: 'Select SVG File', accept: '.svg,image/svg+xml', placeholder: 'Drop or click to choose .svg file', onChange: importSvgFile });
+          UILib.modal({ title: 'Import SVG File', message: holder, confirmText: 'Close', cancelText: 'Cancel', onConfirm: () => {} });
+        }
+      });
+
+      UILib.createSelect(exportWrap, {
+        label: '',
+        options: [{ label: 'Export .SVG', value: 'svg' }, { label: 'Export .PNG', value: 'png' }, { label: 'Copy SVG Code', value: 'copy' }],
+        value: '', searchable: false, multi: false, showClear: false,
+        onChange: async val => {
+          if (isRenderingInspector || !val) return;
+          if (val === 'svg') {
+            const code = generateSvgString(!state.transparentBg);
+            UILib.promptDownload({
+              title: 'Download SVG', defaultName: 'vector-design.svg',
+              onConfirm: name => {
+                const fn = (name || 'vector-design.svg').trim() || 'vector-design.svg';
+                triggerDownload(code, fn.endsWith('.svg') ? fn : `${fn}.svg`, 'image/svg+xml;charset=utf-8');
+                UILib.toast({ title: 'Saved SVG', message: fn, type: 'success', duration: 1600 });
+              }
+            });
+          } else if (val === 'png') {
+            exportPng();
+          } else if (val === 'copy') {
+            try {
+              await navigator.clipboard.writeText(generateSvgString(!state.transparentBg));
+              UILib.toast({ title: 'Copied', message: 'SVG markup copied to clipboard', type: 'success', duration: 1500 });
+            } catch (_) { UILib.toast({ title: 'Copy Failed', message: 'Clipboard permission denied', type: 'error' }); }
+          }
+          buildTopBar();
+        }
+      });
+    }
+
+    function buildInspectorSelector() {
+      const slot = $('inspectorModeSlot');
+      slot.innerHTML = '';
+      UILib.createSelect(slot, {
+        label: 'Inspector View',
+        options: [{ label: 'Properties & Artboard', value: 'props' }, { label: 'Layers Manager', value: 'layers' }, { label: 'SVG Markup & Snippets', value: 'code' }],
+        value: state.activeSection, searchable: false, multi: false, showClear: false,
+        onChange: val => {
+          if (isRenderingInspector || !val || val === state.activeSection) return;
+          state.activeSection = val;
+          renderInspectorBody();
+        }
+      });
+    }
+
+    function renderInspectorBody() {
+      const scroll = $('inspectorScroll');
+      isRenderingInspector = true;
+      scroll.innerHTML = '';
+      liveCodeBoxEl = null;
+
+      if (state.activeSection === 'props') renderPropsTab(scroll);
+      else if (state.activeSection === 'layers') renderLayersTab(scroll);
+      else renderCodeTab(scroll);
+
+      isRenderingInspector = false;
+    }
+
+    function addGridControls(parent, defs) {
+      const grid = el('div', 'ctrl-grid');
+      defs.forEach(cfg => {
+        const slot = el('div');
+        grid.appendChild(slot);
+        if (cfg.kind === 'input') {
+          UILib.createInput(slot, { label: cfg.label, type: 'text', value: cfg.value, onChange: v => { if (!isRenderingInspector) cfg.onSet(v); } });
+        } else if (cfg.kind === 'select') {
+          UILib.createSelect(slot, { label: cfg.label, options: cfg.options, value: cfg.value, searchable: false, multi: false, showClear: false, onChange: v => { if (!isRenderingInspector && v) cfg.onSet(v); } });
+        } else if (cfg.kind === 'color') {
+          UILib.createColorPicker(slot, { label: cfg.label, value: cfg.value, format: 'HEX', onChange: v => { if (!isRenderingInspector && v) cfg.onSet(v); } });
+        } else if (cfg.kind === 'slider') {
+          UILib.createSlider(slot, { label: cfg.label, min: cfg.min, max: cfg.max, step: cfg.step || 1, value: cfg.value, suffix: cfg.suffix, onChange: v => { if (!isRenderingInspector) cfg.onSet(v); } });
+        } else if (cfg.kind === 'switch') {
+          UILib.createSwitch(slot, { label: cfg.label, checked: cfg.checked, onChange: c => { if (!isRenderingInspector) cfg.onSet(c); } });
+        }
+      });
+      parent.appendChild(grid);
+    }
+
+    function renderPropsTab(container) {
+      const sel = getSelected();
+
+      if (sel) {
+        const shapeCard = el('div', 'sec-card');
+        shapeCard.appendChild(makeSecHead(`Selected: ${sel.name || 'Layer'}`, sel.type || ''));
+
+        const textDefs = [{ kind: 'input', label: 'Layer Name', value: sel.name ?? 'Layer', onSet: v => { sel.name = String(v ?? 'Layer'); renderSelectionOverlay(); } }];
+        if (sel.type === 'text') textDefs.push({ kind: 'input', label: 'Text Content', value: sel.text ?? '', onSet: v => { if (v !== undefined) { sel.text = String(v); renderSvgCanvas(); } } });
+        if (sel.type === 'path') textDefs.push({ kind: 'input', label: 'Path Data (d)', value: sel.d ?? '', onSet: v => { if (v !== undefined) { sel.d = String(v); renderSvgCanvas(); } } });
+        if (sel.type === 'polygon') textDefs.push({ kind: 'input', label: 'Polygon Points', value: sel.points ?? '', onSet: v => { if (v !== undefined) { sel.points = String(v); renderSvgCanvas(); } } });
+        addGridControls(shapeCard, textDefs);
+
+        if (sel.type === 'text') {
+          addGridControls(shapeCard, [{
+            kind: 'select', label: 'Text Alignment', value: sel.textAnchor || 'start',
+            options: [{ label: 'Left Align', value: 'start' }, { label: 'Center Align', value: 'middle' }, { label: 'Right Align', value: 'end' }],
+            onSet: v => { sel.textAnchor = v; renderSvgCanvas(); }
+          }]);
+        }
+
+        addGridControls(shapeCard, [
+          { kind: 'color', label: 'Fill', value: sel.fill && sel.fill !== 'none' ? sel.fill : '#6366f1', onSet: v => { sel.fill = v; renderSvgCanvas(); } },
+          { kind: 'color', label: 'Stroke', value: sel.stroke && sel.stroke !== 'none' ? sel.stroke : '#0f172a', onSet: v => { sel.stroke = v; if (!sel.strokeWidth) sel.strokeWidth = 2; renderSvgCanvas(); } }
+        ]);
+
+        addGridControls(shapeCard, [
+          { kind: 'slider', label: 'Stroke Width', min: 0, max: 32, step: 1, value: Number(sel.strokeWidth) || 0, suffix: 'px', onSet: v => { sel.strokeWidth = Number(v) || 0; renderSvgCanvas(); } },
+          { kind: 'slider', label: 'Opacity', min: 0.05, max: 1, step: 0.05, value: Number(sel.opacity ?? 1), onSet: v => { sel.opacity = Number(v); renderSvgCanvas(); } }
+        ]);
+
+        addGridControls(shapeCard, [
+          { kind: 'slider', label: sel.type === 'line' ? 'X1' : 'X Pos', min: 0, max: state.width, step: 2, value: Math.max(0, Math.min(state.width, Math.round(sel.x))), suffix: 'px', onSet: v => { sel.x = Number(v) || 0; renderSvgCanvas(); } },
+          { kind: 'slider', label: sel.type === 'line' ? 'Y1' : 'Y Pos', min: 0, max: state.height, step: 2, value: Math.max(0, Math.min(state.height, Math.round(sel.y))), suffix: 'px', onSet: v => { sel.y = Number(v) || 0; renderSvgCanvas(); } }
+        ]);
+
+        const dimDefs = [];
+        if (sel.type === 'text') {
+          dimDefs.push({ kind: 'slider', label: 'Font Size', min: 10, max: 120, step: 2, value: Number(sel.fontSize) || 24, suffix: 'px', onSet: v => { sel.fontSize = Number(v) || 24; renderSvgCanvas(); } });
+        } else {
+          dimDefs.push({
+            kind: 'slider',
+            label: sel.type === 'line' ? 'X2' : (sel.type === 'circle' ? 'Radius' : (sel.type === 'ellipse' ? 'RX' : 'Width')),
+            min: sel.type === 'line' ? 0 : 4, max: state.width, step: 2,
+            value: Math.max(0, Math.min(state.width, Math.round(sel.rx))), suffix: 'px',
+            onSet: v => { sel.rx = Number(v) || 10; if (sel.type === 'circle') sel.ry = sel.rx; renderSvgCanvas(); }
+          });
+          if (sel.type !== 'circle') {
+            dimDefs.push({
+              kind: 'slider',
+              label: sel.type === 'line' ? 'Y2' : (sel.type === 'ellipse' ? 'RY' : 'Height'),
+              min: sel.type === 'line' ? 0 : 4, max: state.height, step: 2,
+              value: Math.max(0, Math.min(state.height, Math.round(sel.ry))), suffix: 'px',
+              onSet: v => { sel.ry = Number(v) || 10; renderSvgCanvas(); }
+            });
+          }
+        }
+        if (sel.type === 'rect') dimDefs.push({ kind: 'slider', label: 'Corner Radius', min: 0, max: 120, step: 2, value: Number(sel.rxCorner) || 0, suffix: 'px', onSet: v => { sel.rxCorner = Math.max(0, Number(v) || 0); renderSvgCanvas(); } });
+        dimDefs.push({ kind: 'slider', label: 'Rotation', min: -180, max: 180, step: 5, value: Number(sel.rotation) || 0, suffix: '°', onSet: v => { sel.rotation = Number(v) || 0; renderSvgCanvas(); } });
+        addGridControls(shapeCard, dimDefs);
+
+        const actBtns = el('div', 'btn-container');
+        shapeCard.appendChild(actBtns);
+        UILib.createButton(actBtns, { label: 'Duplicate', variant: 'outline', onClick: duplicateSelected });
+        UILib.createButton(actBtns, { label: 'Delete', variant: 'secondary', onClick: () => deleteLayer(sel.id) });
+        container.appendChild(shapeCard);
+      }
+
+      const artCard = el('div', 'sec-card');
+      artCard.appendChild(makeSecHead('Artboard Settings'));
+      addGridControls(artCard, [
+        { kind: 'slider', label: 'Width', min: 160, max: 1200, step: 20, value: state.width, suffix: 'px', onSet: v => { state.width = Math.max(160, Number(v) || 400); updateStageMeta(); renderSvgCanvas(); } },
+        { kind: 'slider', label: 'Height', min: 160, max: 1200, step: 20, value: state.height, suffix: 'px', onSet: v => { state.height = Math.max(160, Number(v) || 400); updateStageMeta(); renderSvgCanvas(); } }
+      ]);
+      addGridControls(artCard, [{ kind: 'color', label: 'Background Color', value: state.bgColor, onSet: v => { state.bgColor = v; renderSvgCanvas(); } }]);
+      addGridControls(artCard, [{ kind: 'switch', label: 'Transparent Background', checked: state.transparentBg, onSet: c => { state.transparentBg = Boolean(c); renderSvgCanvas(); } }]);
+      container.appendChild(artCard);
+
+      const presetCard = el('div', 'sec-card');
+      presetCard.appendChild(makeSecHead('Quick Templates'));
+      const grid = el('div', 'preset-grid');
+      PRESETS.forEach(p => {
+        const b = el('button', 'preset-btn');
+        b.type = 'button';
+        b.append(el('span', '', p.icon), el('span', '', p.name));
+        b.addEventListener('click', () => applyPreset(p.id));
+        grid.appendChild(b);
+      });
+      presetCard.appendChild(grid);
+      container.appendChild(presetCard);
+    }
+
+    function renderLayersTab(container) {
+      const card = el('div', 'sec-card');
+      card.appendChild(makeSecHead(`Layers (${state.layers.length})`));
+
+      const addBtns = el('div', 'btn-container');
+      card.appendChild(addBtns);
+      [['rect', '+ Rect'], ['circle', '+ Circ'], ['line', '+ Line'], ['text', '+ Text']].forEach(([t, lbl]) => {
+        UILib.createButton(addBtns, {
+          label: lbl, variant: 'outline',
+          onClick: () => {
+            const l = createDefaultLayer(t, state.width * 0.35, state.height * 0.35);
+            state.layers.push(l); state.selectedId = l.id;
+            pushHistory(); updateLayerBadge(); renderSvgCanvas(); renderInspectorBody();
+          }
+        });
+      });
+
+      const list = el('div', 'layer-list');
+      if (!state.layers.length) {
+        list.appendChild(el('div', 'mono', 'No layers yet. Pick a tool or template.'));
+      } else {
+        for (let i = state.layers.length - 1; i >= 0; i--) {
+          const l = state.layers[i];
+          const item = el('div', `layer-item${state.selectedId === l.id ? ' selected' : ''}`);
+          const main = el('div', 'layer-main');
+          const swatch = el('span', 'layer-swatch');
+          swatch.style.background = l.fill && l.fill !== 'none' ? l.fill : (l.stroke || '#0f172a');
+          main.append(swatch, el('span', 'layer-name', l.name));
+          main.addEventListener('click', () => { state.selectedId = l.id; renderSelectionOverlay(); renderInspectorBody(); });
+
+          const btns = el('div', 'layer-btns');
+          [
+            ['↑', 'Move Up', false, e => { e.stopPropagation(); moveLayerOrder(l.id, 1); }],
+            ['↓', 'Move Down', false, e => { e.stopPropagation(); moveLayerOrder(l.id, -1); }],
+            [l.visible ? '👁' : '🚫', 'Toggle Visibility', !l.visible, e => { e.stopPropagation(); l.visible = !l.visible; pushHistory(); renderSvgCanvas(); renderInspectorBody(); }],
+            ['✕', 'Delete Layer', false, e => { e.stopPropagation(); deleteLayer(l.id); }]
+          ].forEach(([icon, title, off, onClick]) => {
+            const b = el('button', `l-mini${off ? ' off' : ''}`, icon);
+            b.type = 'button'; b.title = title; b.addEventListener('click', onClick);
+            btns.appendChild(b);
+          });
+
+          item.append(main, btns);
+          list.appendChild(item);
+        }
+      }
+      card.appendChild(list);
+      container.appendChild(card);
+    }
+
+    function renderCodeTab(container) {
+      const card = el('div', 'sec-card');
+      card.appendChild(makeSecHead('Live SVG Markup'));
+      const codeBox = el('div', 'svg-code-box', generateSvgString(!state.transparentBg));
+      liveCodeBoxEl = codeBox;
+      card.appendChild(codeBox);
+
+      const btnWrap = el('div', 'btn-container');
+      card.appendChild(btnWrap);
+      UILib.createButton(btnWrap, {
+        label: 'Copy Markup', variant: 'primary',
+        onClick: async () => {
+          try { await navigator.clipboard.writeText(generateSvgString(!state.transparentBg)); UILib.toast({ title: 'Copied', message: 'SVG code copied!', type: 'success', duration: 1400 }); } catch (_) {}
+        }
+      });
+      UILib.createButton(btnWrap, {
+        label: 'Download .SVG', variant: 'outline',
+        onClick: () => UILib.promptDownload({
+          title: 'Save SVG File', defaultName: 'design.svg',
+          onConfirm: name => {
+            const fn = (name || 'design.svg').trim() || 'design.svg';
+            triggerDownload(generateSvgString(!state.transparentBg), fn.endsWith('.svg') ? fn : `${fn}.svg`, 'image/svg+xml;charset=utf-8');
+          }
+        })
+      });
+      container.appendChild(card);
+
+      const snipCard = el('div', 'sec-card');
+      snipCard.appendChild(makeSecHead('Custom SVG Snippets'));
+      const addSnipWrap = el('div', 'btn-container');
+      snipCard.appendChild(addSnipWrap);
+      UILib.createButton(addSnipWrap, {
+        label: '+ Add Snippet Note', variant: 'outline',
+        onClick: () => {
+          state.extraDefs.push({ id: nextId(), title: `Snippet ${state.extraDefs.length + 1}`, content: `<rect x="20" y="20" width="80" height="40" rx="6" />` });
+          renderInspectorBody();
+        }
+      });
+
+      const accSlot = el('div');
+      snipCard.appendChild(accSlot);
+      codeHeaderNodes = [];
+      const accItems = state.extraDefs.map((item, idx) => {
+        const lbl = el('span', '', item.title);
+        codeHeaderNodes[idx] = lbl;
+
+        const wrap = el('div', 'acc-header-wrap');
+        const del = el('button', 'acc-del-btn', 'Remove');
+        del.type = 'button';
+        del.addEventListener('click', e => { e.stopPropagation(); state.extraDefs.splice(idx, 1); renderInspectorBody(); });
+        wrap.append(lbl, del);
+
+        const body = el('div');
+        addGridControls(body, [
+          { kind: 'input', label: 'Title', value: item.title, onSet: v => { item.title = String(v || `Snippet ${idx + 1}`); if (codeHeaderNodes[idx]) codeHeaderNodes[idx].textContent = item.title; } },
+          { kind: 'input', label: 'Markup', value: item.content, onSet: v => { item.content = String(v ?? ''); } }
+        ]);
+        return { title: wrap, content: body };
+      });
+
+      if (accItems.length) UILib.createAccordion(accSlot, accItems);
+      container.appendChild(snipCard);
+    }
+
+    function updateStageMeta() {
+      $('artboardBadgeSlot').innerHTML = '';
+      UILib.createBadge($('artboardBadgeSlot'), { text: `${state.width}×${state.height}`, variant: 'primary' });
+      $('zoomLabel').textContent = `${Math.round(state.zoom * 100)}%`;
+      $('gridToggleBtn').classList.toggle('active', state.showGrid);
+      $('snapToggleBtn').classList.toggle('active', state.snapGrid);
+    }
+
+    function bindStageControls() {
+      $('gridToggleBtn').addEventListener('click', () => { state.showGrid = !state.showGrid; updateStageMeta(); renderSvgCanvas(); });
+      $('snapToggleBtn').addEventListener('click', () => { state.snapGrid = !state.snapGrid; updateStageMeta(); });
+      $('zoomInBtn').addEventListener('click', () => { state.zoom = Math.min(2.5, Number((state.zoom + 0.15).toFixed(2))); updateStageMeta(); renderSvgCanvas(); });
+      $('zoomOutBtn').addEventListener('click', () => { state.zoom = Math.max(0.35, Number((state.zoom - 0.15).toFixed(2))); updateStageMeta(); renderSvgCanvas(); });
+      $('zoomResetBtn').addEventListener('click', () => { state.zoom = 1; updateStageMeta(); renderSvgCanvas(); });
+    }
+
+    function renderAll() {
+      buildTopBar();
+      renderToolRail();
+      updateStageMeta();
+      renderSvgCanvas();
+      buildInspectorSelector();
+      renderInspectorBody();
+    }
+
+    applyPreset('badge');
+    bindStageControls();
+    bindCanvasEvents();
+  </script>
+</body>
+</html>

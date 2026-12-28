@@ -1,0 +1,12 @@
+{
+  "title": "Stopwatch",
+  "description": "Measure elapsed time with millisecond precision, lap splits, pause/resume controls, and exportable logs.",
+  "keywords": [
+    "stopwatch",
+    "stopwatch online",
+    "stopwatch utility",
+    "bundle: stopwatch",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

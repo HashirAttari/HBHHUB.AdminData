@@ -1,0 +1,12 @@
+{
+  "title": "Advanced BMI Calculator Studio",
+  "description": "Compute Body Mass Index using metric or imperial units with category ranges, healthy weight targets, and visual scales.",
+  "keywords": [
+    "bmi calculator",
+    "bmi calculator online",
+    "bmi utility",
+    "bundle: bmi-calculator",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

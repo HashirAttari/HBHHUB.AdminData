@@ -1,0 +1,12 @@
+{
+  "title": "YAML Editor (JSON Studio)",
+  "description": "Write, validate, and format YAML configurations with indentation checks and readable output.",
+  "keywords": [
+    "yaml editor",
+    "yaml editor online",
+    "yaml utility",
+    "bundle: json-editor,json-schema-editor,json-flattener,yaml-editor",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

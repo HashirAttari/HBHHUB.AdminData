@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>User Agent Parser</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<script src="./dist/auto-ls.js"></script>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+
+  .app{width:min(100% - 24px,1380px);margin:0 auto;padding:24px 0}
+  .head{margin:0 0 20px}
+  .eyebrow{color:hsl(var(--primary));font-size:.75rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;margin:0}
+  .head h1{font-size:clamp(1.6rem,3.4vw,2.2rem);line-height:1.15;margin:4px 0}
+  .head p{color:hsl(var(--muted-foreground));margin:4px 0 0;font-size:.92rem}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+  .card{min-width:0;background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:20px;box-shadow:0 6px 24px hsl(var(--foreground)/.035)}
+  .card-title{font-size:1rem;font-weight:700;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid hsl(var(--border))}
+
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .field{min-width:0;margin:0}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid hsl(var(--border))}
+  .actions>*{flex:1 1 130px;min-width:0}
+
+  .top-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:10px 12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border))}
+  .badge-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .menu-slot{min-width:170px}
+
+  .kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kv{padding:12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));min-width:0}
+  .kv-label{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:hsl(var(--muted-foreground));margin-bottom:4px}
+  .kv-val{font-size:.88rem;font-weight:650;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+
+  .raw-box{padding:12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
+
+  .crud-list{display:flex;flex-direction:column;gap:10px}
+  .acc-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-right:4px}
+  .acc-title{min-width:0;flex:1;font-weight:600;font-size:.86rem;overflow-wrap:anywhere}
+  .acc-del{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;padding:3px 8px;font-size:.74rem;font-weight:600;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));cursor:pointer}
+  .acc-del:hover{background:hsl(var(--primary) / 0.1);border-color:hsl(var(--primary));color:hsl(var(--primary))}
+
+  .acc-body{display:flex;flex-direction:column;gap:10px;padding-top:4px;font-size:.84rem}
+  .acc-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .acc-cell{padding:8px 10px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));min-width:0}
+  .acc-cell span{display:block;font-size:.7rem;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+  .acc-cell strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+
+  .empty-box{border:1px dashed hsl(var(--border));border-radius:var(--radius);padding:16px;text-align:center;color:hsl(var(--muted-foreground));font-size:.86rem}
+
+  @media(max-width:960px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+  }
+  @media(max-width:560px){
+    .app{width:min(100% - 16px,1380px);padding:16px 0}
+    .card{padding:14px}
+    .kv-grid,.acc-meta{grid-template-columns:minmax(0,1fr)}
+    .menu-slot{width:100%}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <p class="eyebrow">Browser &amp; Client Diagnostics</p>
+    <h1>User Agent Parser</h1>
+    <p>Automatically detects your current browser User-Agent or parses any custom UA string into browser, OS, engine, and device details.</p>
+  </header>
+
+  <div class="layout">
+    <section class="card">
+      <h2 class="card-title">User-Agent Input</h2>
+      <div id="alertMount" class="field"></div>
+      <div id="controlsMount"></div>
+      <div class="actions" id="leftActionsMount"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Parsed Breakdown &amp; Saved UAs</h2>
+      <div class="top-bar">
+        <div id="badgesMount" class="badge-row"></div>
+        <div id="menuMount" class="menu-slot"></div>
+      </div>
+      <div id="tabsMount"></div>
+      <div class="actions" id="rightActionsMount"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+  UILib.init();
+
+  const SAMPLES = [
+    /*{
+      id: 'ua_1',
+      label: 'Android Chrome Mobile',
+      ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+    },*/
+    {
+      id: 'ua_2',
+      label: 'Mobile Safari (iPhone)',
+      ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
+    },
+    {
+      id: 'ua_3',
+      label: 'Desktop Chrome (macOS)',
+      ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    },
+    {
+      id: 'ua_4',
+      label: 'Googlebot Crawler',
+      ua: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+    }
+  ];
+
+  const getLiveUA = () => (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : SAMPLES[0].ua;
+  const SAVED_UAS_KEY = 'user_agent_parser_saved_v1';
+  const savedLS = createStorage(SAVED_UAS_KEY, SAMPLES, (next) => {
+    state.saved = Array.isArray(next) ? next.map((s) => ({ ...s })) : SAMPLES.map((s) => ({ ...s }));
+    if (mounts.saved) renderSavedAccordion();
+  });
+  const DEFAULTS = () => ({
+    label: 'My Current Browser',
+    ua: getLiveUA(),
+    showTokens: true,
+    saved: savedLS.value.map((s) => ({ ...s }))
+  });
+
+  let state = DEFAULTS();
+  const mounts = {};
+
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function parseUA(raw) {
+    const ua = String(raw || '').trim();
+    if (!ua) return null;
+
+    let browser = 'Unknown';
+    let browserVersion = '';
+    let match;
+
+    if ((match = ua.match(/(?:Edg|Edge|EDGiOS|EdgA)\/([\d.]+)/))) {
+      browser = 'Microsoft Edge'; browserVersion = match[1];
+    } else if ((match = ua.match(/(?:OPR|Opera)\/([\d.]+)/))) {
+      browser = 'Opera'; browserVersion = match[1];
+    } else if ((match = ua.match(/SamsungBrowser\/([\d.]+)/))) {
+      browser = 'Samsung Internet'; browserVersion = match[1];
+    } else if ((match = ua.match(/CriOS\/([\d.]+)/))) {
+      browser = 'Google Chrome (iOS)'; browserVersion = match[1];
+    } else if ((match = ua.match(/FxiOS\/([\d.]+)/))) {
+      browser = 'Firefox (iOS)'; browserVersion = match[1];
+    } else if ((match = ua.match(/Firefox\/([\d.]+)/))) {
+      browser = 'Mozilla Firefox'; browserVersion = match[1];
+    } else if ((match = ua.match(/Chrome\/([\d.]+)/)) && !/Chromium/.test(ua)) {
+      browser = 'Google Chrome'; browserVersion = match[1];
+    } else if ((match = ua.match(/Version\/([\d.]+).*Safari\//))) {
+      browser = 'Safari'; browserVersion = match[1];
+    } else if ((match = ua.match(/Chromium\/([\d.]+)/))) {
+      browser = 'Chromium'; browserVersion = match[1];
+    } else if ((match = ua.match(/(?:bot|crawler|spider|curl|wget|python-requests|go-http-client)/i))) {
+      browser = 'Bot / Automated Client'; browserVersion = match[0];
+    }
+
+    let os = 'Unknown OS';
+    let osVersion = '';
+    if (/iPhone|iPad|iPod/.test(ua)) {
+      const dev = (ua.match(/(iPhone|iPad|iPod)/) || [])[1] || 'iOS';
+      const ver = (ua.match(/OS ([\d_]+) like Mac OS X/) || [])[1] || '';
+      os = dev; osVersion = ver.replace(/_/g, '.');
+    } else if (/Android/i.test(ua)) {
+      const ver = (ua.match(/Android\s+([\d.]+)/i) || [])[1] || '';
+      os = 'Android'; osVersion = ver;
+    } else if ((match = ua.match(/Windows NT\s+([\d.]+)/))) {
+      const map = { '10.0': '10 / 11', '6.3': '8.1', '6.2': '8', '6.1': '7' };
+      os = 'Windows'; osVersion = map[match[1]] || match[1];
+    } else if (/Mac OS X|Macintosh/.test(ua)) {
+      const ver = (ua.match(/Mac OS X ([\d_]+)/) || [])[1] || '';
+      os = 'macOS'; osVersion = ver.replace(/_/g, '.');
+    } else if (/CrOS/.test(ua)) {
+      os = 'ChromeOS';
+    } else if (/Linux/.test(ua)) {
+      os = 'Linux';
+    }
+
+    let engine = 'Unknown';
+    if (/Gecko\/\d+/.test(ua) && /Firefox\//.test(ua)) engine = 'Gecko';
+    else if (/AppleWebKit\//.test(ua)) engine = /Blink|Chrome|CriOS|Edg|OPR|SamsungBrowser/.test(ua) ? 'Blink (WebKit)' : 'WebKit';
+    else if (/Trident\//.test(ua)) engine = 'Trident';
+
+    let deviceType = 'Desktop';
+    if (/(?:bot|crawler|spider|curl|wget|python-requests)/i.test(ua)) deviceType = 'Bot / CLI';
+    else if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) deviceType = 'Tablet';
+    else if (/Mobi|Android.*Mobile|iPhone|iPod|Windows Phone/i.test(ua)) deviceType = 'Mobile';
+
+    let arch = 'Standard / Unspecified';
+    if (/arm64|aarch64|Android|iPhone|iPad|Mobile/i.test(ua) && !/x86_64|Win64|WOW64/.test(ua)) arch = 'ARM / Mobile';
+    if (/x86_64|Win64|x64|WOW64|Intel Mac OS X/i.test(ua)) arch = 'x86_64 / Intel';
+
+    const tokens = ua.match(/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?/g) || [];
+
+    return {
+      ua,
+      browser: browserVersion ? `${browser} ${browserVersion}` : browser,
+      os: osVersion ? `${os} ${osVersion}` : os,
+      engine,
+      deviceType,
+      arch,
+      length: ua.length,
+      tokens
+    };
+  }
+
+  function setAlert(title, message, type = 'info') {
+    const slot = document.getElementById('alertMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    if (message) UILib.createAlert(slot, { title, message, type });
+  }
+
+  function renderBadges(info) {
+    const slot = document.getElementById('badgesMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    if (!info) {
+      UILib.createBadge(slot, { text: 'Empty UA', variant: 'danger' });
+      return;
+    }
+    const v = info.deviceType === 'Bot / CLI' ? 'danger' : info.deviceType === 'Desktop' ? 'primary' : 'success';
+    UILib.createBadge(slot, { text: info.deviceType, variant: v });
+    UILib.createBadge(slot, { text: `${info.length} chars`, variant: 'primary' });
+  }
+
+  function renderParsedTab(info) {
+    const host = mounts.parsed;
+    if (!host) return;
+    host.innerHTML = '';
+
+    if (!info) {
+      const box = document.createElement('div');
+      box.className = 'empty-box';
+      box.textContent = 'Enter or paste a User-Agent string on the left to inspect its components.';
+      host.append(box);
+      return;
+    }
+
+    const rows = [
+      ['Browser', info.browser],
+      ['Operating System', info.os],
+      ['Rendering Engine', info.engine],
+      ['Device Category', info.deviceType],
+      ['Architecture Hint', info.arch],
+      ['String Length', `${info.length} characters`]
+    ];
+
+    const grid = document.createElement('div');
+    grid.className = 'kv-grid';
+    grid.innerHTML = rows.map(([k, v]) => `<div class="kv"><div class="kv-label">${esc(k)}</div><div class="kv-val">${esc(v)}</div></div>`).join('');
+    host.append(grid);
+
+    const rawBox = document.createElement('div');
+    rawBox.className = 'raw-box';
+    rawBox.textContent = info.ua;
+    host.append(rawBox);
+
+    if (state.showTokens) {
+      const tokBox = document.createElement('div');
+      tokBox.className = 'raw-box';
+      tokBox.innerHTML = `<strong>Tokens (${info.tokens.length}):</strong> ${esc(info.tokens.join(' · '))}`;
+      host.append(tokBox);
+    }
+  }
+
+  function renderSavedAccordion() {
+    const host = mounts.saved;
+    if (!host) return;
+    host.innerHTML = '';
+
+    if (!state.saved.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-box';
+      empty.textContent = 'No saved User-Agent strings yet. Click "Save UA" to store the current one.';
+      host.append(empty);
+      return;
+    }
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'crud-list';
+    host.append(listWrap);
+
+    const headerNodes = [];
+    const syncHeaders = () => {
+      state.saved.forEach((item, idx) => {
+        if (headerNodes[idx]) {
+          headerNodes[idx].textContent = `#${idx + 1}: ${(item.label || 'Saved UA').trim()}`;
+        }
+      });
+    };
+
+    const accItems = state.saved.map((item, idx) => {
+      const hdr = document.createElement('div');
+      hdr.className = 'acc-hdr';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'acc-title';
+      lbl.textContent = `#${idx + 1}: ${(item.label || 'Saved UA').trim()}`;
+      headerNodes[idx] = lbl;
+
+      const delBtn = document.createElement('span');
+      delBtn.className = 'acc-del';
+      delBtn.textContent = 'Remove';
+      delBtn.setAttribute('role', 'button');
+      delBtn.setAttribute('tabindex', '0');
+      const onRemove = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        savedLS.set(state.saved.filter((_, i) => i !== idx));
+        UILib.toast({ title: 'Removed', message: 'Saved UA deleted.', type: 'info', duration: 1800 });
+      };
+      delBtn.addEventListener('click', onRemove);
+      delBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') onRemove(e);
+      });
+
+      hdr.append(lbl, delBtn);
+
+      const parsed = parseUA(item.ua);
+      const body = document.createElement('div');
+      body.className = 'acc-body';
+      body.innerHTML = `
+        <div class="acc-meta">
+          <div class="acc-cell"><span>Browser</span><strong>${esc(parsed ? parsed.browser : 'Unknown')}</strong></div>
+          <div class="acc-cell"><span>OS &amp; Device</span><strong>${esc(parsed ? `${parsed.os} (${parsed.deviceType})` : 'Unknown')}</strong></div>
+        </div>
+        <div class="raw-box">${esc(item.ua)}</div>
+      `;
+
+      const loadBar = document.createElement('div');
+      UILib.createButton(loadBar, {
+        label: 'Load into Parser',
+        variant: 'outline',
+        onClick: () => {
+          state.label = item.label;
+          state.ua = item.ua;
+          buildControls();
+          renderPreview();
+          UILib.toast({ title: 'Loaded', message: `Loaded "${item.label}"`, type: 'success', duration: 1800 });
+        }
+      });
+      body.append(loadBar);
+
+      return { title: hdr, content: body };
+    });
+
+    UILib.createAccordion(listWrap, accItems);
+    syncHeaders();
+  }
+
+  function renderPreview() {
+    const info = parseUA(state.ua);
+    renderBadges(info);
+    if (!info) setAlert('Empty User-Agent', 'Enter a User-Agent string to parse browser and OS details.', 'warning');
+    else setAlert('', '');
+    renderParsedTab(info);
+  }
+
+  function buildControls() {
+    const host = document.getElementById('controlsMount');
+    host.innerHTML = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'stack';
+    host.append(wrap);
+
+    const lblSlot = document.createElement('div'); lblSlot.className = 'field'; wrap.append(lblSlot);
+    UILib.createInput(lblSlot, {
+      label: 'Profile Label',
+      type: 'text',
+      placeholder: 'e.g. QA Mobile Device',
+      value: state.label,
+      onChange: (v) => { state.label = v ?? ''; }
+    });
+
+    const uaSlot = document.createElement('div'); uaSlot.className = 'field'; wrap.append(uaSlot);
+    UILib.createInput(uaSlot, {
+      label: 'User-Agent String',
+      type: 'text',
+      placeholder: 'Mozilla/5.0 ...',
+      value: state.ua,
+      validate: (v) => ((v || '').trim() ? '' : 'User-Agent string cannot be empty'),
+      onChange: (v) => { state.ua = v ?? ''; renderPreview(); }
+    });
+    const nativeUa = uaSlot.querySelector('input');
+    if (nativeUa) nativeUa.addEventListener('input', (e) => { state.ua = e.target.value ?? ''; renderPreview(); });
+
+    const tokSlot = document.createElement('div'); tokSlot.className = 'field'; wrap.append(tokSlot);
+    UILib.createSwitch(tokSlot, {
+      label: 'Show Parsed UA Tokens',
+      checked: state.showTokens,
+      onChange: (chk) => { state.showTokens = Boolean(chk); renderPreview(); }
+    });
+  }
+
+  function buildTabs() {
+    const host = document.getElementById('tabsMount');
+    host.innerHTML = '';
+
+    mounts.parsed = document.createElement('div');
+    mounts.parsed.className = 'stack';
+
+    mounts.saved = document.createElement('div');
+    mounts.saved.className = 'stack';
+
+    UILib.createTabs(host, {
+      tabs: [
+        { title: 'Parsed Details', content: mounts.parsed },
+        { title: 'Saved UAs', content: mounts.saved }
+      ]
+    });
+
+    renderSavedAccordion();
+  }
+
+  function buildMenu() {
+    const slot = document.getElementById('menuMount');
+    slot.innerHTML = '';
+    UILib.createSelect(slot, {
+      label: /*'Quick Actions'*/'',
+      value: '',
+      placeholder: 'Choose action…',
+      showClear: false,
+      options: [
+        { label: 'Detect My Current Browser UA', value: 'current' },
+        { label: 'Export JSON Report', value: 'json' },
+        { label: 'Export Text (.txt)', value: 'txt' },
+        { label: 'Restore Sample UAs', value: 'samples' }
+      ],
+      onChange: (val) => {
+        if (!val) return;
+        if (val === 'current') {
+          state.label = 'My Current Browser';
+          state.ua = getLiveUA();
+          buildControls();
+          renderPreview();
+          UILib.toast({ title: 'Detected', message: 'Loaded your browser User-Agent.', type: 'info', duration: 2000 });
+        } else if (val === 'samples') {
+          savedLS.remove();
+          UILib.toast({ title: 'Restored', message: 'Sample User-Agents loaded.', type: 'success', duration: 2000 });
+        } else {
+          const info = parseUA(state.ua);
+          if (!info) {
+            UILib.toast({ title: 'Nothing to Export', message: 'Provide a User-Agent string first.', type: 'error', duration: 2200 });
+          } else {
+            const ext = val === 'json' ? 'json' : 'txt';
+            UILib.promptDownload({
+              title: 'Export Parsed User-Agent',
+              defaultName: `user_agent_info.${ext}`,
+              onConfirm: (fname) => {
+                const name = (fname || `user_agent_info.${ext}`).trim();
+                const payload = { label: state.label, ...info };
+                const content = ext === 'json'
+                  ? JSON.stringify(payload, null, 2)
+                  : `Label: ${payload.label}\nBrowser: ${payload.browser}\nOS: ${payload.os}\nEngine: ${payload.engine}\nDevice: ${payload.deviceType}\nArch: ${payload.arch}\nUA: ${payload.ua}`;
+                const blob = new Blob([content], { type: ext === 'json' ? 'application/json' : 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = name;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 800);
+                UILib.toast({ title: 'Exported', message: name, type: 'success', duration: 2000 });
+              }
+            });
+          }
+        }
+        buildMenu();
+      }
+    });
+  }
+
+  function saveCurrentUA() {
+    const info = parseUA(state.ua);
+    if (!info) {
+      UILib.toast({ title: 'Empty UA', message: 'Enter a User-Agent string before saving.', type: 'error', duration: 2200 });
+      return;
+    }
+    savedLS.set([{
+      id: 'ua_' + Date.now(), ua: info.ua,
+      label: (state.label || '').trim() || info.browser,
+    }, ...state.saved]);
+    UILib.toast({ title: 'Saved', message: 'Added to Saved UAs.', type: 'success', duration: 2000 });
+  }
+
+  function resetAll() {
+    UILib.modal({
+      title: 'Reset User-Agent Parser',
+      message: 'Restore your live browser User-Agent and sample list?',
+      confirmText: 'Reset',
+      cancelText: 'Cancel',
+      onConfirm: () => {
+        savedLS.remove(); state = DEFAULTS();
+        buildControls(); buildTabs(); buildMenu(); renderPreview();
+        UILib.toast({ title: 'Reset', message: 'Live browser UA restored.', type: 'info', duration: 2000 });
+      }
+    });
+  }
+
+  buildControls();
+  buildTabs();
+  buildMenu();
+
+  const leftActions = document.getElementById('leftActionsMount');
+  UILib.createButton(leftActions, { label: 'Save UA', variant: 'primary', onClick: saveCurrentUA });
+  UILib.createButton(leftActions, { label: 'Reset', variant: 'outline', onClick: resetAll });
+
+  const rightActions = document.getElementById('rightActionsMount');
+  UILib.createButton(rightActions, {
+    label: 'Copy UA',
+    variant: 'secondary',
+    onClick: () => {
+      if (!(state.ua || '').trim()) return;
+      navigator.clipboard?.writeText(state.ua.trim());
+      UILib.toast({ title: 'Copied', message: 'User-Agent copied to clipboard.', type: 'success', duration: 2000 });
+    }
+  });
+
+  renderPreview();
+</script>
+</body>
+</html>
+

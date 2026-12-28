@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON ⇄ CSV Converter</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .header-actions {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .header-actions > * { flex-shrink: 0; white-space: nowrap; }
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      flex: 1;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .header-inner { justify-content: center; } }
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 460px;
+    }
+    .pane-header {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .pane-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+    .pane-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.4rem; }
+    .editor-surface {
+      flex: 1;
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: hsl(var(--foreground));
+      background: hsl(var(--background) / 0.4);
+      outline: none;
+      overflow: auto;
+      white-space: pre;
+      tab-size: 2;
+      min-height: 290px;
+      max-height: 500px;
+    }
+    .editor-surface:empty::before {
+      content: attr(data-placeholder);
+      color: hsl(var(--muted-foreground));
+      pointer-events: none;
+    }
+    .pane-footer {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .drop-wrap { padding: 0.75rem 1rem; border-bottom: 1px solid hsl(var(--border)); }
+    .table-wrap { flex: 1; overflow: auto; max-height: 420px; width: 100%; }
+    table.preview-tbl { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    table.preview-tbl th, table.preview-tbl td {
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid hsl(var(--border));
+      border-right: 1px solid hsl(var(--border));
+      text-align: left;
+      white-space: nowrap;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    table.preview-tbl th {
+      background: hsl(var(--muted) / 0.55);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .empty-state {
+      padding: 2.5rem 1rem;
+      text-align: center;
+      color: hsl(var(--muted-foreground));
+      font-size: 0.85rem;
+    }
+    #alertBox:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>JSON ⇄ CSV Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="settingsControls"></section>
+    <section class="toolbar-card" id="settingsControls1"></section>
+    <section class="toolbar-card" id="settingsControls2"></section>
+    <section class="toolbar-card" id="settingsControls3"></section>
+
+    <section class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="inputLabel">JSON Input</span>
+            <span id="inputMetaBadge"></span>
+          </div>
+          <div class="pane-actions" id="inputActions"></div>
+        </div>
+        <div class="drop-wrap" id="dropzoneContainer"></div>
+        <div id="sourceEditor" class="editor-surface" contenteditable="true" spellcheck="false"
+             data-placeholder="Paste or type your source data here, or drop a file above..."></div>
+        <div class="pane-footer">
+          <span id="sourceStats">0 chars · 0 lines</span>
+          <span>Live sync · Nested JSON & RFC-4180 CSV</span>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="outputLabel">CSV Output</span>
+            <span id="outputMetaBadge"></span>
+          </div>
+          <div class="pane-actions" id="outputActions"></div>
+        </div>
+        <div id="outputTabsContainer" style="display:flex;flex-direction:column;flex:1;"></div>
+        <div class="pane-footer">
+          <span id="outputStats">0 rows · 0 columns</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLE_JSON = JSON.stringify([
+      { id: 101, name: "Amina Tariq", role: "Lead Engineer", active: true, metrics: { commits: 412, score: 98.4 }, tags: ["core", "api"] },
+      { id: 102, name: "Lucas Meyer", role: "Product Designer", active: true, metrics: { commits: 128, score: 94.0 }, tags: ["ui", "design-system"] },
+      { id: 103, name: "Priya Nair", role: "Data Analyst", active: false, metrics: { commits: 89, score: 91.2 }, tags: ["sql", "etl"] }
+    ], null, 2);
+
+    const SAMPLE_CSV = `id,name,role,active,metrics.commits,metrics.score,tags\n101,"Amina Tariq","Lead Engineer",true,412,98.4,"core; api"\n102,"Lucas Meyer","Product Designer",true,128,94,"ui; design-system"\n103,"Priya Nair","Data Analyst",false,89,91.2,"sql; etl"`;
+
+    const slugBasedControls = true;
+    const state = {
+      direction: '{{params._slug}}',
+      delimiter: ',',
+      flattenNested: true,
+      includeHeaders: true,
+      parseNumbers: true,
+      prettyJson: true,
+      arrayJoiner: '; ',
+      outputText: '',
+      parsedRows: [],
+      headers: []
+    };
+
+    const $ = id => document.getElementById(id);
+
+    // Persistent DOM surfaces kept alive across tab switches and conversions
+    const rawOutputEl = document.createElement('div');
+    rawOutputEl.className = 'editor-surface';
+    rawOutputEl.setAttribute('data-placeholder', 'Converted output will appear here automatically...');
+
+    const tablePreviewEl = document.createElement('div');
+    tablePreviewEl.style.width = '100%';
+
+    function showError(msg) {
+      const box = $('alertBox');
+      box.innerHTML = '';
+      if (!msg) return;
+      UILib.createAlert(box, { title: 'Conversion Notice', message: msg, type: 'danger' });
+    }
+
+    function flattenObject(obj, prefix = '', res = {}) {
+      if (obj === null || obj === undefined) {
+        if (prefix) res[prefix] = '';
+        return res;
+      }
+      if (Array.isArray(obj)) {
+        const primitives = obj.every(v => v === null || typeof v !== 'object');
+        res[prefix] = primitives ? obj.join(state.arrayJoiner) : JSON.stringify(obj);
+        return res;
+      }
+      if (typeof obj === 'object') {
+        const keys = Object.keys(obj);
+        if (!keys.length && prefix) res[prefix] = '';
+        for (const k of keys) {
+          const nextKey = prefix ? `${prefix}.${k}` : k;
+          if (state.flattenNested) flattenObject(obj[k], nextKey, res);
+          else res[nextKey] = typeof obj[k] === 'object' && obj[k] !== null ? JSON.stringify(obj[k]) : (obj[k] ?? '');
+        }
+        return res;
+      }
+      res[prefix] = obj;
+      return res;
+    }
+
+    function unflattenObject(flatObj) {
+      const result = {};
+      for (const [key, rawVal] of Object.entries(flatObj)) {
+        let val = rawVal;
+        if (state.parseNumbers && typeof val === 'string' && val !== '') {
+          if (val.toLowerCase() === 'true') val = true;
+          else if (val.toLowerCase() === 'false') val = false;
+          else if (val.toLowerCase() === 'null') val = null;
+          else if (!isNaN(Number(val)) && !/^0\d+/.test(val)) val = Number(val);
+        }
+        if (!state.flattenNested || !key.includes('.')) {
+          result[key] = val;
+          continue;
+        }
+        const parts = key.split('.');
+        let curr = result;
+        parts.forEach((p, idx) => {
+          if (idx === parts.length - 1) curr[p] = val;
+          else {
+            if (!curr[p] || typeof curr[p] !== 'object') curr[p] = {};
+            curr = curr[p];
+          }
+        });
+      }
+      return result;
+    }
+
+    function escapeCsvCell(val, delim) {
+      const str = val === null || val === undefined ? '' : String(val);
+      if (str.includes('"') || str.includes('\n') || str.includes('\r') || str.includes(delim)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    function parseCsvRows(text, delim) {
+      const rows = [];
+      let row = [], cell = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { cell += '"'; i++; }
+          else if (ch === '"') inQuotes = false;
+          else cell += ch;
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === delim) { row.push(cell); cell = ''; }
+          else if (ch === '\r' && next === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; i++; }
+          else if (ch === '\n' || ch === '\r') { row.push(cell); rows.push(row); row = []; cell = ''; }
+          else cell += ch;
+        }
+      }
+      if (inQuotes) throw new Error('Unclosed double quote detected in CSV input.');
+      if (cell.length > 0 || row.length > 0) { row.push(cell); rows.push(row); }
+      return rows.filter(r => !(r.length === 1 && r[0].trim() === ''));
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function updateTablePreview() {
+      if (!state.parsedRows.length || !state.headers.length) {
+        tablePreviewEl.innerHTML = `<div class="empty-state">Valid converted records will appear here as a live table preview.</div>`;
+        return;
+      }
+      const previewSlice = state.parsedRows.slice(0, 200);
+      const ths = state.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('');
+      const trs = previewSlice.map(row =>
+        `<tr>${state.headers.map(h => {
+          const val = row[h] ?? '';
+          return `<td title="${escapeHtml(val)}">${escapeHtml(val)}</td>`;
+        }).join('')}</tr>`
+      ).join('');
+      const note = state.parsedRows.length > 200
+        ? `<div class="empty-state" style="padding:0.65rem;">Showing first 200 of ${state.parsedRows.length} rows</div>` : '';
+      tablePreviewEl.innerHTML = `<div class="table-wrap"><table class="preview-tbl"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>${note}`;
+    }
+
+    function renderOutputViews() {
+      $('outputStats').textContent = `${state.parsedRows.length} rows · ${state.headers.length} columns`;
+      const outMeta = $('outputMetaBadge');
+      outMeta.innerHTML = '';
+      UILib.createBadge(outMeta, {
+        text: state.direction === 'json2csv' ? 'CSV' : 'JSON',
+        variant: state.outputText ? 'success' : 'primary'
+      });
+
+      rawOutputEl.textContent = state.outputText;
+      updateTablePreview();
+    }
+
+    function convertData() {
+      const raw = $('sourceEditor').innerText.trim();
+      updateSourceStats();
+      showError('');
+
+      if (!raw) {
+        state.outputText = '';
+        state.parsedRows = [];
+        state.headers = [];
+        renderOutputViews();
+        $('statusText').textContent = 'Ready';
+        return;
+      }
+
+      try {
+        const delim = state.delimiter === '\\t' ? '\t' : state.delimiter;
+        if (state.direction === 'json2csv') {
+          let parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) {
+            if (typeof parsed === 'object' && parsed !== null) {
+              const arrayProp = Object.keys(parsed).find(k => Array.isArray(parsed[k]));
+              parsed = arrayProp ? parsed[arrayProp] : [parsed];
+            } else {
+              throw new Error('JSON root must be an object or an array of objects.');
+            }
+          }
+          if (!parsed.length) throw new Error('JSON array is empty.');
+
+          const flatRows = parsed.map(item =>
+            (typeof item === 'object' && item !== null) ? flattenObject(item) : { value: item }
+          );
+          const headerSet = new Set();
+          flatRows.forEach(r => Object.keys(r).forEach(k => headerSet.add(k)));
+          const headers = Array.from(headerSet);
+
+          const lines = [];
+          if (state.includeHeaders) lines.push(headers.map(h => escapeCsvCell(h, delim)).join(delim));
+          flatRows.forEach(r => {
+            lines.push(headers.map(h => escapeCsvCell(r[h], delim)).join(delim));
+          });
+
+          state.headers = headers;
+          state.parsedRows = flatRows;
+          state.outputText = lines.join('\n');
+        } else {
+          const matrix = parseCsvRows(raw, delim);
+          if (!matrix.length) throw new Error('No rows found in CSV input.');
+
+          let headers, dataRows;
+          if (state.includeHeaders) {
+            headers = matrix[0].map((h, i) => h.trim() || `column_${i + 1}`);
+            dataRows = matrix.slice(1);
+          } else {
+            const maxCols = Math.max(...matrix.map(r => r.length));
+            headers = Array.from({ length: maxCols }, (_, i) => `column_${i + 1}`);
+            dataRows = matrix;
+          }
+
+          const flatObjects = dataRows.map(r => {
+            const obj = {};
+            headers.forEach((h, idx) => { obj[h] = r[idx] !== undefined ? r[idx] : ''; });
+            return obj;
+          });
+
+          const jsonRecords = flatObjects.map(unflattenObject);
+          state.headers = headers;
+          state.parsedRows = flatObjects;
+          state.outputText = JSON.stringify(jsonRecords, null, state.prettyJson ? 2 : 0);
+        }
+
+        $('statusText').textContent = `Converted ${state.parsedRows.length} record(s)`;
+        renderOutputViews();
+      } catch (err) {
+        showError(err.message);
+        $('statusText').textContent = 'Syntax / Format Error';
+      }
+    }
+
+    function updateSourceStats() {
+      const txt = $('sourceEditor').innerText;
+      const lines = txt ? txt.split(/\r?\n/).length : 0;
+      $('sourceStats').textContent = `${txt.length.toLocaleString()} chars · ${lines.toLocaleString()} lines`;
+    }
+
+    function syncDirectionLabels() {
+      const isJ2C = state.direction === 'json2csv';
+      $('inputLabel').textContent = isJ2C ? 'JSON Input' : 'CSV Input';
+      $('outputLabel').textContent = isJ2C ? 'CSV Output' : 'JSON Output';
+
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: isJ2C ? 'JSON → CSV' : 'CSV → JSON', variant: 'primary' });
+
+      $('inputMetaBadge').innerHTML = '';
+      UILib.createBadge($('inputMetaBadge'), { text: isJ2C ? '.json' : '.csv', variant: 'primary' });
+    }
+
+    function buildControls() {
+      $('headerControls').innerHTML = '';
+      $('settingsControls').innerHTML = '';
+      $('settingsControls1').innerHTML = '';
+      $('settingsControls2').innerHTML = '';
+      $('settingsControls3').innerHTML = '';
+      $('inputActions').innerHTML = '';
+      $('outputActions').innerHTML = '';
+      $('dropzoneContainer').innerHTML = '';
+      $('outputTabsContainer').innerHTML = '';
+
+      // Single-row centered header buttons
+      if (!slugBasedControls) UILib.createButton($('headerControls'), {
+        label: `⇄ Swap ${state.direction === 'json2csv' ? 'csv2json' : 'json2csv'}`,
+        variant: 'primary',
+        onClick: () => {
+          state.direction = state.direction === 'json2csv' ? 'csv2json' : 'json2csv';
+          if (state.outputText) $('sourceEditor').innerText = state.outputText;
+          buildControls();
+          convertData();
+          UILib.toast({ title: 'Direction Switched', message: `Now converting ${state.direction === 'json2csv' ? 'JSON to CSV' : 'CSV to JSON'}`, type: 'info', duration: 2000 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample',
+        variant: 'outline',
+        onClick: () => {
+          $('sourceEditor').innerText = state.direction === 'json2csv' ? SAMPLE_JSON : SAMPLE_CSV;
+          convertData();
+          UILib.toast({ title: 'Sample Loaded', message: 'Sample dataset ready.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Workspace',
+            message: 'Clear input, output, and restore default conversion settings?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, {
+                direction: '{{params._slug}}', delimiter: ',', flattenNested: true,
+                includeHeaders: true, parseNumbers: true, prettyJson: true,
+                arrayJoiner: '; ', outputText: '', parsedRows: [], headers: []
+              });
+              $('sourceEditor').innerText = '';
+              showError('');
+              buildControls();
+              renderOutputViews();
+              updateSourceStats();
+              $('statusText').textContent = 'Workspace cleared';
+            }
+          });
+        }
+      });
+
+      // Settings toolbar
+      if (!slugBasedControls) UILib.createSelect($('settingsControls'), {
+        label: 'Conversion Mode',
+        options: [
+          { label: 'JSON → CSV', value: 'json2csv' },
+          { label: 'CSV → JSON', value: 'csv2json' }
+        ],
+        value: state.direction,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (!val) return;
+          state.direction = val;
+          syncDirectionLabels();
+          convertData();
+          buildControls();
+        }
+      });
+
+      UILib.createSelect($('settingsControls'), {
+        label: 'CSV Delimiter',
+        options: [
+          { label: 'Comma (,)', value: ',' },
+          { label: 'Semicolon (;)', value: ';' },
+          { label: 'Tab (\\t)', value: '\\t' },
+          { label: 'Pipe (|)', value: '|' }
+        ],
+        value: state.delimiter,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => { state.delimiter = val || ','; convertData(); }
+      });
+
+      UILib.createInput($('settingsControls1'), {
+        label: 'Array Join Separator',
+        type: 'text',
+        placeholder: '; ',
+        value: state.arrayJoiner,
+        onChange: (val) => { state.arrayJoiner = val; convertData(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'Flatten / Unflatten Dot Paths',
+        checked: state.flattenNested,
+        onChange: (checked) => { state.flattenNested = checked; convertData(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'First Row as Headers',
+        checked: state.includeHeaders,
+        onChange: (checked) => { state.includeHeaders = checked; convertData(); }
+      });
+
+      UILib.createSwitch($('settingsControls3'), {
+        label: 'Auto-Type Numbers & Booleans',
+        checked: state.parseNumbers,
+        onChange: (checked) => { state.parseNumbers = checked; convertData(); }
+      });
+
+      UILib.createSwitch($('settingsControls3'), {
+        label: 'Pretty-Print JSON (2 Spaces)',
+        checked: state.prettyJson,
+        onChange: (checked) => { state.prettyJson = checked; convertData(); }
+      });
+
+      // Input pane actions
+      UILib.createButton($('inputActions'), {
+        label: 'Format Input',
+        variant: 'outline',
+        onClick: () => {
+          const raw = $('sourceEditor').innerText.trim();
+          if (!raw) return;
+          try {
+            if (state.direction === 'json2csv') {
+              $('sourceEditor').innerText = JSON.stringify(JSON.parse(raw), null, 2);
+              UILib.toast({ title: 'Formatted', message: 'JSON beautified.', type: 'success', duration: 1800 });
+            } else {
+              const delim = state.delimiter === '\\t' ? '\t' : state.delimiter;
+              const rows = parseCsvRows(raw, delim);
+              $('sourceEditor').innerText = rows.map(r => r.map(c => escapeCsvCell(c, delim)).join(delim)).join('\n');
+              UILib.toast({ title: 'Normalized', message: 'CSV quoting normalized.', type: 'success', duration: 1800 });
+            }
+            convertData();
+          } catch (e) {
+            showError(e.message);
+          }
+        }
+      });
+
+      UILib.createButton($('inputActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => {
+          $('sourceEditor').innerText = '';
+          showError('');
+          convertData();
+        }
+      });
+
+      // Dropzone
+      UILib.createFileDropzone($('dropzoneContainer'), {
+        label: 'Import File (.json, .csv, .txt)',
+        accept: '.json,.csv,.tsv,.txt,application/json,text/csv',
+        placeholder: 'Drop a JSON or CSV file here, or click to browse',
+        onChange: (file) => {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const content = String(e.target.result || '');
+            const lower = file.name.toLowerCase();
+            if (lower.endsWith('.csv') || lower.endsWith('.tsv')) state.direction = 'csv2json';
+            else if (lower.endsWith('.json')) state.direction = 'json2csv';
+            $('sourceEditor').innerText = content;
+            buildControls();
+            convertData();
+            UILib.toast({ title: 'File Loaded', message: `${file.name} imported.`, type: 'success', duration: 2200 });
+          };
+          reader.readAsText(file);
+        }
+      });
+
+      // Output pane actions
+      UILib.createButton($('outputActions'), {
+        label: 'Copy Output',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Nothing to Copy', message: 'Convert some data first.', type: 'info', duration: 1800 });
+            return;
+          }
+          await navigator.clipboard.writeText(state.outputText);
+          UILib.toast({ title: 'Copied', message: 'Output copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Nothing to Download', message: 'Convert some data first.', type: 'info', duration: 1800 });
+            return;
+          }
+          const ext = state.direction === 'json2csv' ? 'csv' : 'json';
+          UILib.promptDownload({
+            title: `Export ${ext.toUpperCase()} File`,
+            defaultName: `converted.${ext}`,
+            onConfirm: (fileName) => {
+              const mime = ext === 'csv' ? 'text/csv;charset=utf-8;' : 'application/json;charset=utf-8;';
+              const blob = new Blob([state.outputText], { type: mime });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || `converted.${ext}`;
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Downloaded', message: `Saved ${a.download}`, type: 'success', duration: 2000 });
+            }
+          });
+        }
+      });
+
+      // Output Tabs bound directly to persistent DOM nodes
+      UILib.createTabs($('outputTabsContainer'), {
+        tabs: [
+          { title: 'Raw Output', content: rawOutputEl },
+          { title: 'Table Preview', content: tablePreviewEl }
+        ]
+      });
+
+      // Re-sync table preview immediately whenever tabs are clicked
+      $('outputTabsContainer').addEventListener('click', () => {
+        updateTablePreview();
+        rawOutputEl.textContent = state.outputText;
+      });
+
+      syncDirectionLabels();
+    }
+
+    $('sourceEditor').addEventListener('input', convertData);
+    $('sourceEditor').addEventListener('keyup', convertData);
+    $('sourceEditor').addEventListener('paste', () => setTimeout(convertData, 0));
+
+    $('sourceEditor').innerText = state.direction === 'csv2json' ? SAMPLE_CSV : SAMPLE_JSON;
+    buildControls();
+    convertData();
+  </script>
+</body>
+</html>
+

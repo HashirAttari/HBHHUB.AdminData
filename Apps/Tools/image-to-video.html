@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion Frame Studio — Image to Video</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:.875rem/1.45 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+.wrap{max-width:82rem;margin:0 auto;padding:.75rem;display:flex;flex-direction:column;gap:.75rem;width:100%}
+.card{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.65rem;width:100%;min-width:0}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+.title{margin:0;font-size:1rem;font-weight:700}
+.sub{font-size:.78rem;color:hsl(var(--muted-foreground))}
+.pill{font-size:.75rem;padding:.15rem .5rem;border-radius:var(--radius);background:hsl(var(--muted));color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace;white-space:nowrap}
+.row-same{display:flex;flex-wrap:wrap;gap:.5rem;align-items:stretch;width:100%}
+.row-same>*{flex:1 1 11rem;min-width:0}
+.btn-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;align-items:center;width:100%}
+.btn-row>*{flex:1 1 7.5rem;min-width:0}
+.btn-row .ui-btn{width:100%}
+.split{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-start;width:100%}
+.split>.pane{flex:1 1 22rem;min-width:0;display:flex;flex-direction:column;gap:.65rem}
+.stage{border:1px solid hsl(var(--border));border-radius:var(--radius);padding:.65rem;display:flex;justify-content:center;align-items:center;background:hsl(var(--muted)/.28);overflow:hidden;width:100%}
+.stage.dot-bg{background-image:radial-gradient(hsl(var(--foreground)/.18) .08rem,transparent .08rem);background-size:1rem 1rem}
+.stage canvas{max-width:100%;max-height:28rem;width:auto;height:auto;border-radius:calc(var(--radius) - .1rem);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.22);display:block;background:#090d16}
+.scrubber{display:flex;flex-direction:column;gap:.35rem;width:100%}
+.scrubber-top{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.75rem;font-family:ui-monospace,monospace;color:hsl(var(--muted-foreground))}
+.scrubber-top>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.clip-strip{display:flex;flex-wrap:wrap;justify-content:center;gap:.4rem;width:100%}
+.clip-chip{display:inline-flex;align-items:center;gap:.35rem;padding:.28rem .5rem;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--muted)/.4);font-size:.75rem;cursor:pointer;max-width:100%}
+.clip-chip.active{border-color:hsl(var(--primary));background:hsl(var(--primary)/.14);font-weight:600}
+.clip-thumb{width:1.4rem;height:1.4rem;border-radius:calc(var(--radius)*.45);object-fit:cover;background:hsl(var(--muted));flex-shrink:0}
+.clip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:7.5rem}
+.clip-list{display:flex;flex-direction:column;gap:.45rem;max-height:17rem;overflow-y:auto;width:100%}
+.clip-row{display:flex;align-items:center;justify-content:space-between;gap:.45rem;padding:.45rem .55rem;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--muted)/.2);flex-wrap:wrap;width:100%}
+.clip-row.active{border-color:hsl(var(--primary));background:hsl(var(--primary)/.08)}
+.clip-left{display:flex;align-items:center;gap:.5rem;min-width:9rem;flex:1 1 10rem;cursor:pointer}
+.clip-meta{display:flex;flex-direction:column;min-width:0}
+.clip-title{font-size:.8rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clip-sub{font-size:.7rem;color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clip-acts{display:flex;align-items:center;gap:.25rem;flex-wrap:wrap}
+.clip-acts>*{flex:0 0 auto}
+.clip-acts .ui-btn{min-height:1.8rem;padding:.2rem .45rem;font-size:.72rem}
+.acc-scroll{max-height:26rem;overflow-y:auto;width:100%}
+.sec-pane{display:flex;flex-direction:column;gap:.5rem;width:100%}
+.empty-note{font-size:.78rem;color:hsl(var(--muted-foreground));text-align:center;padding:.9rem;border:1px dashed hsl(var(--border));border-radius:var(--radius)}
+
+.render-overlay{position:fixed;inset:0;z-index:99998;background:hsl(var(--background)/.85);backdrop-filter:blur(.25rem);display:none;flex-direction:column;align-items:center;justify-content:center;gap:.85rem;padding:1.25rem;text-align:center}
+.render-overlay.open{display:flex}
+.ring-wrap{position:relative;width:7.5rem;height:7.5rem;display:flex;align-items:center;justify-content:center}
+.ring-svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:hsl(var(--muted));stroke-width:.55rem}
+.ring-fg{fill:none;stroke:hsl(var(--primary));stroke-width:.55rem;stroke-linecap:round;transition:stroke-dashoffset .12s linear}
+.ring-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.15rem;font-weight:700;font-family:ui-monospace,monospace}
+.render-title{font-size:.95rem;font-weight:700}
+.render-sub{font-size:.78rem;color:hsl(var(--muted-foreground));font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hd">
+      <div style="min-width:0">
+        <h1 class="title">🎬 Motion Frame Studio</h1>
+        <div class="sub">🖼️ Multi-Image Timeline • 🎥 Start/End Motion & Easing • ✨ Scene Transitions • 📦 Export .webm & .json</div>
+      </div>
+      <div id="status-badge"></div>
+    </div>
+    <div id="top-settings"></div>
+    <div id="top-actions"></div>
+  </div>
+
+  <div class="split">
+    <div class="card pane">
+      <div class="hd">
+        <span class="sub">📂 Slides & Timeline Queue (<span id="slide-count">0</span>)</span>
+        <span id="total-dur-pill" class="pill">0.0s total</span>
+      </div>
+      <div id="drop-zone"></div>
+      <div id="slide-queue" class="clip-list"></div>
+      <div id="global-acc" class="acc-scroll"></div>
+    </div>
+
+    <div class="card pane">
+      <div class="hd">
+        <span class="sub">👁️ Live Motion Preview</span>
+        <span id="canvas-pill" class="pill">1080 × 1920 • 30fps</span>
+      </div>
+      <div class="stage dot-bg" id="preview-stage">
+        <canvas id="preview-canvas" width="1080" height="1920"></canvas>
+      </div>
+
+      <div class="scrubber">
+        <div class="scrubber-top">
+          <span id="time-readout">0.00s / 0.00s</span>
+          <span id="active-slide-readout">No slide</span>
+        </div>
+        <div id="timeline-slider-host"></div>
+      </div>
+
+      <div id="playback-row"></div>
+      <div id="clip-strip" class="clip-strip"></div>
+      <div id="slide-inspector"></div>
+      <div id="export-box"></div>
+    </div>
+  </div>
+</div>
+
+<div id="render-overlay" class="render-overlay" aria-live="polite">
+  <div class="ring-wrap">
+    <svg class="ring-svg" viewBox="0 0 120 120">
+      <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+      <circle id="render-ring-fg" class="ring-fg" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+    </svg>
+    <div id="render-pct" class="ring-pct">0%</div>
+  </div>
+  <div class="render-title">🎥 Rendering Video Frames...</div>
+  <div id="render-sub" class="render-sub">0.00s / 0.00s</div>
+  <div id="render-cancel-host"></div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const RING_CIRC = 2 * Math.PI * 52;
+
+  const EASINGS = {
+    linear: t => t,
+    easeIn: t => t * t,
+    easeOut: t => 1 - (1 - t) * (1 - t),
+    easeInOut: t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
+    smooth: t => t * t * (3 - 2 * t)
+  };
+
+  const MOTIONS = [
+    { label: 'Zoom-In', value: 'zoomIn' },
+    { label: 'Zoom-Out', value: 'zoomOut' },
+    { label: 'Pan Left → Right', value: 'panRight' },
+    { label: 'Pan Right → Left', value: 'panLeft' },
+    { label: 'Pan Top → Bottom', value: 'panDown' },
+    { label: 'Pan Bottom → Top', value: 'panUp' },
+    { label: 'Diagonal Drift', value: 'driftDiag' },
+    { label: 'Static Hold', value: 'static' }
+  ];
+
+  const TRANSITIONS = [
+    { label: 'Crossfade', value: 'fade' },
+    { label: 'Slide Left', value: 'slideLeft' },
+    { label: 'Slide Right', value: 'slideRight' },
+    { label: 'Zoom Dissolve', value: 'zoomFade' },
+    { label: 'Hard Cut', value: 'cut' }
+  ];
+
+  const S = {
+    width: 1080,
+    height: 1920,
+    fps: 30,
+    bgType: 'solid',
+    bgColor1: '#090d16',
+    bgColor2: '#1e293b',
+    dotStage: true,
+    defaultDuration: 3.5,
+    transitionType: 'fade',
+    transitionDuration: 0.6,
+    defaultStartMotion: 'zoomIn',
+    defaultEndMotion: 'panRight',
+    defaultEasing: 'smooth',
+    defaultZoom: 1.22,
+    fileName: 'motion-video',
+    selectedIdx: 0,
+    currentTime: 0,
+    isPlaying: false,
+    isRecording: false,
+    slides: []
+  };
+
+  let rafId = null;
+  let lastFrameTs = 0;
+  let mediaRecorder = null;
+  let recChunks = [];
+  let stopRecTimer = null;
+  let recProgTimer = null;
+  let timelineSlider = null;
+  let playPauseBtn = null;
+  let isSyncingSlider = false;
+
+  const imgCache = new Map();
+
+  function loadImageObj(src) {
+    if (!src) return null;
+    const hit = imgCache.get(src);
+    if (hit) return hit;
+    const img = new Image();
+    img.src = src;
+    const entry = { img, loaded: false };
+    img.onload = () => {
+      entry.loaded = true;
+      drawFrame(S.currentTime);
+    };
+    imgCache.set(src, entry);
+    return entry;
+  }
+
+  function makeSlide(fileName, dataUrl, idx = 0) {
+    const startPool = ['zoomIn', 'panRight', 'zoomOut', 'panLeft', 'panDown', 'driftDiag'];
+    const endPool = ['panLeft', 'zoomIn', 'driftDiag', 'zoomOut', 'panUp', 'static'];
+    return {
+      id: 'sl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      name: fileName || `Slide ${idx + 1}`,
+      src: dataUrl || '',
+      duration: clamp(Number(S.defaultDuration) || 3.5, 1, 30),
+      startMotion: S.defaultStartMotion || startPool[idx % startPool.length],
+      endMotion: S.defaultEndMotion || endPool[idx % endPool.length],
+      easing: S.defaultEasing || 'smooth',
+      zoomStrength: clamp(Number(S.defaultZoom) || 1.22, 1, 2),
+      panX: 0,
+      panY: 0,
+      fit: 'cover',
+      caption: '',
+      captionSize: 42,
+      captionColor: '#ffffff'
+    };
+  }
+
+  function getTotalDuration() {
+    if (!S.slides.length) return 0;
+    const sum = S.slides.reduce((acc, sl) => acc + Math.max(1, Number(sl.duration) || 3), 0);
+    const transCount = Math.max(0, S.slides.length - 1);
+    const overlap = S.transitionType === 'cut' ? 0 : Math.min(Number(S.transitionDuration) || 0, 1.5) * transCount;
+    return Math.max(1, Number((sum - overlap).toFixed(2)));
+  }
+
+  function getTimelineSegments() {
+    const segs = [];
+    if (!S.slides.length) return segs;
+    const tDur = S.transitionType === 'cut' ? 0 : clamp(Number(S.transitionDuration) || 0.6, 0.1, 1.5);
+    let cursor = 0;
+
+    S.slides.forEach((sl, i) => {
+      const dur = Math.max(1, Number(sl.duration) || 3);
+      const start = i === 0 ? 0 : Math.max(0, cursor - tDur);
+      const end = start + dur;
+      segs.push({
+        index: i,
+        slide: sl,
+        start,
+        end,
+        dur,
+        transInStart: start,
+        transInEnd: i === 0 ? start : Math.min(end, start + tDur)
+      });
+      cursor = end;
+    });
+    return segs;
+  }
+
+  function motionPoseAt(motionKey, phase, zMax, maxPanX, maxPanY) {
+    const k = clamp(phase, 0, 1);
+    switch (motionKey) {
+      case 'zoomIn': return { scale: lerp(1, zMax, k), x: 0, y: 0 };
+      case 'zoomOut': return { scale: lerp(zMax, 1, k), x: 0, y: 0 };
+      case 'panRight': return { scale: Math.max(1.12, zMax), x: lerp(-maxPanX, maxPanX, k), y: 0 };
+      case 'panLeft': return { scale: Math.max(1.12, zMax), x: lerp(maxPanX, -maxPanX, k), y: 0 };
+      case 'panDown': return { scale: Math.max(1.12, zMax), x: 0, y: lerp(-maxPanY, maxPanY, k) };
+      case 'panUp': return { scale: Math.max(1.12, zMax), x: 0, y: lerp(maxPanY, -maxPanY, k) };
+      case 'driftDiag':
+        return {
+          scale: lerp(1.06, Math.max(1.18, zMax), k),
+          x: lerp(-maxPanX * 0.75, maxPanX * 0.75, k),
+          y: lerp(-maxPanY * 0.75, maxPanY * 0.75, k)
+        };
+      default: return { scale: 1, x: 0, y: 0 };
+    }
+  }
+
+  function getMotionTransform(slide, progress, cw, ch, iw, ih) {
+    const easeFn = EASINGS[slide.easing] || EASINGS.smooth;
+    const p = easeFn(clamp(progress, 0, 1));
+    const zMax = clamp(Number(slide.zoomStrength) || 1.2, 1, 2);
+    const baseScale = slide.fit === 'contain'
+      ? Math.min(cw / iw, ch / ih)
+      : Math.max(cw / iw, ch / ih);
+
+    const maxPanX = Math.max(40, cw * 0.08);
+    const maxPanY = Math.max(40, ch * 0.08);
+
+    const sMotion = slide.startMotion || slide.motion || 'zoomIn';
+    const eMotion = slide.endMotion || sMotion;
+
+    const startPose = motionPoseAt(sMotion, p, zMax, maxPanX, maxPanY);
+    const endPose = motionPoseAt(eMotion, p, zMax, maxPanX, maxPanY);
+
+    const scaleMult = lerp(startPose.scale, endPose.scale, p);
+    const driftX = lerp(startPose.x, endPose.x, p);
+    const driftY = lerp(startPose.y, endPose.y, p);
+
+    const drawW = iw * baseScale * scaleMult;
+    const drawH = ih * baseScale * scaleMult;
+    const manualX = (clamp(Number(slide.panX) || 0, -100, 100) / 100) * (cw * 0.25);
+    const manualY = (clamp(Number(slide.panY) || 0, -100, 100) / 100) * (ch * 0.25);
+
+    return {
+      x: cw / 2 - drawW / 2 + driftX + manualX,
+      y: ch / 2 - drawH / 2 + driftY + manualY,
+      w: drawW,
+      h: drawH
+    };
+  }
+
+  function renderSlideToContext(ctx, seg, tNow, cw, ch, alpha = 1, offsetX = 0, offsetY = 0, scaleOverride = 1) {
+    const sl = seg.slide;
+    const localT = clamp(tNow - seg.start, 0, seg.dur);
+    const progress = seg.dur > 0 ? localT / seg.dur : 0;
+
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+
+    if (offsetX || offsetY || scaleOverride !== 1) {
+      ctx.translate(cw / 2 + offsetX, ch / 2 + offsetY);
+      ctx.scale(scaleOverride, scaleOverride);
+      ctx.translate(-cw / 2, -ch / 2);
+    }
+
+    const entry = loadImageObj(sl.src);
+    if (entry && entry.loaded && entry.img.naturalWidth > 0) {
+      const box = getMotionTransform(sl, progress, cw, ch, entry.img.naturalWidth, entry.img.naturalHeight);
+      ctx.drawImage(entry.img, box.x, box.y, box.w, box.h);
+    } else {
+      ctx.fillStyle = '#162033';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.font = '700 44px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Slide #${seg.index + 1}`, cw / 2, ch / 2);
+    }
+
+    if (sl.caption && sl.caption.trim()) {
+      const fSize = clamp(Number(sl.captionSize) || 42, 18, 120);
+      const padX = Math.round(cw * 0.06);
+      const bottomY = ch - Math.round(ch * 0.08);
+      ctx.font = `700 ${fSize}px system-ui,sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+
+      const text = sl.caption.trim();
+      const metrics = ctx.measureText(text);
+      const boxW = Math.min(cw - padX * 2, metrics.width + fSize * 1.1);
+      const boxH = fSize * 1.45;
+      const boxX = cw / 2 - boxW / 2;
+      const boxY = bottomY - boxH + fSize * 0.22;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.52)';
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxW, boxH, 14);
+      ctx.fill();
+
+      ctx.fillStyle = sl.captionColor || '#ffffff';
+      ctx.fillText(text, cw / 2, bottomY, cw - padX * 2.4);
+    }
+
+    ctx.restore();
+  }
+
+  function drawCanvasBackground(ctx, cw, ch) {
+    if (S.bgType === 'solid') {
+      ctx.fillStyle = S.bgColor1 || '#090d16';
+      ctx.fillRect(0, 0, cw, ch);
+    } else if (S.bgType === 'gradient') {
+      const g = ctx.createLinearGradient(0, 0, cw, ch);
+      g.addColorStop(0, S.bgColor1 || '#090d16');
+      g.addColorStop(1, S.bgColor2 || '#1e293b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, cw, ch);
+    } else {
+      ctx.clearRect(0, 0, cw, ch);
+    }
+  }
+
+  function drawFrame(timeSec) {
+    const canvas = $('preview-canvas');
+    if (!canvas) return;
+    const cw = Math.max(200, Number(S.width) || 1080);
+    const ch = Math.max(200, Number(S.height) || 1920);
+    if (canvas.width !== cw) canvas.width = cw;
+    if (canvas.height !== ch) canvas.height = ch;
+
+    const ctx = canvas.getContext('2d');
+    drawCanvasBackground(ctx, cw, ch);
+
+    const total = getTotalDuration();
+    const clampedT = clamp(Number(timeSec) || 0, 0, total);
+    S.currentTime = clampedT;
+
+    const segs = getTimelineSegments();
+    if (!segs.length) {
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      ctx.font = '600 36px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Drop or pick images to build video', cw / 2, ch / 2 - 18);
+      ctx.font = '400 24px system-ui,sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillText('Supports PNG, JPG, WEBP & multi-image batch', cw / 2, ch / 2 + 26);
+      updateHud(0, 0, null);
+      return;
+    }
+
+    let activeSeg = segs[segs.length - 1];
+    let prevSeg = null;
+
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (clampedT >= s.start && clampedT <= s.end) {
+        activeSeg = s;
+        if (i > 0 && S.transitionType !== 'cut' && clampedT < s.transInEnd) {
+          prevSeg = segs[i - 1];
+        }
+        break;
+      }
+    }
+
+    if (prevSeg && activeSeg.transInEnd > activeSeg.transInStart) {
+      const tp = clamp((clampedT - activeSeg.transInStart) / (activeSeg.transInEnd - activeSeg.transInStart), 0, 1);
+      const ep = EASINGS.smooth(tp);
+
+      if (S.transitionType === 'fade') {
+        renderSlideToContext(ctx, prevSeg, clampedT, cw, ch, 1 - ep);
+        renderSlideToContext(ctx, activeSeg, clampedT, cw, ch, ep);
+      } else if (S.transitionType === 'slideLeft') {
+        renderSlideToContext(ctx, prevSeg, clampedT, cw, ch, 1, -cw * ep, 0);
+        renderSlideToContext(ctx, activeSeg, clampedT, cw, ch, 1, cw * (1 - ep), 0);
+      } else if (S.transitionType === 'slideRight') {
+        renderSlideToContext(ctx, prevSeg, clampedT, cw, ch, 1, cw * ep, 0);
+        renderSlideToContext(ctx, activeSeg, clampedT, cw, ch, 1, -cw * (1 - ep), 0);
+      } else if (S.transitionType === 'zoomFade') {
+        renderSlideToContext(ctx, prevSeg, clampedT, cw, ch, 1 - ep, 0, 0, 1 + ep * 0.14);
+        renderSlideToContext(ctx, activeSeg, clampedT, cw, ch, ep, 0, 0, lerp(0.9, 1, ep));
+      } else {
+        renderSlideToContext(ctx, activeSeg, clampedT, cw, ch, 1);
+      }
+    } else {
+      renderSlideToContext(ctx, activeSeg, clampedT, cw, ch, 1);
+    }
+
+    updateHud(clampedT, total, activeSeg);
+  }
+
+  function syncPlayButton() {
+    if (playPauseBtn && typeof playPauseBtn.set === 'function') {
+      playPauseBtn.set(S.isPlaying ? '⏸ Pause' : '▶ Play');
+    }
+  }
+
+  function updateHud(curT, totalT, activeSeg) {
+    $('time-readout').textContent = `${curT.toFixed(2)}s / ${totalT.toFixed(2)}s`;
+    $('active-slide-readout').textContent = activeSeg ? `Slide #${activeSeg.index + 1}: ${activeSeg.slide.name}` : 'No slide';
+    $('canvas-pill').textContent = `${S.width} × ${S.height} • ${S.fps}fps`;
+    $('total-dur-pill').textContent = `${totalT.toFixed(1)}s total`;
+    $('slide-count').textContent = String(S.slides.length);
+
+    if (timelineSlider) {
+      isSyncingSlider = true;
+      timelineSlider.setValue(totalT > 0 ? Number(((curT / totalT) * 100).toFixed(1)) : 0, true);
+      isSyncingSlider = false;
+    }
+
+    if (S.isRecording) {
+      const pct = totalT > 0 ? Math.round(clamp((curT / totalT) * 100, 0, 100)) : 0;
+      setRenderProgress(pct, `${curT.toFixed(2)}s / ${totalT.toFixed(2)}s`);
+    }
+  }
+
+  function setRenderProgress(pct, subText) {
+    const cleanPct = clamp(Math.round(pct), 0, 100);
+    const ring = $('render-ring-fg');
+    if (ring) {
+      ring.style.strokeDashoffset = String(RING_CIRC - (cleanPct / 100) * RING_CIRC);
+    }
+    if ($('render-pct')) $('render-pct').textContent = `${cleanPct}%`;
+    if ($('render-sub') && subText) $('render-sub').textContent = subText;
+  }
+
+  function openRenderOverlay() {
+    setRenderProgress(0, `0.00s / ${getTotalDuration().toFixed(2)}s`);
+    $('render-overlay').classList.add('open');
+  }
+
+  function closeRenderOverlay() {
+    $('render-overlay').classList.remove('open');
+    if (recProgTimer) {
+      clearInterval(recProgTimer);
+      recProgTimer = null;
+    }
+  }
+
+  function stopPlayback() {
+    S.isPlaying = false;
+    lastFrameTs = 0;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    syncPlayButton();
+  }
+
+  function startPlayback() {
+    if (!S.slides.length) return;
+    stopPlayback();
+    S.isPlaying = true;
+    syncPlayButton();
+    const total = getTotalDuration();
+    if (S.currentTime >= total - 0.01) S.currentTime = 0;
+    lastFrameTs = performance.now();
+
+    const step = now => {
+      if (!S.isPlaying) return;
+      const dt = Math.min(0.1, (now - lastFrameTs) / 1000);
+      lastFrameTs = now;
+      let nextT = S.currentTime + dt;
+      const dur = getTotalDuration();
+      if (nextT >= dur) {
+        nextT = dur;
+        drawFrame(nextT);
+        stopPlayback();
+        return;
+      }
+      drawFrame(nextT);
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function addFiles(files) {
+    const list = Array.from(files || []);
+    if (!list.length) return;
+
+    const jsonFile = list.find(f => f.name.toLowerCase().endsWith('.json'));
+    if (jsonFile) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          importProject(parsed);
+          UILib.toast({ title: '📂 Project Loaded', message: jsonFile.name, type: 'success' });
+        } catch (_) {
+          UILib.toast({ title: '⚠️ Invalid JSON', message: 'Could not parse project file.', type: 'error' });
+        }
+      };
+      reader.readAsText(jsonFile);
+      return;
+    }
+
+    const images = list.filter(f => f.type.startsWith('image/'));
+    if (!images.length) return;
+
+    let done = 0;
+    const startLen = S.slides.length;
+    images.forEach((file, i) => {
+      const r = new FileReader();
+      r.onload = () => {
+        const src = String(r.result || '');
+        loadImageObj(src);
+        S.slides.push(makeSlide(file.name, src, startLen + i));
+        done++;
+        if (done === images.length) {
+          S.selectedIdx = clamp(startLen, 0, S.slides.length - 1);
+          refreshAll();
+          UILib.toast({ title: '🖼️ Images Added', message: `${images.length} slide(s) added to timeline`, type: 'success' });
+        }
+      };
+      r.readAsDataURL(file);
+    });
+  }
+
+  function moveSlide(fromIdx, toIdx) {
+    if (toIdx < 0 || toIdx >= S.slides.length || fromIdx === toIdx) return;
+    const [item] = S.slides.splice(fromIdx, 1);
+    S.slides.splice(toIdx, 0, item);
+    S.selectedIdx = toIdx;
+    refreshAll();
+  }
+
+  function deleteSlide(idx) {
+    if (idx < 0 || idx >= S.slides.length) return;
+    stopPlayback();
+    S.slides.splice(idx, 1);
+    S.selectedIdx = clamp(S.selectedIdx, 0, Math.max(0, S.slides.length - 1));
+    S.currentTime = 0;
+    refreshAll();
+  }
+
+  function mkRow(parent, cls = 'row-same') {
+    const d = document.createElement('div');
+    d.className = cls;
+    parent.appendChild(d);
+    return d;
+  }
+
+  function escHtml(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function renderQueue() {
+    const q = $('slide-queue');
+    q.innerHTML = '';
+    if (!S.slides.length) {
+      q.innerHTML = '<div class="empty-note">No images in timeline yet. Drop photos above or click Add Images.</div>';
+      return;
+    }
+
+    S.slides.forEach((sl, idx) => {
+      const row = document.createElement('div');
+      row.className = 'clip-row' + (idx === S.selectedIdx ? ' active' : '');
+
+      const left = document.createElement('div');
+      left.className = 'clip-left';
+      left.addEventListener('click', () => {
+        S.selectedIdx = idx;
+        const segs = getTimelineSegments();
+        if (segs[idx]) drawFrame(segs[idx].start);
+        renderQueue();
+        renderClipStrip();
+        renderInspector();
+      });
+
+      const thumb = document.createElement('img');
+      thumb.className = 'clip-thumb';
+      thumb.src = sl.src;
+      thumb.alt = sl.name;
+
+      const meta = document.createElement('div');
+      meta.className = 'clip-meta';
+      const sm = sl.startMotion || sl.motion || 'zoomIn';
+      const em = sl.endMotion || sm;
+      meta.innerHTML = `<span class="clip-title">#${idx + 1} • ${escHtml(sl.name)}</span><span class="clip-sub">${sl.duration}s • ${sm} → ${em}</span>`;
+
+      left.append(thumb, meta);
+
+      const acts = document.createElement('div');
+      acts.className = 'clip-acts';
+
+      const bUp = document.createElement('div'), bDn = document.createElement('div'), bDup = document.createElement('div'), bDel = document.createElement('div');
+      acts.append(bUp, bDn, bDup, bDel);
+
+      UILib.createButton(bUp, { label: '↑', variant: 'outline', onClick: e => { e.stopPropagation(); moveSlide(idx, idx - 1); } });
+      UILib.createButton(bDn, { label: '↓', variant: 'outline', onClick: e => { e.stopPropagation(); moveSlide(idx, idx + 1); } });
+      UILib.createButton(bDup, {
+        label: '⧉', variant: 'outline',
+        onClick: e => {
+          e.stopPropagation();
+          const copy = { ...sl, id: 'sl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), name: sl.name + ' (copy)' };
+          S.slides.splice(idx + 1, 0, copy);
+          S.selectedIdx = idx + 1;
+          refreshAll();
+        }
+      });
+      UILib.createButton(bDel, { label: '✕', variant: 'outline', onClick: e => { e.stopPropagation(); deleteSlide(idx); } });
+
+      row.append(left, acts);
+      q.appendChild(row);
+    });
+  }
+
+  function renderClipStrip() {
+    const strip = $('clip-strip');
+    strip.innerHTML = '';
+    S.slides.forEach((sl, idx) => {
+      const chip = document.createElement('div');
+      chip.className = 'clip-chip' + (idx === S.selectedIdx ? ' active' : '');
+      chip.innerHTML = `<img class="clip-thumb" src="${escHtml(sl.src)}" alt=""><span class="clip-name">#${idx + 1} ${escHtml(sl.name)}</span>`;
+      chip.addEventListener('click', () => {
+        S.selectedIdx = idx;
+        const segs = getTimelineSegments();
+        if (segs[idx]) drawFrame(segs[idx].start);
+        renderQueue();
+        renderClipStrip();
+        renderInspector();
+      });
+      strip.appendChild(chip);
+    });
+  }
+
+  function renderInspector() {
+    const host = $('slide-inspector');
+    host.innerHTML = '';
+    if (!S.slides.length) return;
+
+    const idx = clamp(S.selectedIdx, 0, S.slides.length - 1);
+    S.selectedIdx = idx;
+    const sl = S.slides[idx];
+    sl.startMotion = sl.startMotion || sl.motion || 'zoomIn';
+    sl.endMotion = sl.endMotion || sl.startMotion;
+
+    const pane = document.createElement('div');
+    pane.className = 'sec-pane';
+
+    const r1 = mkRow(pane), durSl = document.createElement('div'), zoomSl = document.createElement('div');
+    r1.append(durSl, zoomSl);
+    UILib.createSlider(durSl, {
+      label: '⏱️ Duration (sec)', min: 1, max: 20, step: 0.5, value: sl.duration, suffix: 's',
+      onChange: v => { sl.duration = v; drawFrame(S.currentTime); renderQueue(); }
+    });
+    UILib.createSlider(zoomSl, {
+      label: '🔍 Zoom Intensity', min: 1, max: 2, step: 0.02, value: sl.zoomStrength,
+      onChange: v => { sl.zoomStrength = v; drawFrame(S.currentTime); renderQueue(); }
+    });
+
+    const r2 = mkRow(pane), sMotSel = document.createElement('div'), eMotSel = document.createElement('div');
+    r2.append(sMotSel, eMotSel);
+    UILib.createSelect(sMotSel, {
+      label: '🎬 Start Motion', searchable: false, showClear: false, value: sl.startMotion, options: MOTIONS,
+      onChange: v => { if (v) { sl.startMotion = v; sl.motion = v; drawFrame(S.currentTime); renderQueue(); } }
+    });
+    UILib.createSelect(eMotSel, {
+      label: '🏁 End Motion', searchable: false, showClear: false, value: sl.endMotion, options: MOTIONS,
+      onChange: v => { if (v) { sl.endMotion = v; drawFrame(S.currentTime); renderQueue(); } }
+    });
+
+    const r3 = mkRow(pane), easSel = document.createElement('div'), fitSel = document.createElement('div');
+    r3.append(easSel, fitSel);
+    UILib.createSelect(easSel, {
+      label: '📈 Motion Easing', searchable: false, showClear: false, value: sl.easing,
+      options: [
+        { label: 'Smooth (Cubic)', value: 'smooth' },
+        { label: 'Ease In-Out', value: 'easeInOut' },
+        { label: 'Ease Out', value: 'easeOut' },
+        { label: 'Ease In', value: 'easeIn' },
+        { label: 'Linear', value: 'linear' }
+      ],
+      onChange: v => { if (v) { sl.easing = v; drawFrame(S.currentTime); } }
+    });
+    UILib.createSelect(fitSel, {
+      label: '🖼️ Frame Fit', searchable: false, showClear: false, value: sl.fit,
+      options: [{ label: 'Cover (Fill Frame)', value: 'cover' }, { label: 'Contain (Show Full)', value: 'contain' }],
+      onChange: v => { if (v) { sl.fit = v; drawFrame(S.currentTime); } }
+    });
+
+    const r4 = mkRow(pane), pxSl = document.createElement('div'), pySl = document.createElement('div');
+    r4.append(pxSl, pySl);
+    UILib.createSlider(pxSl, {
+      label: '↔️ Offset X (%)', min: -100, max: 100, step: 1, value: sl.panX, suffix: '%',
+      onChange: v => { sl.panX = v; drawFrame(S.currentTime); }
+    });
+    UILib.createSlider(pySl, {
+      label: '↕️ Offset Y (%)', min: -100, max: 100, step: 1, value: sl.panY, suffix: '%',
+      onChange: v => { sl.panY = v; drawFrame(S.currentTime); }
+    });
+
+    const r5 = mkRow(pane), capInp = document.createElement('div');
+    r5.append(capInp);
+    UILib.createInput(capInp, {
+      label: '💬 Overlay Caption', value: sl.caption, placeholder: 'Optional caption text...', showClear: true,
+      onChange: v => { sl.caption = v; drawFrame(S.currentTime); }
+    });
+
+    const r6 = mkRow(pane), capSz = document.createElement('div');
+    r6.append(capSz);
+    UILib.createSlider(capSz, {
+      label: '🔤 Caption Size', min: 20, max: 96, step: 2, value: sl.captionSize, suffix: 'px',
+      onChange: v => { sl.captionSize = v; drawFrame(S.currentTime); }
+    });
+
+    const r7 = mkRow(pane), capCol = document.createElement('div');
+    r7.append(capCol);
+    UILib.createColorPicker(capCol, {
+      label: '🎨 Caption Color', value: sl.captionColor,
+      onChange: v => { sl.captionColor = v; drawFrame(S.currentTime); }
+    });
+
+    const r8 = mkRow(pane, 'btn-row'), applyAllB = document.createElement('div'), rstSlideB = document.createElement('div');
+    r8.append(applyAllB, rstSlideB);
+    UILib.createButton(applyAllB, {
+      label: '⚡ Apply Motion & Timing to All', variant: 'outline',
+      onClick: () => {
+        S.slides.forEach(item => {
+          item.startMotion = sl.startMotion;
+          item.endMotion = sl.endMotion;
+          item.motion = sl.startMotion;
+          item.easing = sl.easing;
+          item.zoomStrength = sl.zoomStrength;
+          item.duration = sl.duration;
+          item.fit = sl.fit;
+        });
+        drawFrame(S.currentTime);
+        renderQueue();
+        UILib.toast({ title: '⚡ Applied to All', message: `Copied #${idx + 1} settings across ${S.slides.length} slides`, type: 'success' });
+      }
+    });
+    UILib.createButton(rstSlideB, {
+      label: '↺ Reset Slide Offset', variant: 'outline',
+      onClick: () => {
+        sl.panX = 0;
+        sl.panY = 0;
+        sl.zoomStrength = S.defaultZoom;
+        drawFrame(S.currentTime);
+        renderInspector();
+      }
+    });
+
+    const accHost = document.createElement('div');
+    host.appendChild(accHost);
+    UILib.createAccordion(accHost, [
+      { title: `🎛️ Slide #${idx + 1} Start/End Motion & Caption`, content: pane }
+    ], { openIndices: [0], multiple: true, showRemove: false });
+  }
+
+  function exportVideo() {
+    if (!S.slides.length) {
+      return UILib.toast({ title: '⚠️ No Slides', message: 'Add at least one image first.', type: 'error' });
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      return UILib.toast({ title: '⚠️ Unsupported Browser', message: 'MediaRecorder is not available in this browser.', type: 'error' });
+    }
+
+    const base = (S.fileName || 'motion-video').trim().replace(/\.[a-z0-9]+$/i, '') || 'motion-video';
+    UILib.promptDownload({
+      title: '🎥 Export Video (.webm)',
+      message: 'Enter video file name before rendering:',
+      defaultName: `${base}.webm`,
+      confirmText: 'Render & Download',
+      onConfirm: chosenName => {
+        const cleanName = chosenName.trim() || `${base}.webm`;
+        const canvas = $('preview-canvas');
+        const stream = canvas.captureStream(clamp(Number(S.fps) || 30, 15, 60));
+        const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+        const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+
+        stopPlayback();
+        recChunks = [];
+        S.isRecording = true;
+        openRenderOverlay();
+
+        try {
+          mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        } catch (_) {
+          S.isRecording = false;
+          closeRenderOverlay();
+          return UILib.toast({ title: '⚠️ Recorder Error', message: 'Could not start video recording.', type: 'error' });
+        }
+
+        const totalDur = getTotalDuration();
+        const startedAt = performance.now();
+
+        mediaRecorder.ondataavailable = e => {
+          if (e.data && e.data.size > 0) recChunks.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          S.isRecording = false;
+          if (stopRecTimer) { clearTimeout(stopRecTimer); stopRecTimer = null; }
+          closeRenderOverlay();
+          const blob = new Blob(recChunks, { type: mimeType || 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = cleanName;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          UILib.toast({ title: '🎥 Video Exported', message: `${cleanName} (${Math.max(1, Math.round(blob.size / 1024))} KB)`, type: 'success' });
+        };
+
+        S.currentTime = 0;
+        mediaRecorder.start(200);
+        startPlayback();
+
+        recProgTimer = setInterval(() => {
+          if (!S.isRecording) return;
+          const elapsed = (performance.now() - startedAt) / 1000;
+          const pct = clamp((elapsed / Math.max(0.1, totalDur)) * 100, 0, 100);
+          setRenderProgress(pct, `${Math.min(totalDur, elapsed).toFixed(2)}s / ${totalDur.toFixed(2)}s`);
+        }, 80);
+
+        stopRecTimer = setTimeout(() => {
+          stopPlayback();
+          drawFrame(totalDur);
+          if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            mediaRecorder.stop();
+          }
+        }, Math.ceil(totalDur * 1000) + 180);
+      }
+    });
+  }
+
+  function exportProjectJson() {
+    const base = (S.fileName || 'motion-video').trim().replace(/\.[a-z0-9]+$/i, '') || 'motion-video';
+    UILib.promptDownload({
+      title: '💾 Save Timeline JSON',
+      message: 'Enter project file name:',
+      defaultName: `${base}.json`,
+      confirmText: 'Save JSON',
+      onConfirm: chosenName => {
+        const cleanName = chosenName.trim() || `${base}.json`;
+        const payload = {
+          app: 'Motion Frame Studio',
+          version: 1,
+          settings: {
+            width: S.width, height: S.height, fps: S.fps,
+            bgType: S.bgType, bgColor1: S.bgColor1, bgColor2: S.bgColor2,
+            defaultDuration: S.defaultDuration, transitionType: S.transitionType,
+            transitionDuration: S.transitionDuration,
+            defaultStartMotion: S.defaultStartMotion, defaultEndMotion: S.defaultEndMotion,
+            defaultEasing: S.defaultEasing, defaultZoom: S.defaultZoom, fileName: S.fileName
+          },
+          slides: S.slides
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = cleanName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 800);
+        UILib.toast({ title: '💾 Project Saved', message: cleanName, type: 'success' });
+      }
+    });
+  }
+
+  function importProject(raw) {
+    stopPlayback();
+    const st = raw && typeof raw === 'object' ? (raw.settings || raw) : {};
+    const list = Array.isArray(raw && raw.slides) ? raw.slides : [];
+    S.width = clamp(Number(st.width) || 1080, 240, 3840);
+    S.height = clamp(Number(st.height) || 1920, 240, 3840);
+    S.fps = clamp(Number(st.fps) || 30, 15, 60);
+    S.bgType = ['solid', 'gradient', 'transparent'].includes(st.bgType) ? st.bgType : 'solid';
+    S.bgColor1 = String(st.bgColor1 || '#090d16');
+    S.bgColor2 = String(st.bgColor2 || '#1e293b');
+    S.defaultDuration = clamp(Number(st.defaultDuration) || 3.5, 1, 30);
+    S.transitionType = TRANSITIONS.some(x => x.value === st.transitionType) ? st.transitionType : 'fade';
+    S.transitionDuration = clamp(Number(st.transitionDuration) || 0.6, 0.1, 1.5);
+    S.defaultStartMotion = MOTIONS.some(x => x.value === st.defaultStartMotion) ? st.defaultStartMotion : (st.defaultMotion || 'zoomIn');
+    S.defaultEndMotion = MOTIONS.some(x => x.value === st.defaultEndMotion) ? st.defaultEndMotion : 'panRight';
+    S.defaultEasing = EASINGS[st.defaultEasing] ? st.defaultEasing : 'smooth';
+    S.defaultZoom = clamp(Number(st.defaultZoom) || 1.22, 1, 2);
+    S.fileName = String(st.fileName || 'motion-video');
+
+    S.slides = list.filter(x => x && x.src).map((x, i) => ({
+      id: String(x.id || ('sl_' + i)),
+      name: String(x.name || `Slide ${i + 1}`),
+      src: String(x.src),
+      duration: clamp(Number(x.duration) || S.defaultDuration, 1, 30),
+      startMotion: MOTIONS.some(m => m.value === x.startMotion) ? x.startMotion : (MOTIONS.some(m => m.value === x.motion) ? x.motion : S.defaultStartMotion),
+      endMotion: MOTIONS.some(m => m.value === x.endMotion) ? x.endMotion : S.defaultEndMotion,
+      easing: EASINGS[x.easing] ? x.easing : S.defaultEasing,
+      zoomStrength: clamp(Number(x.zoomStrength) || S.defaultZoom, 1, 2),
+      panX: clamp(Number(x.panX) || 0, -100, 100),
+      panY: clamp(Number(x.panY) || 0, -100, 100),
+      fit: x.fit === 'contain' ? 'contain' : 'cover',
+      caption: String(x.caption || ''),
+      captionSize: clamp(Number(x.captionSize) || 42, 18, 120),
+      captionColor: String(x.captionColor || '#ffffff')
+    }));
+
+    S.slides.forEach(s => loadImageObj(s.src));
+    S.selectedIdx = 0;
+    S.currentTime = 0;
+    buildUI();
+    refreshAll();
+  }
+
+  function buildUI() {
+    $('status-badge').innerHTML = '';
+    UILib.createBadge($('status-badge'), { text: '🎬 Video Studio Ready', variant: 'success' });
+
+    const cancelHost = $('render-cancel-host');
+    cancelHost.innerHTML = '';
+    UILib.createButton(cancelHost, {
+      label: '✕ Cancel Render', variant: 'outline',
+      onClick: () => {
+        stopPlayback();
+        S.isRecording = false;
+        if (stopRecTimer) { clearTimeout(stopRecTimer); stopRecTimer = null; }
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+          try { mediaRecorder.stop(); } catch (_) {}
+        }
+        closeRenderOverlay();
+      }
+    });
+
+    const ts = $('top-settings');
+    ts.innerHTML = '';
+    const rPreset = mkRow(ts), arSel = document.createElement('div');
+    rPreset.append(arSel);
+    UILib.createSelect(arSel, {
+      label: '📐 Video Preset', searchable: false, showClear: false, value: `${S.width}x${S.height}`,
+      options: [
+        { label: 'Reel / Story 9:16 (1080×1920)', value: '1080x1920' },
+        { label: 'Square 1:1 (1080×1080)', value: '1080x1080' },
+        { label: 'Portrait 4:5 (1080×1350)', value: '1080x1350' },
+        { label: 'YouTube 16:9 (1920×1080)', value: '1920x1080' },
+        { label: 'HD 16:9 (1280×720)', value: '1280x720' }
+      ],
+      onChange: v => {
+        if (!v) return;
+        const [w, h] = v.split('x').map(Number);
+        if (w && h) { S.width = w; S.height = h; drawFrame(S.currentTime); }
+      }
+    });
+
+    const rFile = mkRow(ts), fnInp = document.createElement('div');
+    rFile.append(fnInp);
+    UILib.createInput(fnInp, {
+      label: '🏷️ Output File Name', value: S.fileName, showClear: true,
+      onChange: v => { S.fileName = v; }
+    });
+
+    const ta = $('top-actions');
+    ta.innerHTML = '';
+    const ar = mkRow(ta, 'btn-row');
+    const bAdd = document.createElement('div'), bRev = document.createElement('div'), bShf = document.createElement('div'), bClr = document.createElement('div');
+    ar.append(bAdd, bRev, bShf, bClr);
+
+    UILib.createButton(bAdd, {
+      label: '➕ Add Images', variant: 'primary',
+      onClick: () => {
+        const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', multiple: true });
+        inp.style.display = 'none';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', () => { addFiles(inp.files); inp.remove(); }, { once: true });
+        inp.click();
+      }
+    });
+
+    UILib.createButton(bRev, {
+      label: '⇅ Reverse Order', variant: 'outline',
+      onClick: () => {
+        if (S.slides.length < 2) return;
+        S.slides.reverse();
+        S.currentTime = 0;
+        refreshAll();
+      }
+    });
+
+    UILib.createButton(bShf, {
+      label: '🔀 Shuffle Slides', variant: 'outline',
+      onClick: () => {
+        for (let i = S.slides.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [S.slides[i], S.slides[j]] = [S.slides[j], S.slides[i]];
+        }
+        S.currentTime = 0;
+        refreshAll();
+      }
+    });
+
+    UILib.createButton(bClr, {
+      label: '🗑️ Clear All', variant: 'outline',
+      onClick: () => {
+        stopPlayback();
+        S.slides = [];
+        S.selectedIdx = 0;
+        S.currentTime = 0;
+        refreshAll();
+      }
+    });
+
+    const dz = $('drop-zone');
+    dz.innerHTML = '';
+    UILib.createFileDropzone(dz, {
+      accept: 'image/*,.json', multiple: true,
+      placeholder: '📂 Drag & drop multiple images to create video sequence (or drop saved .json project)',
+      onChange: files => addFiles(Array.isArray(files) ? files : (files ? [files] : []))
+    });
+
+    const acc = $('global-acc');
+    acc.innerHTML = '';
+
+    const pMotion = document.createElement('div');
+    pMotion.className = 'sec-pane';
+    const m1 = mkRow(pMotion), dSMot = document.createElement('div'), dEMot = document.createElement('div');
+    m1.append(dSMot, dEMot);
+    UILib.createSelect(dSMot, {
+      label: '🎬 Default Start Motion', searchable: false, showClear: false, value: S.defaultStartMotion, options: MOTIONS,
+      onChange: v => { if (v) S.defaultStartMotion = v; }
+    });
+    UILib.createSelect(dEMot, {
+      label: '🏁 Default End Motion', searchable: false, showClear: false, value: S.defaultEndMotion, options: MOTIONS,
+      onChange: v => { if (v) S.defaultEndMotion = v; }
+    });
+
+    const mEas = mkRow(pMotion), dEas = document.createElement('div');
+    mEas.append(dEas);
+    UILib.createSelect(dEas, {
+      label: '📈 Default Easing', searchable: false, showClear: false, value: S.defaultEasing,
+      options: [
+        { label: 'Smooth (Cubic)', value: 'smooth' },
+        { label: 'Ease In-Out', value: 'easeInOut' },
+        { label: 'Ease Out', value: 'easeOut' },
+        { label: 'Ease In', value: 'easeIn' },
+        { label: 'Linear', value: 'linear' }
+      ],
+      onChange: v => { if (v) S.defaultEasing = v; }
+    });
+
+    const m2 = mkRow(pMotion), dDur = document.createElement('div'), dZoom = document.createElement('div');
+    m2.append(dDur, dZoom);
+    UILib.createSlider(dDur, {
+      label: '⏱️ Default Slide Sec', min: 1, max: 15, step: 0.5, value: S.defaultDuration, suffix: 's',
+      onChange: v => { S.defaultDuration = v; }
+    });
+    UILib.createSlider(dZoom, {
+      label: '🔍 Default Zoom', min: 1, max: 2, step: 0.02, value: S.defaultZoom,
+      onChange: v => { S.defaultZoom = v; }
+    });
+
+    const pTrans = document.createElement('div');
+    pTrans.className = 'sec-pane';
+    const t1 = mkRow(pTrans), trType = document.createElement('div');
+    t1.append(trType);
+    UILib.createSelect(trType, {
+      label: '✨ Transition Style', searchable: false, showClear: false, value: S.transitionType, options: TRANSITIONS,
+      onChange: v => { if (v) { S.transitionType = v; drawFrame(S.currentTime); } }
+    });
+
+    const t2 = mkRow(pTrans), trDur = document.createElement('div');
+    t2.append(trDur);
+    UILib.createSlider(trDur, {
+      label: '⏳ Transition Sec', min: 0.1, max: 1.5, step: 0.1, value: S.transitionDuration, suffix: 's',
+      onChange: v => { S.transitionDuration = v; drawFrame(S.currentTime); }
+    });
+
+    const pCanvas = document.createElement('div');
+    pCanvas.className = 'sec-pane';
+    const c1 = mkRow(pCanvas), bgSel = document.createElement('div'), fpsSel = document.createElement('div');
+    c1.append(bgSel, fpsSel);
+    UILib.createSelect(bgSel, {
+      label: '🎨 Backdrop Mode', searchable: false, showClear: false, value: S.bgType,
+      options: [{ label: 'Solid Color', value: 'solid' }, { label: 'Linear Gradient', value: 'gradient' }, { label: 'Transparent', value: 'transparent' }],
+      onChange: v => { if (v) { S.bgType = v; drawFrame(S.currentTime); } }
+    });
+    UILib.createSelect(fpsSel, {
+      label: '🎞️ Frame Rate', searchable: false, showClear: false, value: String(S.fps),
+      options: [{ label: '24 FPS (Film)', value: '24' }, { label: '30 FPS (Standard)', value: '30' }, { label: '60 FPS (Smooth)', value: '60' }],
+      onChange: v => { if (v) { S.fps = Number(v) || 30; drawFrame(S.currentTime); } }
+    });
+
+    const c2 = mkRow(pCanvas), col1 = document.createElement('div'), col2 = document.createElement('div');
+    c2.append(col1, col2);
+    UILib.createColorPicker(col1, {
+      label: '🖌️ Backdrop Color 1', value: S.bgColor1,
+      onChange: v => { S.bgColor1 = v; drawFrame(S.currentTime); }
+    });
+    UILib.createColorPicker(col2, {
+      label: '🌈 Backdrop Color 2', value: S.bgColor2,
+      onChange: v => { S.bgColor2 = v; drawFrame(S.currentTime); }
+    });
+
+    const c3 = mkRow(pCanvas), dotSw = document.createElement('div');
+    c3.append(dotSw);
+    UILib.createSwitch(dotSw, {
+      label: '⠿ Stage Dot Pattern', checked: S.dotStage,
+      onChange: v => { S.dotStage = v; $('preview-stage').classList.toggle('dot-bg', !!v); }
+    });
+
+    UILib.createAccordion(acc, [
+      { title: '🎥 1. Motion & Timing Defaults', content: pMotion },
+      { title: '✨ 2. Scene Transitions', content: pTrans },
+      { title: '🎨 3. Backdrop & Frame Rate', content: pCanvas }
+    ], { openIndices: [0, 1], multiple: true, showRemove: false });
+
+    const slHost = $('timeline-slider-host');
+    slHost.innerHTML = '';
+    timelineSlider = UILib.createSlider(slHost, {
+      label: '🎚️ Timeline Position', min: 0, max: 100, step: 0.1, value: 0, suffix: '%',
+      onChange: pct => {
+        if (isSyncingSlider) return;
+        stopPlayback();
+        drawFrame(getTotalDuration() * (clamp(pct, 0, 100) / 100));
+      }
+    });
+
+    const pb = $('playback-row');
+    pb.innerHTML = '';
+    const pbr = mkRow(pb, 'btn-row');
+    const bPlay = document.createElement('div'), bStop = document.createElement('div'), bPrev = document.createElement('div'), bNext = document.createElement('div');
+    pbr.append(bPlay, bStop, bPrev, bNext);
+
+    playPauseBtn = UILib.createButton(bPlay, {
+      label: S.isPlaying ? '⏸ Pause' : '▶ Play',
+      variant: 'primary',
+      onClick: () => (S.isPlaying ? stopPlayback() : startPlayback())
+    });
+    UILib.createButton(bStop, { label: '⏹ Reset Time', variant: 'outline', onClick: () => { stopPlayback(); drawFrame(0); } });
+    UILib.createButton(bPrev, {
+      label: '⏮ Prev Slide', variant: 'outline',
+      onClick: () => {
+        if (!S.slides.length) return;
+        stopPlayback();
+        S.selectedIdx = (S.selectedIdx - 1 + S.slides.length) % S.slides.length;
+        const segs = getTimelineSegments();
+        drawFrame(segs[S.selectedIdx]?.start || 0);
+        renderQueue(); renderClipStrip(); renderInspector();
+      }
+    });
+    UILib.createButton(bNext, {
+      label: '⏭ Next Slide', variant: 'outline',
+      onClick: () => {
+        if (!S.slides.length) return;
+        stopPlayback();
+        S.selectedIdx = (S.selectedIdx + 1) % S.slides.length;
+        const segs = getTimelineSegments();
+        drawFrame(segs[S.selectedIdx]?.start || 0);
+        renderQueue(); renderClipStrip(); renderInspector();
+      }
+    });
+
+    const ex = $('export-box');
+    ex.innerHTML = '';
+    const exr = mkRow(ex, 'btn-row');
+    const bVid = document.createElement('div'), bJson = document.createElement('div');
+    exr.append(bVid, bJson);
+    UILib.createButton(bVid, { label: '🎥 Export/Render Video', variant: 'primary', onClick: exportVideo });
+    UILib.createButton(bJson, { label: '💾 Save Timeline JSON', variant: 'outline', onClick: exportProjectJson });
+  }
+
+  function refreshAll() {
+    renderQueue();
+    renderClipStrip();
+    renderInspector();
+    drawFrame(S.currentTime);
+    syncPlayButton();
+  }
+
+  buildUI();
+  refreshAll();
+})();
+</script>
+</body>
+</html>

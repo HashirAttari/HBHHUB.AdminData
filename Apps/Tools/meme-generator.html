@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MemeForge Studio — Meme Generator</title>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: hsl(var(--card) / 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid hsl(var(--border));
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .brand-mark {
+      width: 2.2rem; height: 2.2rem;
+      border-radius: var(--radius);
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground, var(--background)));
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 0.95rem;
+      flex-shrink: 0;
+    }
+    .brand-title { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { margin: 0; font-size: 0.74rem; color: hsl(var(--muted-foreground, var(--foreground) / 0.65)); }
+    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+    .app-shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 2.5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 1.15rem;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .app-shell { grid-template-columns: 1fr; padding: 0.85rem 1rem 2rem; }
+    }
+
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      min-width: 0;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .canvas-frame {
+      background: hsl(var(--muted) / 0.35);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+    .canvas-wrap {
+      width: 100%;
+      max-width: 640px;
+      aspect-ratio: 4 / 3;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas#meme-canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .canvas-meta {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.76rem;
+      color: hsl(var(--muted-foreground, var(--foreground) / 0.7));
+    }
+
+    .control-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      width: 100%;
+    }
+    .control-row {
+      width: 100%;
+      min-width: 0;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      width: 100%;
+    }
+    .status-note {
+      font-size: 0.76rem;
+      color: hsl(var(--muted-foreground, var(--foreground) / 0.7));
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">MF</div>
+      <div>
+        <h1 class="brand-title">MemeForge Studio</h1>
+        <p class="brand-sub">Canvas Meme Generator &amp; Caption Composer</p>
+      </div>
+    </div>
+    <div id="topbar-actions" class="topbar-actions"></div>
+  </header>
+
+  <main class="app-shell">
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Live Canvas Preview</h2>
+        <div id="canvas-badges" class="topbar-actions"></div>
+      </div>
+      <div id="alert-slot"></div>
+      <div class="canvas-frame">
+        <div class="canvas-wrap">
+          <canvas id="meme-canvas" width="800" height="600"></canvas>
+        </div>
+        <div class="canvas-meta">
+          <span id="canvas-dims">800 × 600 px</span>
+          <span id="canvas-preset-info">Template: Drake Hotline</span>
+        </div>
+      </div>
+      <div class="btn-row" id="export-actions"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Meme Controls</h2>
+        <span class="status-note" id="active-tab-hint">Captions &amp; Template</span>
+      </div>
+      <div id="controls-tabs"></div>
+    </section>
+  </main>
+
+  <script>
+    const TEMPLATES = [
+      { id: 'drake', label: 'Drake Hotline (Split)', bg: '#18181b', accent: '#f59e0b', topSample: 'Writing 200 lines of boilerplate', bottomSample: 'Using a clean reusable helper' },
+      { id: 'distracted', label: 'Two Paths (Contrast)', bg: '#0f172a', accent: '#38bdf8', topSample: 'Production deadline in 2 hours', bottomSample: 'Refactoring CSS variables for fun' },
+      { id: 'change_mind', label: 'Hot Take Board', bg: '#1e293b', accent: '#22c55e', topSample: 'Simple state beats over-engineering', bottomSample: 'Change my mind' },
+      { id: 'success', label: 'First-Try Build', bg: '#172554', accent: '#a855f7', topSample: 'Zero console errors on first run', bottomSample: 'Shipped before coffee got cold' }
+    ];
+
+    const FONTS = [
+      { label: 'Impact / Heavy Sans', value: 'Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif' },
+      { label: 'Inter / Clean Sans', value: 'Inter, system-ui, sans-serif' },
+      { label: 'JetBrains Mono', value: '"JetBrains Mono", ui-monospace, monospace' },
+      { label: 'Georgia Serif', value: 'Georgia, serif' }
+    ];
+
+    const state = {
+      templateId: 'drake',
+      topText: 'Writing 200 lines of boilerplate',
+      bottomText: 'Using a clean reusable helper',
+      uppercase: true,
+      textColor: '#ffffff',
+      strokeColor: '#000000',
+      fontSize: 44,
+      strokeWidth: 6,
+      fontFamily: FONTS[0].value,
+      paddingY: 36,
+      showWatermark: false,
+      watermarkText: 'MemeForge',
+      tags: ['dev', 'humor'],
+      uploadedImg: null,
+      uploadedName: ''
+    };
+
+    const canvas = document.getElementById('meme-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function getActiveTemplate() {
+      return TEMPLATES.find(t => t.id === state.templateId) || TEMPLATES[0];
+    }
+
+    function wrapLines(text, maxWidth, fontSpec) {
+      ctx.font = fontSpec;
+      const words = String(text || '').split(/\s+/).filter(Boolean);
+      if (!words.length) return [];
+      const lines = [];
+      let current = words[0];
+      for (let i = 1; i < words.length; i++) {
+        const test = current + ' ' + words[i];
+        if (ctx.measureText(test).width <= maxWidth) {
+          current = test;
+        } else {
+          lines.push(current);
+          current = words[i];
+        }
+      }
+      lines.push(current);
+      return lines;
+    }
+
+    function drawBackground() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (state.uploadedImg) {
+        const img = state.uploadedImg;
+        const scale = Math.min(w / img.width, h / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        const dx = (w - dw) / 2;
+        const dy = (h - dh) / 2;
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, dx, dy, dw, dh);
+        return;
+      }
+
+      const tpl = getActiveTemplate();
+      ctx.fillStyle = tpl.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      if (state.templateId === 'drake') {
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+        ctx.fillRect(0, 0, w, h / 2);
+        ctx.fillStyle = tpl.accent;
+        ctx.fillRect(0, h / 2 - 2, w, 4);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.font = '800 96px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('01', 32, 115);
+        ctx.fillText('02', 32, h / 2 + 100);
+      } else if (state.templateId === 'distracted') {
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, tpl.bg);
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = tpl.accent + '44';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(24, 24, w - 48, h - 48);
+      } else if (state.templateId === 'change_mind') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = tpl.accent + '22';
+        ctx.fillRect(56, 120, w - 112, h - 240);
+        ctx.strokeStyle = tpl.accent;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(56, 120, w - 112, h - 240);
+      } else {
+        const grad = ctx.createRadialGradient(w * 0.5, h * 0.45, 40, w * 0.5, h * 0.5, w * 0.65);
+        grad.addColorStop(0, '#312e81');
+        grad.addColorStop(1, '#09090b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    function drawCaptionBlock(rawText, isTop) {
+      if (!rawText || !rawText.trim()) return;
+      const formatted = state.uppercase ? rawText.toUpperCase() : rawText;
+      const maxWidth = canvas.width - 72;
+      const fontSpec = `800 ${state.fontSize}px ${state.fontFamily}`;
+      const lines = wrapLines(formatted, maxWidth, fontSpec);
+      const lineHeight = Math.round(state.fontSize * 1.18);
+
+      ctx.font = fontSpec;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+
+      const startY = isTop
+        ? state.paddingY
+        : canvas.height - state.paddingY - lines.length * lineHeight;
+
+      lines.forEach((line, idx) => {
+        const y = startY + idx * lineHeight;
+        const x = canvas.width / 2;
+        if (state.strokeWidth > 0) {
+          ctx.strokeStyle = state.strokeColor;
+          ctx.lineWidth = state.strokeWidth * 2;
+          ctx.strokeText(line, x, y);
+        }
+        ctx.fillStyle = state.textColor;
+        ctx.fillText(line, x, y);
+      });
+    }
+
+    function drawWatermark() {
+      if (!state.showWatermark || !state.watermarkText.trim()) return;
+      ctx.save();
+      ctx.font = '600 16px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillText(state.watermarkText.trim(), canvas.width - 18, canvas.height - 14);
+      ctx.restore();
+    }
+
+    function renderMeme() {
+      drawBackground();
+      drawCaptionBlock(state.topText, true);
+      drawCaptionBlock(state.bottomText, false);
+      drawWatermark();
+
+      document.getElementById('canvas-dims').textContent = `${canvas.width} × ${canvas.height} px`;
+      const info = state.uploadedImg
+        ? `Custom Image: ${state.uploadedName || 'Uploaded'}`
+        : `Template: ${getActiveTemplate().label}`;
+      document.getElementById('canvas-preset-info').textContent = info;
+
+      const badgeSlot = document.getElementById('canvas-badges');
+      badgeSlot.innerHTML = '';
+      UILib.createBadge(badgeSlot, {
+        text: state.uploadedImg ? 'Custom Photo' : 'Preset Canvas',
+        variant: state.uploadedImg ? 'success' : 'primary'
+      });
+    }
+
+    function showAlert(title, message, type = 'info') {
+      const slot = document.getElementById('alert-slot');
+      slot.innerHTML = '';
+      if (!message) return;
+      UILib.createAlert(slot, { title, message, type });
+    }
+
+    function buildTopbarAndExport() {
+      const topSlot = document.getElementById('topbar-actions');
+      topSlot.innerHTML = '';
+
+      UILib.createButton(topSlot, {
+        label: 'Swap Captions',
+        variant: 'outline',
+        onClick: () => {
+          const tmp = state.topText;
+          state.topText = state.bottomText;
+          state.bottomText = tmp;
+          renderMeme();
+          buildControls();
+          UILib.toast({ title: 'Swapped', message: 'Top and bottom captions exchanged.', type: 'info' });
+        }
+      });
+
+      UILib.createButton(topSlot, {
+        label: 'Reset All',
+        variant: 'outline',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset MemeForge?',
+            message: 'This restores default captions, styling, and template.',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              state.templateId = 'drake';
+              const tpl = getActiveTemplate();
+              state.topText = tpl.topSample;
+              state.bottomText = tpl.bottomSample;
+              state.uppercase = true;
+              state.textColor = '#ffffff';
+              state.strokeColor = '#000000';
+              state.fontSize = 44;
+              state.strokeWidth = 6;
+              state.fontFamily = FONTS[0].value;
+              state.paddingY = 36;
+              state.showWatermark = false;
+              state.watermarkText = 'MemeForge';
+              state.uploadedImg = null;
+              state.uploadedName = '';
+              showAlert('', '');
+              renderMeme();
+              buildTopbarAndExport();
+              buildControls();
+              UILib.toast({ title: 'Reset Complete', message: 'All controls re-synced.', type: 'success' });
+            }
+          });
+        }
+      });
+
+      const expSlot = document.getElementById('export-actions');
+      expSlot.innerHTML = '';
+
+      UILib.createButton(expSlot, {
+        label: 'Download PNG',
+        variant: 'primary',
+        onClick: () => {
+          if (!state.topText.trim() && !state.bottomText.trim() && !state.uploadedImg) {
+            showAlert('Nothing to Export', 'Add a caption or upload an image before downloading.', 'warning');
+            return;
+          }
+          const slug = (state.tags[0] || 'meme').toLowerCase().replace(/[^a-z0-9-_]+/g, '-');
+          UILib.promptDownload({
+            title: 'Export Meme PNG',
+            defaultName: `${slug}-meme.png`,
+            onConfirm: (fileName) => {
+              const safeName = (fileName || 'meme.png').trim();
+              const link = document.createElement('a');
+              link.download = safeName.endsWith('.png') ? safeName : `${safeName}.png`;
+              link.href = canvas.toDataURL('image/png');
+              link.click();
+              showAlert('', '');
+              UILib.toast({ title: 'Downloaded', message: `Saved ${link.download}`, type: 'success' });
+            }
+          });
+        }
+      });
+
+      UILib.createButton(expSlot, {
+        label: 'Copy Image',
+        variant: 'secondary',
+        onClick: async () => {
+          try {
+            const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+            if (navigator.clipboard && window.ClipboardItem && blob) {
+              await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+              UILib.toast({ title: 'Copied', message: 'Meme image copied to clipboard.', type: 'success' });
+            } else {
+              UILib.toast({ title: 'Clipboard Unavailable', message: 'Use Download PNG in this browser.', type: 'info' });
+            }
+          } catch {
+            UILib.toast({ title: 'Copy Blocked', message: 'Use Download PNG instead.', type: 'error' });
+          }
+        }
+      });
+    }
+
+    function buildControls() {
+      const tabsHost = document.getElementById('controls-tabs');
+      tabsHost.innerHTML = '';
+
+      // Tab 1: Captions & Image
+      const tab1 = document.createElement('div');
+      tab1.className = 'control-stack';
+
+      const rTpl = document.createElement('div'); rTpl.className = 'control-row';
+      const rTop = document.createElement('div'); rTop.className = 'control-row';
+      const rBot = document.createElement('div'); rBot.className = 'control-row';
+      const rCase = document.createElement('div'); rCase.className = 'control-row';
+      const rDrop = document.createElement('div'); rDrop.className = 'control-row';
+      const rClearImg = document.createElement('div'); rClearImg.className = 'control-row';
+      tab1.append(rTpl, rTop, rBot, rCase, rDrop, rClearImg);
+
+      UILib.createSelect(rTpl, {
+        label: 'Base Template',
+        options: TEMPLATES.map(t => ({ label: t.label, value: t.id })),
+        value: state.templateId,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (!val) return;
+          state.templateId = val;
+          state.uploadedImg = null;
+          state.uploadedName = '';
+          const tpl = getActiveTemplate();
+          state.topText = tpl.topSample;
+          state.bottomText = tpl.bottomSample;
+          renderMeme();
+          buildControls();
+        }
+      });
+
+      UILib.createInput(rTop, {
+        label: 'Top Caption',
+        type: 'text',
+        placeholder: 'Enter top caption...',
+        value: state.topText,
+        onChange: (val) => {
+          state.topText = val;
+          renderMeme();
+        }
+      });
+
+      UILib.createInput(rBot, {
+        label: 'Bottom Caption',
+        type: 'text',
+        placeholder: 'Enter bottom caption...',
+        value: state.bottomText,
+        onChange: (val) => {
+          state.bottomText = val;
+          renderMeme();
+        }
+      });
+
+      UILib.createSwitch(rCase, {
+        label: 'Force UPPERCASE Captions',
+        checked: state.uppercase,
+        onChange: (checked) => {
+          state.uppercase = Boolean(checked);
+          renderMeme();
+        }
+      });
+
+      UILib.createFileDropzone(rDrop, {
+        label: 'Custom Background Image',
+        accept: 'image/*',
+        placeholder: 'Drop PNG, JPG, or WebP image here',
+        onChange: (file) => {
+          if (!file) return;
+          if (!file.type.startsWith('image/')) {
+            showAlert('Invalid File', 'Please select a valid image file (PNG, JPG, WebP).', 'danger');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              state.uploadedImg = img;
+              state.uploadedName = file.name;
+              showAlert('', '');
+              renderMeme();
+              buildTopbarAndExport();
+              UILib.toast({ title: 'Image Loaded', message: file.name, type: 'success' });
+            };
+            img.onerror = () => {
+              showAlert('Image Error', 'Could not decode the selected image.', 'danger');
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
+      UILib.createButton(rClearImg, {
+        label: 'Use Preset Background',
+        variant: 'outline',
+        onClick: () => {
+          state.uploadedImg = null;
+          state.uploadedName = '';
+          renderMeme();
+          buildTopbarAndExport();
+        }
+      });
+
+      // Tab 2: Style & Layout
+      const tab2 = document.createElement('div');
+      tab2.className = 'control-stack';
+
+      const rFont = document.createElement('div'); rFont.className = 'control-row';
+      const rSize = document.createElement('div'); rSize.className = 'control-row';
+      const rStrokeW = document.createElement('div'); rStrokeW.className = 'control-row';
+      const rPad = document.createElement('div'); rPad.className = 'control-row';
+      const rTextCol = document.createElement('div'); rTextCol.className = 'control-row';
+      const rStrokeCol = document.createElement('div'); rStrokeCol.className = 'control-row';
+      tab2.append(rFont, rSize, rStrokeW, rPad, rTextCol, rStrokeCol);
+
+      UILib.createSelect(rFont, {
+        label: 'Font Family',
+        options: FONTS,
+        value: state.fontFamily,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (!val) return;
+          state.fontFamily = val;
+          renderMeme();
+        }
+      });
+
+      UILib.createSlider(rSize, {
+        label: 'Font Size',
+        min: 20,
+        max: 84,
+        step: 2,
+        value: state.fontSize,
+        suffix: 'px',
+        onChange: (val) => {
+          state.fontSize = Number(val);
+          renderMeme();
+        }
+      });
+
+      UILib.createNumberStepper(rStrokeW, {
+        label: "Stroke Width",
+        min: 0, max: 16, step: 1,
+        value: state.strokeWidth,
+        onChange: (val) => {
+          state.strokeWidth = Number(val);
+          renderMeme();
+        }
+      });
+
+      UILib.createSlider(rPad, {
+        label: 'Vertical Margin',
+        min: 12,
+        max: 110,
+        step: 2,
+        value: state.paddingY,
+        suffix: 'px',
+        onChange: (val) => {
+          state.paddingY = Number(val);
+          renderMeme();
+        }
+      });
+
+      UILib.createColorPicker(rTextCol, {
+        label: 'Text Fill Color',
+        value: state.textColor,
+        format: 'HEX',
+        onChange: (val) => {
+          if (!val) return;
+          state.textColor = val;
+          renderMeme();
+        }
+      });
+
+      UILib.createColorPicker(rStrokeCol, {
+        label: 'Outline Color',
+        value: state.strokeColor,
+        format: 'HEX',
+        onChange: (val) => {
+          if (!val) return;
+          state.strokeColor = val;
+          renderMeme();
+        }
+      });
+
+      // Tab 3: Watermark & Tags
+      const tab3 = document.createElement('div');
+      tab3.className = 'control-stack';
+
+      const rWmToggle = document.createElement('div'); rWmToggle.className = 'control-row';
+      const rWmText = document.createElement('div'); rWmText.className = 'control-row';
+      const rTags = document.createElement('div'); rTags.className = 'control-row';
+      const rHelp = document.createElement('div'); rHelp.className = 'control-row';
+      tab3.append(rWmToggle, rWmText, rTags, rHelp);
+
+      UILib.createCheckbox(rWmToggle, {
+        label: 'Show Corner Watermark',
+        checked: state.showWatermark,
+        onChange: (checked) => {
+          state.showWatermark = Boolean(checked);
+          renderMeme();
+        }
+      });
+
+      UILib.createInput(rWmText, {
+        label: 'Watermark Label',
+        type: 'text',
+        placeholder: 'e.g. @handle',
+        value: state.watermarkText,
+        onChange: (val) => {
+          state.watermarkText = val;
+          renderMeme();
+        }
+      });
+
+      UILib.createTagInput(rTags, {
+        label: 'Filename / Topic Tags',
+        tags: state.tags.slice(),
+        placeholder: 'Add tag & press Enter...',
+        onChange: (tags) => {
+          state.tags = Array.isArray(tags) ? tags : [];
+        }
+      });
+
+      UILib.createAccordion(rHelp, [
+        {
+          title: 'Quick Tips for Crisp Memes',
+          content: 'Keep captions concise (under 8–10 words per line) so auto-wrapping stays balanced. Use a high-contrast outline color against your fill color.'
+        }
+      ]);
+
+      UILib.createTabs(tabsHost, {
+        tabs: [
+          { title: 'Captions & Image', content: tab1 },
+          { title: 'Style & Layout', content: tab2 },
+          { title: 'Watermark & Tags', content: tab3 }
+        ]
+      });
+
+      UILib.addTooltip(document.querySelector('#export-actions button'), 'Export high-resolution 800×600 PNG');
+    }
+
+    buildTopbarAndExport();
+    buildControls();
+    renderMeme();
+  </script>
+</body>
+</html>

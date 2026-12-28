@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Random Number Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0.75rem;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .header {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .title { margin: 0; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 0.1rem 0 0; font-size: 0.8rem; color: hsl(var(--muted-foreground)); }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: start;
+    }
+    @media (min-width: 880px) {
+      .grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); }
+    }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      display: grid;
+      gap: 0.65rem;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .split-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 0.85rem;
+      display: grid;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+    .split-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: hsl(var(--foreground));
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.6rem;
+    }
+    @media (min-width: 540px) {
+      .row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .one-row-btns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.35rem;
+      width: 100%;
+      min-width: 0;
+    }
+    .one-row-btns.two-cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .one-row-btns > div {
+      min-width: 0;
+    }
+    .one-row-btns button {
+      width: 100%;
+      min-width: 0;
+      padding-left: 0.45rem !important;
+      padding-right: 0.45rem !important;
+      font-size: 0.78rem !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .one-row-btns [class*="select"] {
+      width: 100%;
+      min-width: 0;
+    }
+    .hero-num {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 0.9rem;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      max-height: 8.5rem;
+      overflow-y: auto;
+      color: hsl(var(--foreground));
+    }
+    .num-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.6rem 0.7rem;
+      max-height: 11rem;
+      overflow-y: auto;
+    }
+    .num-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      font-weight: 650;
+      padding: 0.22rem 0.48rem;
+      border-radius: var(--radius);
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground));
+    }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div id="avatarSlot"></div>
+        <div>
+          <h1 class="title">🎲 Random Number Generator</h1>
+          <p class="subtitle">Cryptographic RNG for integers, decimals, dice, lottery picks, and batch lists with stats &amp; export.</p>
+        </div>
+      </div>
+      <div id="headerBadgeSlot"></div>
+    </header>
+
+    <main class="grid">
+      <section class="panel" aria-label="RNG Controls">
+        <h2 class="panel-title"><span>⚙️ Controls</span></h2>
+        <div id="controlsSlot" style="display:grid;gap:0.65rem;"></div>
+        <div id="alertSlot"></div>
+      </section>
+
+      <section class="panel" aria-label="Generated Output">
+        <h2 class="panel-title">
+          <span>📤 Generated Numbers</span>
+          <span id="countBadgeSlot"></span>
+        </h2>
+        <div class="one-row-btns" id="outputActionsSlot"></div>
+        <div class="meta-strip" id="metaSlot"></div>
+        <div class="hero-num" id="heroBox">—</div>
+        <div class="num-list" id="listBox" aria-label="Generated Number List"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const PRESETS = {
+      dice: { kind: 'integer', min: 1, max: 6, count: 1, decimals: 2, unique: false, sortOrder: 'none' },
+      percent: { kind: 'integer', min: 1, max: 100, count: 1, decimals: 2, unique: false, sortOrder: 'none' },
+      lottery: { kind: 'integer', min: 1, max: 49, count: 6, decimals: 2, unique: true, sortOrder: 'asc' },
+      decimal_unit: { kind: 'decimal', min: 0, max: 1, count: 5, decimals: 4, unique: true, sortOrder: 'none' }
+    };
+
+    const DEFAULTS = {
+      kind: 'integer',
+      min: 1,
+      max: 100,
+      count: 6,
+      decimals: 2,
+      unique: false,
+      sortOrder: 'none'
+    };
+    const state = { ...DEFAULTS };
+    let currentNumbers = [];
+    let lastError = '';
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, txt) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    };
+
+    function cryptoRandomFloat() {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return arr[0] / 4294967296;
+      }
+      return Math.random();
+    }
+
+    function cryptoRandomIntInclusive(min, max) {
+      const lo = Math.ceil(min);
+      const hi = Math.floor(max);
+      if (hi <= lo) return lo;
+      const span = hi - lo + 1;
+      if (window.crypto && window.crypto.getRandomValues && span <= 0xFFFFFFFF) {
+        const limit = Math.floor(0x100000000 / span) * span;
+        const arr = new Uint32Array(1);
+        let x = 0;
+        do {
+          window.crypto.getRandomValues(arr);
+          x = arr[0];
+        } while (x >= limit);
+        return lo + (x % span);
+      }
+      return lo + Math.floor(cryptoRandomFloat() * span);
+    }
+
+    function formatVal(num) {
+      if (state.kind === 'decimal') {
+        const dec = Math.max(0, Math.min(8, Number(state.decimals) || 2));
+        return Number(num).toFixed(dec);
+      }
+      return String(Math.round(num));
+    }
+
+    function generateNumbers() {
+      lastError = '';
+      currentNumbers = [];
+
+      const minVal = Number(state.min);
+      const maxVal = Number(state.max);
+      const countVal = Math.max(1, Math.min(500, Math.floor(Number(state.count) || 1)));
+
+      if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
+        lastError = 'Min and Max must be valid numbers.';
+        return;
+      }
+      if (minVal > maxVal) {
+        lastError = 'Min cannot be greater than Max.';
+        return;
+      }
+
+      if (state.kind === 'integer') {
+        const lo = Math.ceil(minVal);
+        const hi = Math.floor(maxVal);
+        if (lo > hi) {
+          lastError = 'No integers exist in this range.';
+          return;
+        }
+        const available = hi - lo + 1;
+        if (state.unique && countVal > available) {
+          lastError = `Unique count (${countVal}) exceeds available integers (${available}).`;
+          return;
+        }
+        if (state.unique && available <= 5000) {
+          const pool = [];
+          for (let n = lo; n <= hi; n++) pool.push(n);
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = cryptoRandomIntInclusive(0, i);
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          currentNumbers = pool.slice(0, countVal);
+        } else {
+          const seen = new Set();
+          let guard = 0;
+          while (currentNumbers.length < countVal && guard < countVal * 200) {
+            guard++;
+            const n = cryptoRandomIntInclusive(lo, hi);
+            if (state.unique) {
+              if (seen.has(n)) continue;
+              seen.add(n);
+            }
+            currentNumbers.push(n);
+          }
+        }
+      } else {
+        const dec = Math.max(0, Math.min(8, Number(state.decimals) || 2));
+        const factor = Math.pow(10, dec);
+        const seen = new Set();
+        let guard = 0;
+        while (currentNumbers.length < countVal && guard < countVal * 200) {
+          guard++;
+          const raw = minVal + cryptoRandomFloat() * (maxVal - minVal);
+          const rounded = Number((Math.round(raw * factor) / factor).toFixed(dec));
+          const clamped = Math.max(minVal, Math.min(maxVal, rounded));
+          if (state.unique) {
+            const key = clamped.toFixed(dec);
+            if (seen.has(key)) continue;
+            seen.add(key);
+          }
+          currentNumbers.push(clamped);
+        }
+      }
+
+      if (state.sortOrder === 'asc') {
+        currentNumbers.sort((a, b) => a - b);
+      } else if (state.sortOrder === 'desc') {
+        currentNumbers.sort((a, b) => b - a);
+      }
+    }
+
+    function getFormattedList() {
+      return currentNumbers.map(formatVal);
+    }
+
+    function getJoinedText() {
+      return getFormattedList().join(', ');
+    }
+
+    function downloadFile(content, defaultName, mime) {
+      UILib.promptDownload({
+        title: 'Export File',
+        defaultName,
+        onConfirm: name => {
+          const fileName = (name || defaultName).trim() || defaultName;
+          const blob = new Blob([content], { type: mime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          UILib.toast({ title: 'Exported', message: `Saved ${fileName}`, type: 'success', duration: 1800 });
+        }
+      });
+    }
+
+    function triggerExport(format) {
+      if (lastError || !currentNumbers.length) {
+        UILib.toast({ title: 'Nothing to Export', message: 'Generate valid numbers first.', type: 'error', duration: 1800 });
+        return;
+      }
+      const formatted = getFormattedList();
+      if (format === 'json') {
+        downloadFile(JSON.stringify({
+          kind: state.kind,
+          min: state.min,
+          max: state.max,
+          count: formatted.length,
+          values: state.kind === 'integer' ? currentNumbers : formatted.map(Number),
+          formatted
+        }, null, 2), 'random-numbers.json', 'application/json;charset=utf-8');
+      } else if (format === 'csv') {
+        downloadFile(['index,value', ...formatted.map((v, i) => `${i + 1},${v}`)].join('\n'), 'random-numbers.csv', 'text/csv;charset=utf-8');
+      } else {
+        downloadFile(getJoinedText(), 'random-numbers.txt', 'text/plain;charset=utf-8');
+      }
+    }
+
+    function updateView() {
+      $('alertSlot').innerHTML = '';
+      $('metaSlot').innerHTML = '';
+      $('countBadgeSlot').innerHTML = '';
+      $('headerBadgeSlot').innerHTML = '';
+      $('listBox').innerHTML = '';
+
+      UILib.createBadge($('headerBadgeSlot'), {
+        text: state.kind === 'decimal' ? 'Decimal RNG' : 'Integer RNG',
+        variant: 'primary'
+      });
+
+      if (lastError) {
+        UILib.createBadge($('countBadgeSlot'), { text: 'Error', variant: 'danger' });
+        UILib.createAlert($('alertSlot'), { title: 'Range Check', message: lastError, type: 'warning' });
+        $('heroBox').textContent = '—';
+        return;
+      }
+
+      const formatted = getFormattedList();
+      $('heroBox').textContent = formatted.length === 1 ? formatted[0] : formatted.join(', ');
+
+      UILib.createBadge($('countBadgeSlot'), {
+        text: `${formatted.length} Generated`,
+        variant: 'success'
+      });
+
+      const sum = currentNumbers.reduce((a, b) => a + b, 0);
+      const avg = currentNumbers.length ? (sum / currentNumbers.length) : 0;
+      const avgText = state.kind === 'decimal'
+        ? avg.toFixed(Math.max(1, Math.min(4, Number(state.decimals) || 2)))
+        : avg.toFixed(1);
+
+      [
+        { text: `Sum: ${state.kind === 'integer' ? sum : sum.toFixed(Math.min(4, Number(state.decimals) || 2))}`, variant: 'primary' },
+        { text: `Avg: ${avgText}`, variant: 'success' },
+        { text: state.unique ? 'Unique' : 'Allow Dupes', variant: 'primary' }
+      ].forEach(b => UILib.createBadge($('metaSlot'), b));
+
+      formatted.forEach(val => {
+        $('listBox').appendChild(el('span', 'num-chip', val));
+      });
+    }
+
+    function buildControls() {
+      const root = $('controlsSlot');
+      root.innerHTML = '';
+
+      const inputBox = el('div', 'split-box');
+      inputBox.appendChild(el('div', 'split-head', '⌨️ Input Controls'));
+
+      const topRow = el('div', 'row-2');
+      const kindSlot = el('div');
+      const presetSlot = el('div');
+      const rangeRow = el('div', 'row-2');
+      const minSlot = el('div');
+      const maxSlot = el('div');
+
+      topRow.append(kindSlot, presetSlot);
+      rangeRow.append(minSlot, maxSlot);
+      inputBox.append(topRow, rangeRow);
+
+      if (state.kind === 'decimal') {
+        const countRow = el('div', 'row-2');
+        const countSlot = el('div');
+        const decSlot = el('div');
+        countRow.append(countSlot, decSlot);
+        inputBox.append(countRow);
+
+        UILib.createInput(countSlot, {
+          label: 'How Many (1–500)',
+          type: 'number',
+          value: String(state.count),
+          onChange: val => {
+            state.count = Math.max(1, Math.min(500, Math.floor(Number(val) || 1)));
+            generateNumbers();
+            updateView();
+          }
+        });
+
+        UILib.createInput(decSlot, {
+          label: 'Decimal Places (0–8)',
+          type: 'number',
+          value: String(state.decimals),
+          onChange: val => {
+            state.decimals = Math.max(0, Math.min(8, Math.floor(Number(val) || 0)));
+            updateView();
+          }
+        });
+      } else {
+        const countSlot = el('div');
+        inputBox.append(countSlot);
+
+        UILib.createInput(countSlot, {
+          label: 'How Many (1–500)',
+          type: 'number',
+          value: String(state.count),
+          onChange: val => {
+            state.count = Math.max(1, Math.min(500, Math.floor(Number(val) || 1)));
+            generateNumbers();
+            updateView();
+          }
+        });
+      }
+
+      const optBox = el('div', 'split-box');
+      optBox.appendChild(el('div', 'split-head', '🛠️ Options'));
+
+      const sortSlot = el('div');
+      const uniqueSlot = el('div');
+      optBox.append(sortSlot, uniqueSlot);
+
+      const actionBox = el('div', 'split-box');
+      actionBox.appendChild(el('div', 'split-head', '⚡ Actions'));
+      const btnRow = el('div', 'one-row-btns two-cols');
+      actionBox.append(btnRow);
+
+      root.append(inputBox, optBox, actionBox);
+
+      UILib.createSelect(kindSlot, {
+        label: 'Number Type',
+        options: [
+          { label: '🔢 Integer', value: 'integer' },
+          { label: '💧 Decimal', value: 'decimal' }
+        ],
+        value: state.kind,
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          if (!val || val === state.kind) return;
+          state.kind = val;
+          if (val === 'decimal' && Number(state.min) === 1 && Number(state.max) === 100) {
+            state.min = 0;
+            state.max = 1;
+          } else if (val === 'integer' && Number(state.min) === 0 && Number(state.max) === 1) {
+            state.min = 1;
+            state.max = 100;
+          }
+          generateNumbers();
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(presetSlot, {
+        label: 'Quick Presets',
+        options: [
+          { label: '🎲 Dice Roll (1–6)', value: 'dice' },
+          { label: '💯 Percent (1–100)', value: 'percent' },
+          { label: '🎟️ Lottery 6/49 (Unique)', value: 'lottery' },
+          { label: '💧 5 Decimals (0–1)', value: 'decimal_unit' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: true,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          Object.assign(state, PRESETS[val]);
+          generateNumbers();
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createInput(minSlot, {
+        label: 'Minimum',
+        type: 'number',
+        value: String(state.min),
+        onChange: val => {
+          state.min = Number(val);
+          generateNumbers();
+          updateView();
+        }
+      });
+
+      UILib.createInput(maxSlot, {
+        label: 'Maximum',
+        type: 'number',
+        value: String(state.max),
+        onChange: val => {
+          state.max = Number(val);
+          generateNumbers();
+          updateView();
+        }
+      });
+
+      UILib.createSelect(sortSlot, {
+        label: 'Sort Order',
+        options: [
+          { label: '🎲 Unsorted', value: 'none' },
+          { label: '⬆️ Ascending', value: 'asc' },
+          { label: '⬇️ Descending', value: 'desc' }
+        ],
+        value: state.sortOrder,
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          state.sortOrder = val || 'none';
+          generateNumbers();
+          updateView();
+        }
+      });
+
+      UILib.createSwitch(uniqueSlot, {
+        label: 'Unique Only',
+        checked: state.unique,
+        onChange: checked => {
+          state.unique = Boolean(checked);
+          generateNumbers();
+          updateView();
+        }
+      });
+
+      const [genWrap, resetWrap] = [el('div'), el('div')];
+      btnRow.append(genWrap, resetWrap);
+
+      UILib.createButton(genWrap, {
+        label: '🎲 Generate',
+        variant: 'primary',
+        onClick: () => {
+          generateNumbers();
+          updateView();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: '🔄 Reset',
+        variant: 'secondary',
+        onClick: () => {
+          Object.assign(state, DEFAULTS);
+          generateNumbers();
+          buildControls();
+          updateView();
+        }
+      });
+    }
+
+    function buildOutputActions() {
+      const slot = $('outputActionsSlot');
+      slot.innerHTML = '';
+      const [genWrap, copyWrap, exportWrap] = [el('div'), el('div'), el('div')];
+      slot.append(genWrap, copyWrap, exportWrap);
+
+      UILib.createButton(genWrap, {
+        label: '🎲 Reroll',
+        variant: 'primary',
+        onClick: () => {
+          generateNumbers();
+          updateView();
+        }
+      });
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy',
+        variant: 'outline',
+        onClick: async () => {
+          if (lastError || !currentNumbers.length) return;
+          try {
+            await navigator.clipboard.writeText(getJoinedText());
+            UILib.toast({ title: 'Copied', message: 'Numbers copied to clipboard.', type: 'success', duration: 1600 });
+          } catch (_) {}
+        }
+      });
+
+      UILib.createSelect(exportWrap, {
+        label: '',
+        options: [
+          { label: 'Export TXT', value: 'txt' },
+          { label: 'Export CSV', value: 'csv' },
+          { label: 'Export JSON', value: 'json' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          if (!val) return;
+          triggerExport(val);
+          buildOutputActions();
+        }
+      });
+    }
+
+    UILib.createAvatar($('avatarSlot'), { name: 'RN', size: '2.2rem' });
+    generateNumbers();
+    buildControls();
+    buildOutputActions();
+    updateView();
+  </script>
+</body>
+</html>
+

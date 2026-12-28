@@ -1,327 +1,469 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Countdown Timer</title>
-<style>
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:hsl(var(--background));color:hsl(var(--foreground))}
-body{min-height:100vh;padding:clamp(12px,3vw,36px)}
-button,input{font:inherit}
-button{cursor:pointer}
-.app{width:min(100%,900px);margin:auto}
-.card{background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));border-radius:var(--radius);overflow:hidden}
-.header{padding:clamp(20px,4vw,30px);border-bottom:1px solid hsl(var(--border))}
-.eyebrow{margin:0 0 6px;color:hsl(var(--muted-foreground));font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-h1{margin:0;font-size:clamp(1.5rem,4vw,2rem);line-height:1.2}
-.subtitle{margin:8px 0 0;color:hsl(var(--muted-foreground));font-size:.9rem}
-.content{padding:clamp(16px,4vw,30px)}
-.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.field{display:flex;flex-direction:column;gap:7px}
-.label{font-size:.8rem;font-weight:700}
-.input{width:100%;height:46px;padding:9px 12px;border:1px solid hsl(var(--input));border-radius:var(--radius);background:hsl(var(--background));color:hsl(var(--foreground));outline:0;text-align:center;font-variant-numeric:tabular-nums}
-.input:focus{outline:2px solid hsl(var(--ring));outline-offset:2px}
-.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
-.btn{min-height:44px;padding:9px 17px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));font-weight:650;transition:.15s}
-.btn:hover:not(:disabled){background:hsl(var(--muted))}
-.btn:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
-.btn.primary{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground))}
-.btn.primary:hover:not(:disabled){background:hsl(var(--primary)/.88)}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.divider{height:1px;background:hsl(var(--border));margin:26px 0}
-.timer{padding:clamp(28px,6vw,54px) 16px;text-align:center;background:hsl(var(--muted));border:1px solid hsl(var(--border));border-radius:var(--radius)}
-.display{font-size:clamp(3rem,12vw,7rem);font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.045em;overflow-wrap:anywhere}
-.status{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;color:hsl(var(--muted-foreground));font-size:.85rem}
-.dot{width:8px;height:8px;border-radius:50%;background:hsl(var(--muted-foreground))}
-.running .dot{background:hsl(var(--success));box-shadow:0 0 0 4px hsl(var(--success)/.12)}
-.finished .dot{background:hsl(var(--primary));box-shadow:0 0 0 4px hsl(var(--primary)/.12)}
-.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.preset{min-height:38px;padding:7px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--background));color:hsl(var(--foreground));font-size:.82rem;font-weight:600}
-.preset:hover{background:hsl(var(--muted))}
-.error{margin-top:8px;color:hsl(var(--destructive));font-size:.82rem}
-@media(max-width:600px){
-body{padding:10px}
-.content{padding:15px}
-.fields{grid-template-columns:1fr}
-.actions .btn{flex:1}
-}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Countdown Timer</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; max-width: 100vw; overflow-x: clip;
+      background: hsl(var(--background)); color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.85rem; line-height: 1.35;
+    }
+    .shell { display: flex; flex-direction: column; gap: 0.65rem; padding: 0.65rem; max-width: 72rem; margin: 0 auto; }
+    .panel {
+      background: hsl(var(--card)); color: hsl(var(--card-foreground));
+      border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+    }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.7rem; }
+    .brand { display: flex; align-items: center; gap: 0.5rem; }
+    .title { margin: 0; font-size: 0.98rem; font-weight: 700; white-space: nowrap; }
+    .top-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+    .grid-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.65rem; }
+    .col-in { flex: 1 1 21rem; max-width: 28rem; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.65rem; }
+    .col-out { flex: 999 1 24rem; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.65rem; min-width: 0; }
+    .sec-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+    .dur-row { display: flex; align-items: flex-end; gap: 0.4rem; width: 100%; }
+    .dur-cell { flex: 1 1 0; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+    .dur-lbl { font-size: 0.72rem; font-weight: 600; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .clock-box {
+      display: flex; flex-direction: column; gap: 0.45rem;
+      padding: 0.85rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.32);
+    }
+    .clock-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+    .clock-val {
+      font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 800; letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      line-height: 1.1;
+    }
+    .clock-val[data-done="1"] { color: hsl(var(--primary)); }
+    .muted { color: hsl(var(--muted-foreground)); font-size: 0.78rem; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .meta-card {
+      flex: 1 1 10rem; display: flex; flex-direction: column; gap: 0.15rem;
+      padding: 0.55rem 0.65rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--background));
+    }
+    .meta-card .muted { font-size: 0.7rem; }
+    .meta-val { font-size: 0.9rem; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    @media (max-width: 820px) { .col-in, .col-out { max-width: 100%; flex: 1 1 100%; } }
+    @media (max-width: 420px) {
+      .dur-row { gap: 0.25rem; }
+      .dur-cell .ui-num-b { width: 1.3rem; flex: 0 0 1.3rem; font-size: 0.8rem; }
+      .dur-cell .ui-num-v { font-size: 0.75rem; padding: 0 0.1rem; }
+    }
+  </style>
 </head>
 <body>
-<main class="app">
-<section class="card">
-<header class="header">
-<p class="eyebrow">Time Utility</p>
-<h1>Countdown Timer</h1>
-<p class="subtitle">Set a duration and start a precise countdown with pause, resume, and reset controls.</p>
-</header>
+  <div class="shell">
+    <header class="panel topbar">
+      <div class="brand">
+        <h1 class="title">⏱️ Countdown Timer</h1>
+        <div id="badgeSlot"></div>
+      </div>
+      <div class="top-right" id="presetsSlot"></div>
+    </header>
+    <div class="grid-main">
+      <aside class="panel col-in" id="inputCol"></aside>
+      <main class="panel col-out" id="outputCol"></main>
+    </div>
+  </div>
+  <script>
+    const MAX_H = 99;
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, txt) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    };
+    const slot = (parent, cls, fn) => {
+      const d = el('div', cls);
+      parent.appendChild(d);
+      fn(d);
+      return d;
+    };
+    const clearMount = (id, fn) => { $(id).innerHTML = ''; fn($(id)); };
+    const pad2 = n => String(Math.max(0, Math.floor(n))).padStart(2, '0');
 
-<div class="content">
-<div class="fields">
-<div class="field">
-<label class="label" for="hours">Hours</label>
-<input id="hours" class="input" type="number" min="0" max="99" step="1" value="0" inputmode="numeric">
-</div>
-<div class="field">
-<label class="label" for="minutes">Minutes</label>
-<input id="minutes" class="input" type="number" min="0" max="59" step="1" value="5" inputmode="numeric">
-</div>
-<div class="field">
-<label class="label" for="seconds">Seconds</label>
-<input id="seconds" class="input" type="number" min="0" max="59" step="1" value="0" inputmode="numeric">
-</div>
-</div>
+    const fmtPickerDateTime = d =>
+      `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 
-<div class="presets" aria-label="Quick durations">
-<button class="preset" type="button" data-seconds="60">1 min</button>
-<button class="preset" type="button" data-seconds="300">5 min</button>
-<button class="preset" type="button" data-seconds="600">10 min</button>
-<button class="preset" type="button" data-seconds="1800">30 min</button>
-<button class="preset" type="button" data-seconds="3600">1 hour</button>
-</div>
+    const parsePickerDateTime = str => {
+      const m = /^(\d{4})-(\d{1,2})-(\d{1,2})[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/.exec(String(str || '').trim());
+      if (!m) return null;
+      const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
+      return Number.isNaN(dt.getTime()) ? null : dt;
+    };
 
-<div id="error" class="error" hidden></div>
+    const defaultTargetStr = () => fmtPickerDateTime(new Date(Date.now() + 5 * 60 * 1000));
 
-<div class="actions">
-<button id="start" class="btn primary" type="button">Start</button>
-<button id="pause" class="btn" type="button" disabled>Pause</button>
-<button id="reset" class="btn" type="button">Reset</button>
-</div>
+    const state = {
+      useTarget: false,
+      durH: 0,
+      durM: 5,
+      durS: 0,
+      targetStr: defaultTargetStr(),
+      status: 'idle',
+      remainingMs: 5 * 60 * 1000,
+      totalMs: 5 * 60 * 1000,
+      endAtMs: null,
+      sound: true
+    };
 
-<div class="divider"></div>
+    let tickerId = null;
+    let progressCtrl = null;
+    let clockValEl = null;
+    let clockSubEl = null;
+    let targetMetaEl = null;
+    let modeMetaEl = null;
+    let stepCtrls = {};
+    let syncingStep = false;
 
-<div id="timer" class="timer">
-<div id="display" class="display" role="timer" aria-live="polite">00:05:00</div>
-<div id="status" class="status">
-<span class="dot"></span>
-<span id="statusText">Ready</span>
-</div>
-</div>
-</div>
-</section>
-</main>
+    const normalizeDuration = (h, m, s) => {
+      let sec = Math.max(0, Math.floor(Number(s) || 0));
+      let min = Math.max(0, Math.floor(Number(m) || 0));
+      let hr = Math.max(0, Math.floor(Number(h) || 0));
 
-<script>
-(function(){
-"use strict";
+      min += Math.floor(sec / 60);
+      sec %= 60;
 
-const hours=document.getElementById("hours");
-const minutes=document.getElementById("minutes");
-const seconds=document.getElementById("seconds");
-const start=document.getElementById("start");
-const pause=document.getElementById("pause");
-const reset=document.getElementById("reset");
-const display=document.getElementById("display");
-const timer=document.getElementById("timer");
-const statusText=document.getElementById("statusText");
-const error=document.getElementById("error");
-const presets=document.querySelectorAll(".preset");
+      hr += Math.floor(min / 60);
+      min %= 60;
 
-let duration=300000;
-let remaining=300000;
-let endTime=0;
-let running=false;
-let raf=0;
+      if (hr > MAX_H) {
+        hr = MAX_H;
+        min = 59;
+        sec = 59;
+      }
+      return { h: hr, m: min, s: sec };
+    };
 
-function pad(value){
-return String(value).padStart(2,"0");
-}
+    const syncStepperValues = (skipKey = null) => {
+      syncingStep = true;
+      const map = { durH: state.durH, durM: state.durM, durS: state.durS };
+      for (const [k, val] of Object.entries(map)) {
+        if (k === skipKey) continue;
+        stepCtrls[k]?.setValue?.(val);
+      }
+      syncingStep = false;
+    };
 
-function format(ms){
-ms=Math.max(0,Math.ceil(ms/1000)*1000);
-const total=Math.floor(ms/1000);
-const h=Math.floor(total/3600);
-const m=Math.floor((total%3600)/60);
-const s=total%60;
-return pad(h)+":"+pad(m)+":"+pad(s);
-}
+    const getConfiguredTotalMs = () => {
+      if (state.useTarget) {
+        const dt = parsePickerDateTime(state.targetStr);
+        return dt ? Math.max(0, dt.getTime() - Date.now()) : 0;
+      }
+      return ((state.durH * 3600) + (state.durM * 60) + state.durS) * 1000;
+    };
 
-function getInputDuration(){
-const h=Math.floor(Number(hours.value)||0);
-const m=Math.floor(Number(minutes.value)||0);
-const s=Math.floor(Number(seconds.value)||0);
+    const playChime = () => {
+      if (!state.sound) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        [659.25, 880].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const t0 = ctx.currentTime + i * 0.16;
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.36);
+        });
+      } catch (_) {}
+    };
 
-if(h<0||h>99||m<0||m>59||s<0||s>59){
-return null;
-}
+    const stopTicker = () => {
+      if (tickerId) { clearInterval(tickerId); tickerId = null; }
+    };
 
-const total=(h*3600+m*60+s)*1000;
-return total>0?total:null;
-}
+    const formatClock = ms => {
+      const sec = Math.max(0, Math.ceil(ms / 1000));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return h > 0 ? `${pad2(h)}:${pad2(m)}:${pad2(s)}` : `${pad2(m)}:${pad2(s)}`;
+    };
 
-function setInputs(ms){
-const total=Math.floor(ms/1000);
-hours.value=Math.floor(total/3600);
-minutes.value=Math.floor((total%3600)/60);
-seconds.value=total%60;
-}
+    const onComplete = () => {
+      stopTicker();
+      state.status = 'finished';
+      state.remainingMs = 0;
+      state.endAtMs = null;
+      refreshLiveView();
+      buildTopbar();
+      buildControls();
+      playChime();
+      UILib.toast({
+        title: '⏰ Time’s Up!',
+        message: state.useTarget ? `Reached target time (${state.targetStr}).` : 'Countdown finished.',
+        type: 'success',
+        duration: 2800
+      });
+    };
 
-function setStatus(text,type){
-statusText.textContent=text;
-timer.classList.toggle("running",type==="running");
-timer.classList.toggle("finished",type==="finished");
-}
+    const stepTick = () => {
+      if (state.status !== 'running') return;
+      if (state.useTarget) {
+        const dt = parsePickerDateTime(state.targetStr);
+        state.remainingMs = dt ? Math.max(0, dt.getTime() - Date.now()) : 0;
+      } else {
+        state.remainingMs = Math.max(0, (state.endAtMs || Date.now()) - Date.now());
+      }
+      if (state.remainingMs <= 0) onComplete();
+      else refreshLiveView();
+    };
 
-function render(){
-display.textContent=format(remaining);
-}
+    const startTicker = () => {
+      stopTicker();
+      tickerId = setInterval(stepTick, 200);
+    };
 
-function showError(message){
-error.textContent=message;
-error.hidden=false;
-}
+    const startTimer = () => {
+      const ms = state.status === 'paused' && !state.useTarget ? state.remainingMs : getConfiguredTotalMs();
+      if (ms <= 0) {
+        UILib.toast({
+          title: state.useTarget ? 'Pick Future Time' : 'Set Duration',
+          message: state.useTarget ? 'Selected target time is in the past or invalid.' : 'Set hours, minutes, or seconds above 0 first.',
+          type: 'warning',
+          duration: 2200
+        });
+        return;
+      }
+      if (state.status !== 'paused' || state.useTarget) state.totalMs = ms;
+      state.remainingMs = ms;
+      state.endAtMs = state.useTarget ? null : Date.now() + ms;
+      state.status = 'running';
+      startTicker();
+      syncAll();
+    };
 
-function clearError(){
-error.hidden=true;
-error.textContent="";
-}
+    const pauseTimer = () => {
+      if (state.status !== 'running') return;
+      stepTick();
+      if (state.status !== 'running') return;
+      stopTicker();
+      state.status = 'paused';
+      state.endAtMs = null;
+      syncAll();
+    };
 
-function updateControls(){
-start.disabled=running;
-pause.disabled=!running;
-}
+    const resetTimer = () => {
+      stopTicker();
+      state.status = 'idle';
+      state.endAtMs = null;
+      if (!state.useTarget) state.targetStr = defaultTargetStr();
+      const ms = getConfiguredTotalMs();
+      state.totalMs = ms;
+      state.remainingMs = ms;
+      syncAll();
+    };
 
-function tick(){
-if(!running)return;
+    const applyPresetSeconds = totalSec => {
+      stopTicker();
+      state.useTarget = false;
+      const norm = normalizeDuration(0, 0, totalSec);
+      state.durH = norm.h;
+      state.durM = norm.m;
+      state.durS = norm.s;
+      state.status = 'running';
+      state.totalMs = totalSec * 1000;
+      state.remainingMs = totalSec * 1000;
+      state.endAtMs = Date.now() + state.totalMs;
+      startTicker();
+      syncAll();
+    };
 
-remaining=Math.max(0,endTime-Date.now());
-render();
+    function refreshLiveView() {
+      if (clockValEl) {
+        clockValEl.textContent = formatClock(state.remainingMs);
+        clockValEl.dataset.done = state.status === 'finished' ? '1' : '0';
+      }
+      if (clockSubEl) {
+        clockSubEl.textContent =
+          state.status === 'running' ? 'Timer is actively counting down...' :
+          state.status === 'paused' ? 'Paused — click Resume to continue.' :
+          state.status === 'finished' ? 'Countdown reached zero.' :
+          state.useTarget ? 'Target time mode — ready to start.' : 'Duration mode — ready to start.';
+      }
+      if (targetMetaEl) {
+        if (state.useTarget) targetMetaEl.textContent = state.targetStr || 'Not set';
+        else {
+          const refMs = (state.status === 'running' && state.endAtMs) ? state.endAtMs : (Date.now() + state.remainingMs);
+          targetMetaEl.textContent = new Date(refMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+      }
+      if (modeMetaEl) modeMetaEl.textContent = state.useTarget ? 'Target Date/Time' : 'Duration';
+      if (progressCtrl) {
+        const pct = state.totalMs > 0 ? Math.max(0, Math.min(100, Math.round((state.remainingMs / state.totalMs) * 100))) : 0;
+        progressCtrl.setValue(pct);
+      }
+    }
 
-if(remaining<=0){
-running=false;
-remaining=0;
-cancelAnimationFrame(raf);
-setStatus("Time's up","finished");
-updateControls();
-return;
-}
+    function buildTopbar() {
+      const badgeMap = {
+        idle: { text: 'Ready', variant: 'primary' },
+        running: { text: 'Running', variant: 'success' },
+        paused: { text: 'Paused', variant: 'default' },
+        finished: { text: 'Finished', variant: 'danger' }
+      };
+      clearMount('badgeSlot', n => UILib.createBadge(n, badgeMap[state.status] || badgeMap.idle));
 
-raf=requestAnimationFrame(tick);
-}
+      clearMount('presetsSlot', row => {
+        [['1m', 60], ['5m', 300], ['10m', 600], ['15m', 900], ['25m', 1500], ['1h', 3600]].forEach(([lbl, sec]) => {
+          slot(row, null, s => UILib.createButton(s, { label: lbl, variant: 'outline', onClick: () => applyPresetSeconds(sec) }));
+        });
+      });
+    }
 
-function startTimer(){
-clearError();
+    function buildControls() {
+      stepCtrls = {};
+      clearMount('inputCol', col => {
+        col.appendChild(el('div', 'sec-title', 'Countdown Source'));
 
-if(!running&&remaining<=0){
-const value=getInputDuration();
+        slot(col, null, s => UILib.createCheckbox(s, {
+          label: 'Use Target Time',
+          checked: state.useTarget,
+          onChange: checked => {
+            stopTicker();
+            state.useTarget = !!checked;
+            state.status = 'idle';
+            state.endAtMs = null;
+            if (state.useTarget && !parsePickerDateTime(state.targetStr)) state.targetStr = defaultTargetStr();
+            const ms = getConfiguredTotalMs();
+            state.totalMs = ms;
+            state.remainingMs = ms;
+            syncAll();
+          }
+        }));
 
-if(!value){
-showError("Set a duration greater than zero.");
-return;
-}
+        if (state.useTarget) {
+          slot(col, null, s => UILib.createDateTimePicker(s, {
+            label: 'Target Date & Time',
+            mode: 'datetime-sec',
+            value: state.targetStr,
+            onChange: v => {
+              state.targetStr = v;
+              if (state.status !== 'running') {
+                const ms = getConfiguredTotalMs();
+                state.totalMs = ms;
+                state.remainingMs = ms;
+                refreshLiveView();
+              }
+            }
+          }));
+        } else {
+          const row = el('div', 'dur-row');
+          const specs = [
+            ['Hours', 'durH', 0, MAX_H],
+            ['Minutes', 'durM', 0, 99],
+            ['Seconds', 'durS', 0, 99]
+          ];
+          for (const [lbl, key, min, max] of specs) {
+            const cell = el('div', 'dur-cell');
+            cell.appendChild(el('span', 'dur-lbl', lbl));
+            slot(cell, null, s => {
+              stepCtrls[key] = UILib.createNumberStepper(s, {
+                min, max, step: 1, value: state[key],
+                onChange: v => {
+                  if (syncingStep) return;
+                  const next = normalizeDuration(
+                    key === 'durH' ? v : state.durH,
+                    key === 'durM' ? v : state.durM,
+                    key === 'durS' ? v : state.durS
+                  );
+                  const carried = next.h !== state.durH || next.m !== state.durM || next.s !== state.durS;
+                  state.durH = next.h;
+                  state.durM = next.m;
+                  state.durS = next.s;
 
-duration=value;
-remaining=value;
-}
+                  if (state.status !== 'running') {
+                    stopTicker();
+                    state.status = 'idle';
+                    state.endAtMs = null;
+                    const ms = getConfiguredTotalMs();
+                    state.totalMs = ms;
+                    state.remainingMs = ms;
+                    buildTopbar();
+                    refreshLiveView();
+                  }
+                  if (carried) syncStepperValues();
+                }
+              });
+            });
+            row.appendChild(cell);
+          }
+          col.appendChild(row);
+        }
 
-if(!running){
-endTime=Date.now()+remaining;
-running=true;
-setStatus("Running","running");
-updateControls();
-raf=requestAnimationFrame(tick);
-}
-}
+        col.appendChild(el('div', 'sec-title', 'Actions & Alert'));
 
-function pauseTimer(){
-if(!running)return;
+        slot(col, 'btn-row', row => {
+          const primaryLbl = state.status === 'running' ? '⏸ Pause' : state.status === 'paused' ? '▶ Resume' : '▶ Start';
+          slot(row, null, s => UILib.createButton(s, {
+            label: primaryLbl, variant: 'primary',
+            onClick: () => state.status === 'running' ? pauseTimer() : startTimer()
+          }));
+          slot(row, null, s => UILib.createButton(s, { label: '↺ Reset', variant: 'secondary', onClick: resetTimer }));
+        });
 
-remaining=Math.max(0,endTime-Date.now());
-running=false;
-cancelAnimationFrame(raf);
-setStatus("Paused","");
-updateControls();
-render();
-}
+        slot(col, null, s => UILib.createSwitch(s, {
+          label: 'Chime Sound on Finish', checked: state.sound,
+          onChange: v => { state.sound = !!v; }
+        }));
+      });
+    }
 
-function resetTimer(){
-running=false;
-cancelAnimationFrame(raf);
-clearError();
+    function renderOutput() {
+      clearMount('outputCol', col => {
+        col.appendChild(el('div', 'sec-title', 'Live Countdown'));
 
-const value=getInputDuration();
-duration=value||0;
-remaining=duration;
+        const box = el('div', 'clock-box');
+        const top = el('div', 'clock-top');
+        clockValEl = el('div', 'clock-val', formatClock(state.remainingMs));
+        clockSubEl = el('div', 'muted');
+        top.append(clockValEl, clockSubEl);
+        box.appendChild(top);
 
-setStatus(duration?"Ready":"Set a duration","");
-updateControls();
-render();
-}
+        slot(box, null, s => { progressCtrl = UILib.createProgress(s, { label: 'Remaining', value: 100 }); });
+        col.appendChild(box);
 
-function updateFromInputs(){
-if(running)return;
+        const meta = el('div', 'meta-row');
+        const m1 = el('div', 'meta-card');
+        modeMetaEl = el('span', 'meta-val');
+        m1.append(el('span', 'muted', 'Mode'), modeMetaEl);
 
-clearError();
+        const m2 = el('div', 'meta-card');
+        targetMetaEl = el('span', 'meta-val');
+        m2.append(el('span', 'muted', state.useTarget ? 'Target Time' : 'Est. Finish'), targetMetaEl);
 
-const value=getInputDuration();
+        meta.append(m1, m2);
+        col.appendChild(meta);
+        refreshLiveView();
+      });
+    }
 
-if(value){
-duration=value;
-remaining=value;
-setStatus("Ready","");
-}else{
-duration=0;
-remaining=0;
-setStatus("Set a duration","");
-}
+    function syncAll() {
+      buildTopbar();
+      buildControls();
+      renderOutput();
+    }
 
-render();
-}
-
-[start, pause, reset].forEach(function(){});
-
-start.addEventListener("click",startTimer);
-pause.addEventListener("click",pauseTimer);
-reset.addEventListener("click",resetTimer);
-
-[hours,minutes,seconds].forEach(function(input){
-input.addEventListener("input",updateFromInputs);
-
-input.addEventListener("blur",function(){
-let value=Math.floor(Number(input.value)||0);
-const max=input===hours?99:59;
-value=Math.max(0,Math.min(max,value));
-input.value=value;
-updateFromInputs();
-});
-});
-
-presets.forEach(function(button){
-button.addEventListener("click",function(){
-const value=Number(button.dataset.seconds)*1000;
-setInputs(value);
-duration=value;
-remaining=value;
-running=false;
-cancelAnimationFrame(raf);
-clearError();
-setStatus("Ready","");
-updateControls();
-render();
-});
-});
-
-document.addEventListener("keydown",function(event){
-if(event.target.matches("input"))return;
-
-if(event.code==="Space"){
-event.preventDefault();
-if(running)pauseTimer();
-else startTimer();
-}
-
-if(event.key.toLowerCase()==="r"){
-resetTimer();
-}
-});
-
-duration=getInputDuration();
-remaining=duration;
-render();
-updateControls();
-
-})();
-</script>
+    syncAll();
+  </script>
 </body>
 </html>

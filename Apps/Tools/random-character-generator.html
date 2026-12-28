@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Random Character Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0.75rem;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+    .shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .header {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .title { margin: 0; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 0.1rem 0 0; font-size: 0.8rem; color: hsl(var(--muted-foreground)); }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: start;
+    }
+    @media (min-width: 880px) {
+      .grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); }
+    }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      display: grid;
+      gap: 0.65rem;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .split-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 0.85rem;
+      display: grid;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+    .split-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: hsl(var(--foreground));
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .same-row-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.6rem;
+    }
+    @media (min-width: 540px) {
+      .same-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .one-row-btns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.35rem;
+      width: 100%;
+      min-width: 0;
+    }
+    .one-row-btns.two-cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .one-row-btns > div {
+      min-width: 0;
+    }
+    .one-row-btns button {
+      width: 100%;
+      min-width: 0;
+      padding-left: 0.45rem !important;
+      padding-right: 0.45rem !important;
+      font-size: 0.78rem !important;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .one-row-btns [class*="select"] {
+      width: 100%;
+      min-width: 0;
+    }
+    .hero-chars {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 0.9rem;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      max-height: 9.5rem;
+      overflow-y: auto;
+      color: hsl(var(--foreground));
+    }
+    .char-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.6rem 0.7rem;
+      max-height: 11rem;
+      overflow-y: auto;
+    }
+    .char-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 0.24rem 0.5rem;
+      border-radius: var(--radius);
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground));
+    }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div id="avatarSlot"></div>
+        <div>
+          <h1 class="title">🔤 Random Character Generator</h1>
+          <p class="subtitle">Cryptographic character generator for letters, digits, symbols, emojis, and custom sets.</p>
+        </div>
+      </div>
+      <div id="headerBadgeSlot"></div>
+    </header>
+
+    <main class="grid">
+      <section class="panel" aria-label="Character Generator Controls">
+        <h2 class="panel-title"><span>⚙️ Controls</span></h2>
+        <div id="controlsSlot" style="display:grid;gap:0.65rem;"></div>
+        <div id="alertSlot"></div>
+      </section>
+
+      <section class="panel" aria-label="Generated Characters">
+        <h2 class="panel-title">
+          <span>📤 Generated Characters</span>
+          <span id="countBadgeSlot"></span>
+        </h2>
+        <div class="one-row-btns" id="outputActionsSlot"></div>
+        <div class="meta-strip" id="metaSlot"></div>
+        <div class="hero-chars" id="heroBox">—</div>
+        <div class="char-grid" id="listBox" aria-label="Individual Characters"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const CHAR_SETS = {
+      upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+      lower: 'abcdefghijklmnopqrstuvwxyz'.split(''),
+      digits: '0123456789'.split(''),
+      symbols: '!@#$%^&*()-_=+[]{};:,.<>?/|~'.split(''),
+      emojis: ['😀', '😂', '🔥', '🚀', '✨', '🎯', '⚡', '💎', '🍀', '🌟', '🎉', '🧠', '🎨', '🔑', '🛡️', '🌈']
+    };
+
+    const PRESETS = {
+      alnum: { upper: true, lower: true, digits: true, symbols: false, emojis: false, count: 16, unique: false, excludeAmbiguous: false, customChars: '' },
+      token: { upper: true, lower: true, digits: true, symbols: true, emojis: false, count: 24, unique: false, excludeAmbiguous: true, customChars: '' },
+      letters: { upper: true, lower: true, digits: false, symbols: false, emojis: false, count: 12, unique: true, excludeAmbiguous: false, customChars: '' },
+      emoji_mix: { upper: false, lower: false, digits: false, symbols: false, emojis: true, count: 8, unique: true, excludeAmbiguous: false, customChars: '' }
+    };
+
+    const DEFAULTS = {
+      upper: true,
+      lower: true,
+      digits: true,
+      symbols: false,
+      emojis: false,
+      count: 16,
+      unique: false,
+      excludeAmbiguous: false,
+      customChars: ''
+    };
+    const state = { ...DEFAULTS };
+    let currentChars = [];
+    let lastError = '';
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, txt) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    };
+
+    function cryptoRandomInt(maxExclusive) {
+      if (maxExclusive <= 1) return 0;
+      if (window.crypto && window.crypto.getRandomValues) {
+        const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+        const arr = new Uint32Array(1);
+        let x = 0;
+        do {
+          window.crypto.getRandomValues(arr);
+          x = arr[0];
+        } while (x >= limit);
+        return x % maxExclusive;
+      }
+      return Math.floor(Math.random() * maxExclusive);
+    }
+
+    function buildPool() {
+      const ambiguous = new Set(['0', 'O', 'o', '1', 'l', 'I']);
+      const list = [];
+      const seen = new Set();
+
+      const addAll = arr => {
+        arr.forEach(ch => {
+          if (state.excludeAmbiguous && ambiguous.has(ch)) return;
+          if (!seen.has(ch)) {
+            seen.add(ch);
+            list.push(ch);
+          }
+        });
+      };
+
+      if (state.upper) addAll(CHAR_SETS.upper);
+      if (state.lower) addAll(CHAR_SETS.lower);
+      if (state.digits) addAll(CHAR_SETS.digits);
+      if (state.symbols) addAll(CHAR_SETS.symbols);
+      if (state.emojis) addAll(CHAR_SETS.emojis);
+
+      if (state.customChars) {
+        const extra = typeof Intl !== 'undefined' && Intl.Segmenter
+          ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(String(state.customChars)), s => s.segment)
+          : Array.from(String(state.customChars));
+        addAll(extra);
+      }
+
+      return list;
+    }
+
+    function generateChars() {
+      lastError = '';
+      currentChars = [];
+
+      const countVal = Math.max(1, Math.min(500, Math.floor(Number(state.count) || 1)));
+      const pool = buildPool();
+
+      if (!pool.length) {
+        lastError = 'Select at least one character type or enter custom characters.';
+        return;
+      }
+      if (state.unique && countVal > pool.length) {
+        lastError = `Unique count (${countVal}) exceeds available characters in pool (${pool.length}).`;
+        return;
+      }
+
+      if (state.unique) {
+        const copy = [...pool];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = cryptoRandomInt(i + 1);
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        currentChars = copy.slice(0, countVal);
+      } else {
+        for (let i = 0; i < countVal; i++) {
+          currentChars.push(pool[cryptoRandomInt(pool.length)]);
+        }
+      }
+    }
+
+    function getJoinedText() {
+      return currentChars.join('');
+    }
+
+    function downloadFile(content, defaultName, mime) {
+      UILib.promptDownload({
+        title: 'Export File',
+        defaultName,
+        onConfirm: name => {
+          const fileName = (name || defaultName).trim() || defaultName;
+          const blob = new Blob([content], { type: mime });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          UILib.toast({ title: 'Exported', message: `Saved ${fileName}`, type: 'success', duration: 1800 });
+        }
+      });
+    }
+
+    function triggerExport(format) {
+      if (lastError || !currentChars.length) {
+        UILib.toast({ title: 'Nothing to Export', message: 'Generate characters first.', type: 'error', duration: 1800 });
+        return;
+      }
+      if (format === 'json') {
+        downloadFile(JSON.stringify({
+          count: currentChars.length,
+          text: getJoinedText(),
+          characters: currentChars,
+          options: {
+            upper: state.upper,
+            lower: state.lower,
+            digits: state.digits,
+            symbols: state.symbols,
+            emojis: state.emojis,
+            unique: state.unique,
+            excludeAmbiguous: state.excludeAmbiguous
+          }
+        }, null, 2), 'random-characters.json', 'application/json;charset=utf-8');
+      } else {
+        downloadFile(getJoinedText(), 'random-characters.txt', 'text/plain;charset=utf-8');
+      }
+    }
+
+    function updateView() {
+      $('alertSlot').innerHTML = '';
+      $('metaSlot').innerHTML = '';
+      $('countBadgeSlot').innerHTML = '';
+      $('headerBadgeSlot').innerHTML = '';
+      $('listBox').innerHTML = '';
+
+      const pool = buildPool();
+      UILib.createBadge($('headerBadgeSlot'), {
+        text: `Pool: ${pool.length}`,
+        variant: 'primary'
+      });
+
+      if (lastError) {
+        UILib.createBadge($('countBadgeSlot'), { text: 'Error', variant: 'danger' });
+        UILib.createAlert($('alertSlot'), { title: 'Character Pool', message: lastError, type: 'warning' });
+        $('heroBox').textContent = '—';
+        return;
+      }
+
+      $('heroBox').textContent = getJoinedText();
+      UILib.createBadge($('countBadgeSlot'), {
+        text: `${currentChars.length} Chars`,
+        variant: 'success'
+      });
+
+      [
+        { text: state.unique ? 'Unique' : 'Allow Dupes', variant: 'primary' },
+        { text: state.excludeAmbiguous ? 'No Ambiguous' : 'All Included', variant: 'success' }
+      ].forEach(b => UILib.createBadge($('metaSlot'), b));
+
+      currentChars.forEach(ch => {
+        $('listBox').appendChild(el('span', 'char-chip', ch));
+      });
+    }
+
+    function buildControls() {
+      const root = $('controlsSlot');
+      root.innerHTML = '';
+
+      const poolBox = el('div', 'split-box');
+      poolBox.appendChild(el('div', 'split-head', '🔤 Character Sets'));
+
+      const presetSlot = el('div');
+      const chkRow1 = el('div', 'same-row-2');
+      const upperSlot = el('div');
+      const lowerSlot = el('div');
+      const chkRow2 = el('div', 'same-row-2');
+      const digitsSlot = el('div');
+      const symbolsSlot = el('div');
+      const emojisSlot = el('div');
+      const customSlot = el('div');
+
+      chkRow1.append(upperSlot, lowerSlot);
+      chkRow2.append(digitsSlot, symbolsSlot);
+      poolBox.append(presetSlot, chkRow1, chkRow2, emojisSlot, customSlot);
+
+      const optBox = el('div', 'split-box');
+      optBox.appendChild(el('div', 'split-head', '🛠️ Length & Rules'));
+
+      const countSlot = el('div');
+      const uniqueSlot = el('div');
+      const ambigSlot = el('div');
+      optBox.append(countSlot, uniqueSlot, ambigSlot);
+
+      const actionBox = el('div', 'split-box');
+      actionBox.appendChild(el('div', 'split-head', '⚡ Actions'));
+      const btnRow = el('div', 'one-row-btns two-cols');
+      actionBox.append(btnRow);
+
+      root.append(poolBox, optBox, actionBox);
+
+      UILib.createSelect(presetSlot, {
+        label: 'Quick Presets',
+        options: [
+          { label: '🔑 Alphanumeric (16)', value: 'alnum' },
+          { label: '🛡️ Strong Token (24)', value: 'token' },
+          { label: '🔠 Unique Letters (12)', value: 'letters' },
+          { label: '😀 Emoji Mix (8)', value: 'emoji_mix' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: true,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          Object.assign(state, PRESETS[val]);
+          generateChars();
+          buildControls();
+          updateView();
+        }
+      });
+
+      UILib.createCheckbox(upperSlot, {
+        label: 'Uppercase (A–Z)',
+        checked: state.upper,
+        onChange: checked => {
+          state.upper = Boolean(checked);
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createCheckbox(lowerSlot, {
+        label: 'Lowercase (a–z)',
+        checked: state.lower,
+        onChange: checked => {
+          state.lower = Boolean(checked);
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createCheckbox(digitsSlot, {
+        label: 'Digits (0–9)',
+        checked: state.digits,
+        onChange: checked => {
+          state.digits = Boolean(checked);
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createCheckbox(symbolsSlot, {
+        label: 'Symbols (!@#...)',
+        checked: state.symbols,
+        onChange: checked => {
+          state.symbols = Boolean(checked);
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createCheckbox(emojisSlot, {
+        label: 'Emojis (😀🔥🚀...)',
+        checked: state.emojis,
+        onChange: checked => {
+          state.emojis = Boolean(checked);
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createInput(customSlot, {
+        label: 'Custom Characters',
+        type: 'text',
+        placeholder: 'e.g. αβγΩ★',
+        value: state.customChars,
+        onChange: val => {
+          state.customChars = String(val ?? '');
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createInput(countSlot, {
+        label: 'Character Count (1–500)',
+        type: 'number',
+        value: String(state.count),
+        onChange: val => {
+          state.count = Math.max(1, Math.min(500, Math.floor(Number(val) || 1)));
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createSwitch(uniqueSlot, {
+        label: 'Unique Characters Only',
+        checked: state.unique,
+        onChange: checked => {
+          state.unique = Boolean(checked);
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createSwitch(ambigSlot, {
+        label: 'Exclude Ambiguous (0, O, 1, l, I)',
+        checked: state.excludeAmbiguous,
+        onChange: checked => {
+          state.excludeAmbiguous = Boolean(checked);
+          generateChars();
+          updateView();
+        }
+      });
+
+      const [genWrap, resetWrap] = [el('div'), el('div')];
+      btnRow.append(genWrap, resetWrap);
+
+      UILib.createButton(genWrap, {
+        label: '🔤 Generate',
+        variant: 'primary',
+        onClick: () => {
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: '🔄 Reset',
+        variant: 'secondary',
+        onClick: () => {
+          Object.assign(state, DEFAULTS);
+          generateChars();
+          buildControls();
+          updateView();
+        }
+      });
+    }
+
+    function buildOutputActions() {
+      const slot = $('outputActionsSlot');
+      slot.innerHTML = '';
+      const [genWrap, copyWrap, exportWrap] = [el('div'), el('div'), el('div')];
+      slot.append(genWrap, copyWrap, exportWrap);
+
+      UILib.createButton(genWrap, {
+        label: '🎲 Reroll',
+        variant: 'primary',
+        onClick: () => {
+          generateChars();
+          updateView();
+        }
+      });
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy',
+        variant: 'outline',
+        onClick: async () => {
+          if (lastError || !currentChars.length) return;
+          try {
+            await navigator.clipboard.writeText(getJoinedText());
+            UILib.toast({ title: 'Copied', message: 'Characters copied to clipboard.', type: 'success', duration: 1600 });
+          } catch (_) {}
+        }
+      });
+
+      UILib.createSelect(exportWrap, {
+        label: '',
+        options: [
+          { label: 'Export TXT', value: 'txt' },
+          { label: 'Export JSON', value: 'json' }
+        ],
+        value: '',
+        searchable: false,
+        multi: false,
+        showClear: false,
+        onChange: val => {
+          if (!val) return;
+          triggerExport(val);
+          buildOutputActions();
+        }
+      });
+    }
+
+    UILib.createAvatar($('avatarSlot'), { name: 'RC', size: '2.2rem' });
+    generateChars();
+    buildControls();
+    buildOutputActions();
+    updateView();
+  </script>
+</body>
+</html>
+

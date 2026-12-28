@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gradient Studio</title>
+<link rel="stylesheet" href="./theme.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:hsl(var(--background));color:hsl(var(--foreground));font:14px/1.5 var(--font-body, system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif)}
+body{overflow-x:hidden}
+.app{width:min(1160px,100%);margin:auto;padding:clamp(12px,3vw,32px)}
+.header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:22px;flex-wrap:wrap}
+.header h1{margin:0;font-size:clamp(22px,4vw,32px);line-height:1.15;letter-spacing:-.04em}
+.header p{margin:4px 0 0;color:hsl(var(--muted-foreground));font-size:clamp(12px,2vw,14px)}
+.badge{flex:none;padding:5px 11px;border:1px solid hsl(var(--border));border-radius:999px;color:hsl(var(--muted-foreground));font-size:11.5px;background:hsl(var(--card))}
+
+.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:start}
+.panel{min-width:0;padding:clamp(14px,2.4vw,22px);border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));box-shadow:0 2px 10px hsl(var(--foreground)/.04)}
+.preview-panel{grid-column:1/-1}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.section-head h2{margin:0;font-size:15px;font-weight:650}
+.hint{color:hsl(var(--muted-foreground));font-size:12px}
+
+.preview{position:relative;min-height:clamp(170px,30vw,280px);overflow:hidden;border:1px solid hsl(var(--border));border-radius:calc(var(--radius) - 2px);background-image:linear-gradient(135deg,#8b5cf6,#ec4899,#f59e0b)}
+.preview-chip{position:absolute;right:12px;bottom:12px;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px;border:1px solid hsl(var(--border));border-radius:999px;background:hsl(var(--card)/.92);color:hsl(var(--foreground));font-size:11.5px}
+
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.field{min-width:0}
+.toggles-row{display:flex;flex-wrap:wrap;gap:14px 20px;margin-top:16px;padding-top:14px;border-top:1px solid hsl(var(--border))}
+
+/* Stops List */
+.stops-wrap{margin-top:18px;padding-top:16px;border-top:1px solid hsl(var(--border))}
+.stops-list{display:flex;flex-direction:column;gap:9px}
+.stop-row{display:grid;grid-template-columns:minmax(0,1fr) 68px 18px 38px;align-items:center;gap:8px;padding:8px;border:1px solid hsl(var(--border));border-radius:calc(var(--radius) - 2px);background:hsl(var(--background))}
+
+/* Color Picker Wide Sizing */
+.stop-picker{min-width:0;display:flex;align-items:center}
+.stop-picker .ui-field{margin:0!important;width:100%!important}
+.stop-picker .ui-box{width:100%!important;height:38px!important;min-width:0!important;padding:0 10px!important;border-radius:8px!important}
+
+.pos-input{width:100%;height:38px;padding:0 6px;border:1px solid hsl(var(--input));border-radius:calc(var(--radius) - 4px);background:hsl(var(--card));color:hsl(var(--foreground));text-align:center;font-size:13px;outline:none}
+.pos-input:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.stop-del .ui-btn{width:38px;height:38px;min-height:38px;padding:0;font-size:16px}
+
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn-row .ui-btn{min-height:2.2rem}
+
+/* Presets */
+.presets-wrap{margin-top:18px;padding-top:16px;border-top:1px solid hsl(var(--border))}
+.presets-grid{display:flex;flex-wrap:wrap;gap:8px}
+.preset-btn{width:38px;height:30px;padding:0;border:1px solid hsl(var(--border));border-radius:8px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.preset-btn:hover{transform:translateY(-2px);box-shadow:0 0 0 2px hsl(var(--primary))}
+
+/* Output */
+.output-box{display:block;width:100%;min-height:110px;resize:vertical;padding:12px;border:1px solid hsl(var(--input));border-radius:calc(var(--radius) - 3px);outline:none;background:hsl(var(--muted)/.45);color:hsl(var(--foreground));font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.output-box:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.status-msg{min-height:18px;margin:9px 0 0;color:hsl(var(--muted-foreground));font-size:12px}
+.status-msg.error{color:hsl(var(--destructive))}
+.hidden{display:none!important}
+
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+  .controls{grid-template-columns:1fr}
+  .stop-row{grid-template-columns:minmax(0,1fr) 56px 16px 34px;gap:6px;padding:7px}
+  .stop-picker .ui-box{height:34px!important}
+  .pos-input,.stop-del .ui-btn{height:34px;min-height:34px}
+  .stop-del .ui-btn{width:34px}
+}
+.controls .field:first-child{grid-column:1/-1}
+.controls .field:not(:first-child):not(.hidden){grid-column:1/-1}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="header">
+    <div>
+      <h1>Gradient Studio</h1>
+      <p>Build, preview, shuffle and export custom CSS gradients.</p>
+    </div>
+    <span class="badge">CSS Tool</span>
+  </header>
+
+  <div class="layout">
+    <section class="panel preview-panel" aria-label="Gradient preview">
+      <div class="section-head">
+        <h2>Live preview</h2>
+        <span class="hint" id="previewType">Linear gradient</span>
+      </div>
+      <div class="preview" id="preview">
+        <span class="preview-chip" id="previewChip">135° · 3 stops</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Gradient configuration">
+      <div class="section-head">
+        <h2>Gradient settings</h2>
+        <span class="hint">Customize shape & style</span>
+      </div>
+
+      <div class="controls">
+        <div class="field" id="slot-type"></div>
+        <div class="field" id="slot-angle"></div>
+        <div class="field hidden" id="slot-shape"></div>
+        <div class="field hidden" id="slot-position"></div>
+      </div>
+
+      <div class="toggles-row">
+        <div id="slot-oklab"></div>
+        <div id="slot-transparent"></div>
+      </div>
+
+      <div class="stops-wrap">
+        <div class="section-head">
+          <h2>Color stops</h2>
+          <span class="hint" id="stopCount">3 stops</span>
+        </div>
+        <div class="stops-list" id="stopsList"></div>
+        <div class="btn-row" id="stopButtons"></div>
+      </div>
+
+      <div class="presets-wrap">
+        <div class="section-head">
+          <h2>Presets</h2>
+          <span class="hint">Click to apply</span>
+        </div>
+        <div class="presets-grid" id="presetsGrid"></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="CSS code output">
+      <div class="section-head">
+        <h2>CSS output</h2>
+        <span class="hint">Ready to use</span>
+      </div>
+      <textarea class="output-box" id="output" readonly spellcheck="false" aria-label="Generated CSS code"></textarea>
+      <div class="btn-row" id="outputButtons"></div>
+      <p class="status-msg" id="statusMsg" aria-live="polite">CSS updates automatically as you edit.</p>
+    </section>
+  </div>
+</main>
+
+<script src="./dist/uilib.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const PALETTE = [
+    "#8b5cf6","#ec4899","#f59e0b","#06b6d4","#3b82f6","#22c55e","#14b8a6",
+    "#f97316","#ef4444","#be123c","#0f172a","#475569","#cbd5e1","#facc15",
+    "#fb923c","#a78bfa","#c084fc","#f0abfc","#34d399","#a3e635","#fde047",
+    "#e879f9","#2dd4bf","#60a5fa","#fb7185","#4ade80","#fda4af","#818cf8"
+  ];
+
+  const PRESETS = [
+    ["#8b5cf6","#ec4899","#f59e0b"],
+    ["#06b6d4","#3b82f6","#8b5cf6"],
+    ["#22c55e","#14b8a6","#06b6d4"],
+    ["#f97316","#ef4444","#be123c"],
+    ["#0f172a","#475569","#cbd5e1"],
+    ["#facc15","#fb923c","#f43f5e"],
+    ["#a78bfa","#c084fc","#f0abfc"],
+    ["#34d399","#a3e635","#fde047"],
+    ["#111827","#7c3aed","#db2777"],
+    ["#0ea5e9","#22d3ee","#a7f3d0"],
+    ["#fda4af","#fb7185","#be123c"],
+    ["#1e293b","#334155","#64748b"],
+    ["#84cc16","#22c55e","#0f766e"],
+    ["#fbbf24","#f97316","#dc2626"],
+    ["#38bdf8","#818cf8","#c084fc"],
+    ["#f0abfc","#e879f9","#a855f7"]
+  ];
+
+  const state = {
+    type: "linear",
+    angle: 135,
+    shape: "ellipse",
+    position: "center",
+    oklab: false,
+    transparent: false,
+    stops: [
+      { color: "#8b5cf6", pos: 0 },
+      { color: "#ec4899", pos: 52 },
+      { color: "#f59e0b", pos: 100 }
+    ]
+  };
+
+  const $ = id => document.getElementById(id);
+  const previewEl = $("preview");
+  const outputEl = $("output");
+  const statusEl = $("statusMsg");
+  const stopsListEl = $("stopsList");
+
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const randColor = () => PALETTE[Math.floor(Math.random() * PALETTE.length)];
+
+  function normalizeHex(col) {
+    if (!col) return "#8b5cf6";
+    if (col.startsWith("#") && (col.length === 7 || col.length === 4)) return col;
+    const match = col.match(/\d+/g);
+    if (match && match.length >= 3) {
+      const r = parseInt(match[0]).toString(16).padStart(2, '0');
+      const g = parseInt(match[1]).toString(16).padStart(2, '0');
+      const b = parseInt(match[2]).toString(16).padStart(2, '0');
+      return `#${r}${g}${b}`;
+    }
+    return col;
+  }
+
+  function setStatus(text, isError = false) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle("error", isError);
+  }
+
+  function distributeStops() {
+    const len = state.stops.length;
+    if (len < 2) return;
+    state.stops.forEach((s, i) => {
+      s.pos = Math.round((i * 100) / (len - 1));
+    });
+  }
+
+  function buildGradientCSS() {
+    const sorted = [...state.stops].sort((a, b) => a.pos - b.pos);
+    const colorStopsStr = sorted.map(s => `${normalizeHex(s.color)} ${s.pos}%`).join(", ");
+    const interp = state.oklab ? " in oklab" : "";
+    const prefix = state.type.startsWith("repeating-") ? "repeating-" : "";
+
+    if (state.type.includes("linear")) {
+      return `${prefix}linear-gradient(${state.angle}deg, ${colorStopsStr}${interp})`;
+    }
+    if (state.type.includes("radial")) {
+      return `${prefix}radial-gradient(${state.shape} at ${state.position}, ${colorStopsStr}${interp})`;
+    }
+    return `${prefix}conic-gradient(from ${state.angle}deg at ${state.position}, ${colorStopsStr}${interp})`;
+  }
+
+  function updateVisibility() {
+    const isRadial = state.type.includes("radial");
+    const isLinear = state.type.includes("linear");
+    $("slot-angle").classList.toggle("hidden", isRadial);
+    $("slot-shape").classList.toggle("hidden", !isRadial);
+    $("slot-position").classList.toggle("hidden", isLinear);
+  }
+
+  function renderPreviewAndOutput() {
+    const grad = buildGradientCSS();
+
+    if (state.transparent) {
+      previewEl.style.backgroundImage = `linear-gradient(45deg,hsl(var(--muted)) 25%,transparent 25%,transparent 75%,hsl(var(--muted)) 75%),linear-gradient(45deg,hsl(var(--muted)) 25%,hsl(var(--card)) 25%,hsl(var(--card)) 75%,hsl(var(--muted)) 75%),${grad}`;
+      previewEl.style.backgroundSize = "16px 16px, 16px 16px, auto";
+      previewEl.style.backgroundPosition = "0 0, 8px 8px, center";
+    } else {
+      previewEl.style.backgroundImage = grad;
+      previewEl.style.backgroundSize = "auto";
+      previewEl.style.backgroundPosition = "center";
+    }
+
+    outputEl.value = `background-image: ${grad};`;
+    const label = state.type.split("-").map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+    $("previewType").textContent = `${label} gradient`;
+    $("stopCount").textContent = `${state.stops.length} stop${state.stops.length === 1 ? "" : "s"}`;
+    $("previewChip").textContent = state.type.includes("radial")
+      ? `${state.shape} · ${state.stops.length} stops`
+      : `${state.angle}° · ${state.stops.length} stops`;
+  }
+
+  function renderStops() {
+    stopsListEl.replaceChildren();
+
+    state.stops.forEach((stop, index) => {
+      const row = document.createElement("div");
+      row.className = "stop-row";
+
+      // Color Picker Box
+      const pickerWrap = document.createElement("div");
+      pickerWrap.className = "stop-picker";
+      UILib.createColorPicker(pickerWrap, {
+        value: normalizeHex(stop.color),
+        onChange: newColor => {
+          state.stops[index].color = normalizeHex(newColor);
+          renderPreviewAndOutput();
+        }
+      });
+
+      // Position Input (%)
+      const posInput = document.createElement("input");
+      posInput.type = "number";
+      posInput.className = "pos-input";
+      posInput.value = stop.pos;
+      posInput.min = "0";
+      posInput.max = "100";
+      posInput.setAttribute("aria-label", `Position percentage for stop ${index + 1}`);
+      posInput.addEventListener("input", () => {
+        if (posInput.value === "") return;
+        state.stops[index].pos = clamp(Number(posInput.value) || 0, 0, 100);
+        renderPreviewAndOutput();
+      });
+      posInput.addEventListener("blur", () => {
+        const num = clamp(Number(posInput.value) || 0, 0, 100);
+        state.stops[index].pos = num;
+        posInput.value = String(num);
+        renderPreviewAndOutput();
+      });
+
+      const percentLabel = document.createElement("span");
+      percentLabel.textContent = "%";
+      percentLabel.style.fontSize = "12px";
+      percentLabel.style.color = "hsl(var(--muted-foreground))";
+      percentLabel.style.textAlign = "center";
+
+      // Delete Stop Button
+      const delWrap = document.createElement("div");
+      delWrap.className = "stop-del";
+      const delBtn = UILib.createButton(delWrap, {
+        label: "×",
+        variant: "outline",
+        onClick: () => {
+          if (state.stops.length <= 2) return;
+          state.stops.splice(index, 1);
+          renderStops();
+          renderPreviewAndOutput();
+          setStatus("Color stop removed.");
+        }
+      });
+      delBtn.disabled = state.stops.length <= 2;
+      delBtn.title = "Remove color stop";
+      delBtn.setAttribute("aria-label", `Remove color stop ${index + 1}`);
+      if (delBtn.disabled) delBtn.style.opacity = "0.38";
+
+      row.append(pickerWrap, posInput, percentLabel, delWrap);
+      stopsListEl.appendChild(row);
+    });
+
+    renderPreviewAndOutput();
+  }
+
+  // Initialize Top Controls cleanly
+  let angleSliderRef = null;
+  function initControls() {
+    $("slot-type").replaceChildren();
+    $("slot-angle").replaceChildren();
+    $("slot-shape").replaceChildren();
+    $("slot-position").replaceChildren();
+    $("slot-oklab").replaceChildren();
+    $("slot-transparent").replaceChildren();
+
+    UILib.createSelect($("slot-type"), {
+      label: "Gradient type",
+      value: state.type,
+      options: [
+        { label: "Linear", value: "linear" },
+        { label: "Radial", value: "radial" },
+        { label: "Conic", value: "conic" },
+        { label: "Repeating linear", value: "repeating-linear" },
+        { label: "Repeating radial", value: "repeating-radial" },
+        { label: "Repeating conic", value: "repeating-conic" }
+      ],
+      onChange: val => {
+        state.type = val;
+        updateVisibility();
+        renderPreviewAndOutput();
+      }
+    });
+
+    angleSliderRef = UILib.createSlider($("slot-angle"), {
+      label: "Angle",
+      min: 0,
+      max: 360,
+      step: 1,
+      value: state.angle,
+      suffix: "°",
+      onChange: val => {
+        state.angle = val;
+        renderPreviewAndOutput();
+      }
+    });
+
+    UILib.createSelect($("slot-shape"), {
+      label: "Radial shape",
+      value: state.shape,
+      options: [
+        { label: "Ellipse", value: "ellipse" },
+        { label: "Circle", value: "circle" }
+      ],
+      onChange: val => {
+        state.shape = val;
+        renderPreviewAndOutput();
+      }
+    });
+
+    UILib.createSelect($("slot-position"), {
+      label: "Position",
+      value: state.position,
+      options: [
+        { label: "Center", value: "center" },
+        { label: "Top", value: "top" },
+        { label: "Right", value: "right" },
+        { label: "Bottom", value: "bottom" },
+        { label: "Left", value: "left" },
+        { label: "Top left", value: "top left" },
+        { label: "Top right", value: "top right" },
+        { label: "Bottom left", value: "bottom left" },
+        { label: "Bottom right", value: "bottom right" }
+      ],
+      onChange: val => {
+        state.position = val;
+        renderPreviewAndOutput();
+      }
+    });
+
+    UILib.createCheckbox($("slot-oklab"), {
+      label: "Oklab interpolation",
+      checked: state.oklab,
+      onChange: val => {
+        state.oklab = val;
+        renderPreviewAndOutput();
+      }
+    });
+
+    UILib.createCheckbox($("slot-transparent"), {
+      label: "Transparent canvas",
+      checked: state.transparent,
+      onChange: val => {
+        state.transparent = val;
+        renderPreviewAndOutput();
+      }
+    });
+
+    updateVisibility();
+  }
+
+  // Mount Stop Action Buttons
+  const stopBtns = $("stopButtons");
+  stopBtns.replaceChildren();
+  UILib.createButton(stopBtns, {
+    label: "＋ Add stop",
+    variant: "primary",
+    onClick: () => {
+      if (state.stops.length >= 10) {
+        setStatus("Maximum 10 color stops allowed.", true);
+        return;
+      }
+      state.stops.push({ color: normalizeHex(randColor()), pos: 100 });
+      distributeStops();
+      renderStops();
+      setStatus("Color stop added.");
+    }
+  });
+
+  UILib.createButton(stopBtns, {
+    label: "⤨ Shuffle",
+    variant: "outline",
+    onClick: () => {
+      for (let i = state.stops.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.stops[i], state.stops[j]] = [state.stops[j], state.stops[i]];
+      }
+      distributeStops();
+      renderStops();
+      setStatus("Color stops shuffled.");
+    }
+  });
+
+  UILib.createButton(stopBtns, {
+    label: "✦ Randomize",
+    variant: "outline",
+    onClick: () => {
+      const count = 3 + Math.floor(Math.random() * 3);
+      state.stops = Array.from({ length: count }, () => ({ color: normalizeHex(randColor()), pos: 0 }));
+      distributeStops();
+      state.angle = Math.floor(Math.random() * 361);
+      state.type = "linear";
+      initControls();
+      renderStops();
+      setStatus("Random gradient generated.");
+    }
+  });
+
+  UILib.createButton(stopBtns, {
+    label: "⇄ Reverse",
+    variant: "outline",
+    onClick: () => {
+      state.stops = state.stops.map(s => ({ ...s, pos: 100 - s.pos })).reverse();
+      renderStops();
+      setStatus("Gradient reversed.");
+    }
+  });
+
+  // Mount Output Action Buttons
+  async function copyText(text, successMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus(successMsg);
+      UILib.toast({ title: "Copied", message: successMsg, type: "success", duration: 1800 });
+    } catch {
+      outputEl.focus();
+      outputEl.select();
+      const ok = document.execCommand("copy");
+      setStatus(ok ? successMsg : "Copy failed. Please copy manually.", !ok);
+    }
+  }
+
+  const outBtns = $("outputButtons");
+  outBtns.replaceChildren();
+  UILib.createButton(outBtns, {
+    label: "Copy CSS",
+    variant: "primary",
+    onClick: () => copyText(outputEl.value, "CSS rule copied to clipboard.")
+  });
+
+  UILib.createButton(outBtns, {
+    label: "Copy gradient",
+    variant: "outline",
+    onClick: () => copyText(buildGradientCSS(), "Gradient value copied to clipboard.")
+  });
+
+  UILib.createButton(outBtns, {
+    label: "Download .css",
+    variant: "outline",
+    onClick: () => {
+      UILib.promptDownload({
+        title: "Download CSS",
+        message: "Enter filename for your CSS file:",
+        defaultName: "gradient",
+        confirmText: "Download",
+        onConfirm: name => {
+          const fname = name.endsWith(".css") ? name : `${name}.css`;
+          const content = `/* Gradient Studio */\n.gradient {\n  ${outputEl.value}\n}\n`;
+          const blob = new Blob([content], { type: "text/css" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fname;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setStatus(`${fname} downloaded.`);
+          UILib.toast({ title: "Downloaded", message: fname, type: "success", duration: 1800 });
+        }
+      });
+    }
+  });
+
+  // Render Presets
+  const presetsGrid = $("presetsGrid");
+  presetsGrid.replaceChildren();
+  PRESETS.forEach((colors, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset-btn";
+    btn.title = `Apply preset ${idx + 1}`;
+    btn.setAttribute("aria-label", `Apply preset ${idx + 1}`);
+    btn.style.backgroundImage = `linear-gradient(135deg, ${colors.join(", ")})`;
+    
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      state.stops = colors.map((color, i) => ({
+        color: normalizeHex(color),
+        pos: Math.round((i * 100) / (colors.length - 1))
+      }));
+      state.type = "linear";
+      state.angle = 135;
+      
+      initControls();
+      renderStops();
+      setStatus(`Preset ${idx + 1} applied.`);
+    });
+    
+    presetsGrid.appendChild(btn);
+  });
+
+  // Initial Boot
+  initControls();
+  renderStops();
+})();
+</script>
+</body>
+</html>

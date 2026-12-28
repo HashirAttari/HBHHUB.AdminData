@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Analyzer & Processor Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 1.25rem;
+    }
+
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .pane-header {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .pane-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .pane-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        justify-content: center;
+      }
+
+      .pane-header {
+        justify-content: center;
+        text-align: center;
+      }
+    }
+
+    .editor-wrap {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      background: hsl(var(--background) / 0.35);
+    }
+
+    .text-input-box {
+      width: 100%;
+      min-height: 180px;
+      padding: 0.9rem 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9rem;
+      color: hsl(var(--foreground));
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      outline: none;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .text-input-box:focus {
+      border-color: hsl(var(--primary));
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      padding: 1rem;
+      background: hsl(var(--background) / 0.35);
+      border-bottom: 1px solid hsl(var(--border));
+    }
+
+    .metric-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.75rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .metric-lbl {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: hsl(var(--muted-foreground));
+      font-weight: 600;
+    }
+
+    .metric-val {
+      font-family: ui-monospace, monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: hsl(var(--foreground));
+    }
+
+    /* Centered, wrapping UILib-based navigation bar */
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.2);
+    }
+
+    .tab-content {
+      padding: 1.25rem;
+      display: none;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .tab-content.active {
+      display: flex;
+    }
+
+    .search-replace-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    @media (max-width: 768px) {
+      .search-replace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .custom-input {
+      padding: 0.65rem 0.9rem;
+      font-size: 0.88rem;
+      font-family: inherit;
+      color: hsl(var(--foreground));
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      outline: none;
+    }
+
+    .custom-input:focus {
+      border-color: hsl(var(--primary));
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      background: hsl(var(--card));
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.86rem;
+    }
+
+    .data-table th,
+    .data-table td {
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+
+    .data-table th {
+      background: hsl(var(--muted) / 0.4);
+      font-weight: 600;
+      color: hsl(var(--muted-foreground));
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .data-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .pane-footer {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    #alertBox:empty {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Text Analyzer & Processor Studio</h1>
+        <span id="modeBadge"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+
+    <section class="toolbar-card" id="toolbarControls1"></section>
+    <section class="toolbar-card" id="toolbarControls2"></section>
+
+    <section class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Primary Text Workspace</span>
+            <span id="charBadge"></span>
+          </div>
+          <div class="pane-actions" id="editorActions"></div>
+        </div>
+        <div class="editor-wrap">
+          <textarea id="textInput" class="text-input-box"
+            placeholder="Type, paste or drop text here to run deep lexical analysis, regex transformations, sentiment estimation, diff checking, and automated text cleanup..."></textarea>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <span class="metric-lbl">Words</span>
+            <span id="mWords" class="metric-val">0</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-lbl">Characters</span>
+            <span id="mChars" class="metric-val">0</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-lbl">Sentences</span>
+            <span id="mSentences" class="metric-val">0</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-lbl">Paragraphs</span>
+            <span id="mParagraphs" class="metric-val">0</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-lbl">Read Time</span>
+            <span id="mReadTime" class="metric-val">0s</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-lbl">Sentiment</span>
+            <span id="mSentiment" class="metric-val">Neutral</span>
+          </div>
+        </div>
+        <div class="pane-footer">
+          <span id="editorStats">0 bytes · UTF-8 Encoded</span>
+          <span id="statusText">Ready for processing</span>
+        </div>
+      </div>
+
+      <div id="tabPane" class="pane">
+        <!-- Centered UILib Tab Navigation Bar -->
+        <div class="tabs-bar" id="tabsBar"></div>
+
+        <div id="tab-freq" class="tab-content active">
+          <div style="font-size:0.85rem;color:hsl(var(--muted-foreground));">Top occurring words and keyword density
+            analysis (excluding common stop words):</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Word</th>
+                  <th>Frequency</th>
+                  <th>Density (%)</th>
+                </tr>
+              </thead>
+              <tbody id="freqTableBody">
+                <tr>
+                  <td colspan="4" style="text-align:center;color:hsl(var(--muted-foreground));">No text provided yet.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-search" class="tab-content">
+          <div style="font-size:0.85rem;color:hsl(var(--muted-foreground));">Perform precision string matching or
+            regular expression find & replace:</div>
+          <div class="search-replace-grid">
+            <input type="text" id="findInput" class="custom-input" placeholder="Find string or regex..." />
+            <input type="text" id="replaceInput" class="custom-input" placeholder="Replace with..." />
+            <div id="searchReplaceActions"></div>
+          </div>
+          <div id="searchMatchNotice" style="font-size:0.82rem;font-weight:600;color:hsl(var(--muted-foreground));">
+          </div>
+        </div>
+
+        <div id="tab-diff" class="tab-content">
+          <div style="font-size:0.85rem;color:hsl(var(--muted-foreground));">Compare the current primary text with a
+            secondary comparison text:</div>
+          <textarea id="diffInput" class="custom-input" style="min-height:100px;resize:vertical;"
+            placeholder="Paste secondary comparison text here..."></textarea>
+          <div id="diffResultBox"
+            style="font-family:ui-monospace,monospace;font-size:0.86rem;padding:1rem;background:hsl(var(--background));border:1px solid hsl(var(--border));border-radius:var(--radius);max-height:220px;overflow-y:auto;">
+            Enter text above to see diff breakdown.
+          </div>
+        </div>
+
+        <div id="tab-slug" class="tab-content">
+          <div style="font-size:0.85rem;color:hsl(var(--muted-foreground));">Instant URL slug generation, base64
+            encoding/decoding, and markdown preview helpers:</div>
+          <div style="display:flex;flex-direction:column;gap:0.75rem;">
+            <div class="meta-pill"
+              style="background:hsl(var(--muted)/0.3);padding:0.75rem;border-radius:var(--radius);border:1px solid hsl(var(--border));">
+              <div
+                style="font-size:0.72rem;text-transform:uppercase;color:hsl(var(--muted-foreground));font-weight:600;">
+                Generated URL Slug</div>
+              <div id="slugOutput"
+                style="font-family:ui-monospace,monospace;font-size:0.88rem;margin-top:0.25rem;font-weight:600;word-break:break-all;">
+                -</div>
+            </div>
+            <div class="meta-pill"
+              style="background:hsl(var(--muted)/0.3);padding:0.75rem;border-radius:var(--radius);border:1px solid hsl(var(--border));">
+              <div
+                style="font-size:0.72rem;text-transform:uppercase;color:hsl(var(--muted-foreground));font-weight:600;">
+                Base64 Encoded</div>
+              <div id="base64Output"
+                style="font-family:ui-monospace,monospace;font-size:0.88rem;margin-top:0.25rem;font-weight:600;word-break:break-all;">
+                -</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ROUTE_CONFIG = {
+      'text-analyzer': { id: 'analyzer', tabIndex: 0, title: 'Text Analyzer Studio', badge: 'Analyzer' },
+      'text-case-converter': { id: 'case-converter', tabIndex: 0, focusCase: true, title: 'Text Case Converter', badge: 'Case Converter' },
+      'text-diff-compare': { id: 'diff-compare', tabIndex: 2, title: 'Text Diff Compare', badge: 'Diff Compare' }
+    };
+    const activeRoute = ROUTE_CONFIG['{{params._slug}}'] || null;
+    const slugBasedControls = activeRoute && activeRoute?.id;
+
+    const stopWords = new Set(['the', 'be', 'to', 'of', 'and', 'a', 'in', 'that', 'have', 'i', 'it', 'for', 'not', 'on', 'with', 'he', 'as', 'you', 'do', 'at', 'this', 'but', 'his', 'by', 'from', 'they', 'we', 'say', 'her', 'she', 'or', 'an', 'will', 'my', 'one', 'all', 'would', 'there', 'their', 'what', 'so', 'up', 'out', 'if', 'about', 'who', 'get', 'which', 'go', 'me']);
+
+    const state = {
+      text: '', caseMode: 'none',
+      activeTab: activeRoute?.tab || 'freq',
+      activeTabIndex: activeRoute?.tabIndex ?? 0,
+      findQuery: '', replaceQuery: '', diffText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function showError(msg) {
+      const box = $('alertBox');
+      box.innerHTML = '';
+      if (!msg) return;
+      UILib.createAlert(box, { title: 'Notice', message: msg, type: 'danger' });
+    }
+
+    function analyzeText() {
+      const txt = state.text || '';
+      const chars = txt.length;
+      const wordsArr = txt.trim() ? txt.trim().split(/\s+/) : [];
+      const words = wordsArr.length;
+      const sentences = txt.trim() ? txt.split(/[.!?]+/).filter(Boolean).length : 0;
+      const paragraphs = txt.trim() ? txt.split(/\n\s*\n/).filter(Boolean).length : (txt.trim() ? 1 : 0);
+      const readSeconds = Math.ceil(words / 230 * 60);
+
+      let sentiment = 'Neutral';
+      if (txt.length > 10) {
+        const positiveWords = ['good', 'great', 'excellent', 'fantastic', 'awesome', 'love', 'happy', 'success', 'wonderful', 'best', 'positive', 'brilliant'];
+        const negativeWords = ['bad', 'terrible', 'awful', 'poor', 'hate', 'fail', 'worst', 'negative', 'horrible', 'sad', 'angry', 'error', 'issue'];
+        let score = 0;
+        const lower = txt.toLowerCase();
+        positiveWords.forEach(w => { if (lower.includes(w)) score++; });
+        negativeWords.forEach(w => { if (lower.includes(w)) score--; });
+        if (score > 0) sentiment = 'Positive 😊';
+        else if (score < 0) sentiment = 'Negative ⚠️';
+      }
+
+      $('mWords').textContent = words.toLocaleString();
+      $('mChars').textContent = chars.toLocaleString();
+      $('mSentences').textContent = sentences.toLocaleString();
+      $('mParagraphs').textContent = paragraphs.toLocaleString();
+      $('mReadTime').textContent = readSeconds >= 60 ? `${(readSeconds / 60).toFixed(1)}m` : `${readSeconds}s`;
+      $('mSentiment').textContent = sentiment;
+      $('charBadge').innerHTML = '';
+      UILib.createBadge($('charBadge'), { text: `${words} words`, variant: 'primary' });
+
+      const bytes = new TextEncoder().encode(txt).length;
+      $('editorStats').textContent = `${bytes.toLocaleString()} bytes · UTF-8 Encoded`;
+
+      renderFrequency(wordsArr);
+      renderSlugAndBase64(txt);
+      renderDiff(txt, state.diffText);
+      syncActiveTab();
+    }
+
+    function renderFrequency(wordsArr) {
+      const freqMap = {};
+      wordsArr.forEach(w => {
+        const clean = w.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (clean.length > 2 && !stopWords.has(clean)) {
+          freqMap[clean] = (freqMap[clean] || 0) + 1;
+        }
+      });
+
+      const sorted = Object.entries(freqMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      const tbody = $('freqTableBody');
+      tbody.innerHTML = '';
+
+      if (sorted.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:hsl(var(--muted-foreground));">Type or paste more text to generate keyword frequency.</td></tr>`;
+        return;
+      }
+
+      const totalWords = wordsArr.length || 1;
+      sorted.forEach(([word, count], idx) => {
+        const density = ((count / totalWords) * 100).toFixed(2);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>#${idx + 1}</td>
+          <td style="font-family:ui-monospace,monospace;font-weight:600;">${word}</td>
+          <td>${count}</td>
+          <td>${density}%</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderSlugAndBase64(txt) {
+      const slug = txt.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
+      $('slugOutput').textContent = slug || '-';
+
+      try {
+        const b64 = btoa(unescape(encodeURIComponent(txt)));
+        $('base64Output').textContent = b64 || '-';
+      } catch (e) {
+        $('base64Output').textContent = 'Encoding error';
+      }
+    }
+
+    function renderDiff(t1, t2) {
+      const box = $('diffResultBox');
+      if (!t2) {
+        box.innerHTML = 'Enter secondary text in the box above to compare differences.';
+        return;
+      }
+      if (t1 === t2) {
+        box.innerHTML = '<span style="color:hsl(var(--success));font-weight:600;">Texts are 100% identical ✓</span>';
+        return;
+      }
+      box.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:0.5rem;">
+          <div><strong style="color:hsl(var(--primary));">Primary Length:</strong> ${t1.length} chars</div>
+          <div><strong style="color:hsl(var(--primary));">Comparison Length:</strong> ${t2.length} chars</div>
+          <div style="color:hsl(var(--muted-foreground));">Texts differ in content or length.</div>
+        </div>
+      `;
+    }
+    if (activeRoute?.title) {
+      document.title = activeRoute.title;
+      document.querySelector('.brand h1').textContent = activeRoute.title;
+    }
+    if (activeRoute?.badge) {
+      $('modeBadge').innerHTML = '';
+      UILib.createBadge($('modeBadge'), { text: activeRoute.badge, variant: 'secondary' });
+    }
+
+    const TABS = (!slugBasedControls ? [
+      { id: 'freq', label: '📊 Frequency & Keywords' },
+      { id: 'search', label: '🔍 Find & Replace' },
+      { id: 'diff', label: '⚡ Text Diff Compare' },
+      { id: 'slug', label: '🔗 Slug & Format' },
+    ] : [
+      activeRoute?.id === "analyzer" ? { id: 'freq', label: '📊 Frequency & Keywords' } : null,
+      activeRoute?.id === "diff-compare" ? { id: 'diff', label: '⚡ Text Diff Compare' } : null,
+      activeRoute?.id === "analyzer" ? { id: 'slug', label: '🔗 Slug & Format' } : null,
+    ]).filter(Boolean);
+
+    function syncActiveTab() {
+      const activeId = TABS[state.activeTabIndex]?.id
+      document.querySelectorAll('.tab-content').forEach((el) => {
+        el.classList.toggle('active', el.id === `tab-${activeId}`);
+      });
+    }
+    function buildTabsBar() {
+      const bar = $('tabsBar');
+      bar.innerHTML = '';
+      if (TABS.length) {
+        TABS.forEach(tab => {
+          UILib.createButton(bar, {
+            label: tab.label,
+            variant: state.activeTab === tab.id ? 'primary' : 'outline',
+            size: 'sm',
+            onClick: () => {
+              state.activeTab = tab.id;
+              document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+              const target = $(`tab-${tab.id}`);
+              if (target) target.classList.add('active');
+              buildTabsBar();
+            }
+          });
+        });
+      } else {
+        try { document.querySelector("#tabPane").style.display = 'none'; } catch (e) { }
+        bar?.remove?.();
+      };
+    }
+    function buildToolbar() {
+      const t1 = $('toolbarControls1');
+      const t2 = $('toolbarControls2');
+      const act = $('editorActions');
+      const sAct = $('searchReplaceActions');
+      t1.innerHTML = ''; t2.innerHTML = ''; act.innerHTML = ''; sAct.innerHTML = '';
+      if (slugBasedControls && activeRoute?.id !== "case-converter") { t1?.remove?.(); t2?.remove?.(); } else {
+        UILib.createSelect(t1, {
+          label: 'Case Converter',
+          options: [
+            { label: 'Normal Case', value: 'none' },
+            { label: 'UPPERCASE', value: 'upper' },
+            { label: 'lowercase', value: 'lower' },
+            { label: 'Title Case', value: 'title' },
+            { label: 'Sentence case', value: 'sentence' },
+            { label: 'aLtErNaTiNg cAsE', value: 'alt' }
+          ],
+          value: state.caseMode,
+          searchable: false,
+          showClear: false,
+          onChange: (val) => {
+            state.caseMode = val || 'none';
+            let res = state.text;
+            if (val === 'upper') res = res.toUpperCase();
+            else if (val === 'lower') res = res.toLowerCase();
+            else if (val === 'title') {
+              res = res.replace(/\w\S*/g, txt => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
+            } else if (val === 'sentence') {
+              res = res.toLowerCase().replace(/(^\s*[\w])|([.!?]\s*[\w])/g, c => c.toUpperCase());
+            } else if (val === 'alt') {
+              res = res.split('').map((c, i) => i % 2 === 0 ? c.toLowerCase() : c.toUpperCase()).join('');
+            }
+            state.text = res;
+            $('textInput').value = res;
+            analyzeText();
+          }
+        });
+        const cleanerWrap = document.createElement('div');
+        cleanerWrap.style.display = 'flex';
+        cleanerWrap.style.gap = '0.5rem';
+        cleanerWrap.style.flexWrap = 'wrap';
+        cleanerWrap.style.alignItems = 'end';
+        t1.appendChild(cleanerWrap);
+        UILib.createButton(cleanerWrap, {
+          label: 'Trim Spaces',
+          variant: 'outline',
+          size: 'sm',
+          onClick: () => {
+            state.text = state.text.replace(/\s+/g, ' ').trim();
+            $('textInput').value = state.text;
+            analyzeText();
+            UILib.toast({ title: 'Cleaned', message: 'Extra whitespace collapsed.', type: 'success', duration: 1500 });
+          }
+        });
+        UILib.createButton(cleanerWrap, {
+          label: 'Remove Extra Lines',
+          variant: 'outline',
+          size: 'sm',
+          onClick: () => {
+            state.text = state.text.split('\n').filter(line => line.trim() !== '').join('\n');
+            $('textInput').value = state.text;
+            analyzeText();
+            UILib.toast({ title: 'Cleaned', message: 'Empty lines removed.', type: 'success', duration: 1500 });
+          }
+        });
+        UILib.createButton(t2, {
+          label: '✨ Auto Format & Beautify',
+          variant: 'outline',
+          onClick: () => {
+            let t = state.text.replace(/\s+([.,?!;:])/g, '$1').replace(/([.,?!;:])([^\s])/g, '$1 $2');
+            state.text = t;
+            $('textInput').value = t;
+            analyzeText();
+            UILib.toast({ title: 'Beautified', message: 'Punctuation and spacing formatted.', type: 'success', duration: 1800 });
+          }
+        });
+      }
+      UILib.createButton(act, {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.text) return;
+          await navigator.clipboard.writeText(state.text);
+          UILib.toast({ title: 'Copied', message: 'Text copied to clipboard.', type: 'success', duration: 1500 });
+        }
+      });
+      UILib.createButton(act, {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => {
+          state.text = '';
+          $('textInput').value = '';
+          analyzeText();
+          UILib.toast({ title: 'Cleared', message: 'Workspace cleared.', type: 'info', duration: 1500 });
+        }
+      });
+      UILib.createButton(sAct, {
+        label: 'Replace All',
+        variant: 'primary',
+        onClick: () => {
+          const findVal = $('findInput').value;
+          const replaceVal = $('replaceInput').value;
+          if (!findVal) return;
+          try {
+            const regex = new RegExp(findVal, 'g');
+            const matches = state.text.match(regex);
+            const count = matches ? matches.length : 0;
+            state.text = state.text.replace(regex, replaceVal);
+            $('textInput').value = state.text;
+            analyzeText();
+            $('searchMatchNotice').textContent = `Replaced ${count} occurrences successfully.`;
+            UILib.toast({ title: 'Replaced', message: `Successfully replaced ${count} matches.`, type: 'success', duration: 1800 });
+          } catch (e) {
+            showError('Invalid regular expression search pattern.');
+          }
+        }
+      });
+      syncActiveTab();
+    }
+
+    $('textInput').addEventListener('input', (e) => {
+      state.text = e.target.value;
+      analyzeText();
+    });
+
+    $('diffInput').addEventListener('input', (e) => {
+      state.diffText = e.target.value;
+      renderDiff(state.text, state.diffText);
+    });
+
+    buildTabsBar(); buildToolbar(); analyzeText();
+    if (slugBasedControls && activeRoute.id !== 'analyzer') { try { document.querySelector(".metrics-grid").style.display = 'none'; } catch (e) { } };
+  </script>
+</body>
+
+</html>

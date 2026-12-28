@@ -1,0 +1,12 @@
+{
+  "title": "ENV Validator (Env / Config Validator & Formatter)",
+  "description": "Validate .env files for syntax errors, unquoted values, duplicate keys, and missing configuration entries.",
+  "keywords": [
+    "env validator",
+    "env validator online",
+    "env utility",
+    "bundle: env-validator,json-validator",
+    "yaml support"
+  ],
+  "emoji_icon": "⚙"
+}

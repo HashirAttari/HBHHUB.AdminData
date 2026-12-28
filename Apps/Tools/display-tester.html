@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Full Page Display Tester</title>
+<link rel="stylesheet" href="./theme.css">
+<script src="./dist/uilib.js"></script>
+<script src="./dist/auto-ls.js"></script>
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 system-ui,-apple-system,sans-serif;overflow-x:hidden}
+
+  .app{width:min(100% - 24px,1380px);margin:0 auto;padding:24px 0}
+  .head{margin:0 0 20px}
+  .eyebrow{color:hsl(var(--primary));font-size:.75rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase;margin:0}
+  .head h1{font-size:clamp(1.6rem,3.4vw,2.2rem);line-height:1.15;margin:4px 0}
+  .head p{color:hsl(var(--muted-foreground));margin:4px 0 0;font-size:.92rem}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}
+  .card{min-width:0;background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));border-radius:var(--radius);padding:20px;box-shadow:0 6px 24px hsl(var(--foreground)/.035)}
+  .card-title{font-size:1rem;font-weight:700;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid hsl(var(--border))}
+
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .field{min-width:0;margin:0}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid hsl(var(--border))}
+  .actions>*{flex:1 1 130px;min-width:0}
+
+  .top-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:10px 12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border))}
+  .badge-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .menu-slot{min-width:170px}
+
+  .field [role="radiogroup"],
+  .field .uilib-radio-group,
+  .field .radio-group{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important}
+
+  .display-canvas{border-radius:var(--radius);border:1px solid hsl(var(--border));padding:18px;transition:background .15s ease,color .15s ease;overflow:hidden}
+  .canvas-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid currentColor;opacity:.9}
+  .canvas-title{font-weight:750;font-size:1rem;overflow-wrap:anywhere}
+  .canvas-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+  .sw-box{padding:12px;border-radius:var(--radius);border:1px solid currentColor;font-size:.82rem;overflow-wrap:anywhere}
+  .sw-box span{display:block;font-size:.7rem;text-transform:uppercase;opacity:.75;margin-bottom:3px}
+  .sw-box strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86rem}
+
+  .kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kv{padding:12px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));min-width:0}
+  .kv-label{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:hsl(var(--muted-foreground));margin-bottom:4px}
+  .kv-val{font-size:.88rem;font-weight:650;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+
+  .crud-list{display:flex;flex-direction:column;gap:10px}
+  .acc-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-right:4px}
+  .acc-title{min-width:0;flex:1;font-weight:600;font-size:.86rem;overflow-wrap:anywhere}
+  .acc-del{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;padding:3px 8px;font-size:.74rem;font-weight:600;border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));cursor:pointer}
+  .acc-del:hover{background:hsl(var(--primary) / 0.1);border-color:hsl(var(--primary));color:hsl(var(--primary))}
+
+  .acc-body{display:flex;flex-direction:column;gap:10px;padding-top:4px;font-size:.84rem}
+  .acc-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .acc-cell{padding:8px 10px;border-radius:var(--radius);background:hsl(var(--background));border:1px solid hsl(var(--border));min-width:0}
+  .acc-cell span{display:block;font-size:.7rem;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+  .acc-cell strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+
+  .pure-panel{position:fixed;inset:0;z-index:9999;display:none;width:100vw;height:100vh;margin:0;padding:0;overflow:hidden;user-select:none;touch-action:manipulation;cursor:pointer}
+  .pure-panel.active{display:block}
+  .edge-hairline{position:fixed;inset:0;pointer-events:none;border:2px solid rgba(128,128,128,.35)}
+
+  @media(max-width:960px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+  }
+  @media(max-width:560px){
+    .app{width:min(100% - 16px,1380px);padding:16px 0}
+    .card{padding:14px}
+    .kv-grid,.acc-meta{grid-template-columns:minmax(0,1fr)}
+    .menu-slot{width:100%}
+  }
+</style>
+</head>
+<body>
+<main class="app" id="mainShell">
+  <header class="head">
+    <p class="eyebrow">Display &amp; Surface Inspector</p>
+    <h1>Full Page Display Tester</h1>
+    <p>Test full-screen display mode, solid and gradient surface colors, contrast ratios, and live screen hardware metrics.</p>
+  </header>
+
+  <div class="layout">
+    <section class="card">
+      <h2 class="card-title">Display Settings</h2>
+      <div id="alertMount" class="field"></div>
+      <div id="controlsMount"></div>
+      <div class="actions" id="leftActionsMount"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">Live Canvas &amp; Presets</h2>
+      <div class="top-bar">
+        <div id="badgesMount" class="badge-row"></div>
+        <div id="menuMount" class="menu-slot"></div>
+      </div>
+      <div id="tabsMount"></div>
+      <div class="actions" id="rightActionsMount"></div>
+    </section>
+  </div>
+</main>
+
+<div id="purePanel" class="pure-panel" aria-hidden="true"><div class="edge-hairline"></div></div>
+
+<script>
+  UILib.init();
+
+  const CYCLE_COLORS = ['#ffffff', '#000000', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff'];
+  const PRESETS = [
+    { id: 'disp_1', name: 'Pure White Calibration', bg: '#ffffff', bg2: '#e5e7eb', fg: '#111111', mode: 'solid' },
+    { id: 'disp_2', name: 'OLED True Black', bg: '#000000', bg2: '#1e1b4b', fg: '#f4f4f5', mode: 'solid' },
+    { id: 'disp_3', name: 'Sunset Gradient', bg: '#f97316', bg2: '#7c3aed', fg: '#ffffff', mode: 'gradient' },
+    { id: 'disp_4', name: 'Oceanic Gradient', bg: '#0f172a', bg2: '#0284c7', fg: '#f8fafc', mode: 'gradient' }
+  ];
+  const PRESETS_KEY = 'display_tester_presets_v1';
+  const presetsLS = createStorage(PRESETS_KEY, PRESETS, (next) => {
+    state.presets = Array.isArray(next) ? next.map((p) => ({ ...p })) : PRESETS.map((p) => ({ ...p }));
+    if (mounts.presets) renderPresetsAccordion();
+  });
+  const DEFAULTS = () => ({
+    name: 'Studio Canvas',
+    mode: 'solid',
+    bg: '#ffffff',
+    bg2: '#3b82f6',
+    fg: '#111111',
+    cycleIdx: 0,
+    pureActive: false,
+    // presets: PRESETS.map((p) => ({ ...p })),
+    presets: presetsLS.value.map((p) => ({ ...p })),
+  });
+
+  let state = DEFAULTS();
+  const mounts = {};
+
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function hexToRgb(hex) {
+    const clean = String(hex || '').replace('#', '').trim();
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return { r: 17, g: 24, b: 39 };
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16)
+    };
+  }
+
+  function relLum({ r, g, b }) {
+    const ch = [r, g, b].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+
+  function contrastRatio(bgHex, fgHex) {
+    const l1 = relLum(hexToRgb(bgHex));
+    const l2 = relLum(hexToRgb(fgHex));
+    const lighter = Math.max(l1, l2);
+    const darker = Math.min(l1, l2);
+    return ((lighter + 0.05) / (darker + 0.05)).toFixed(2);
+  }
+
+  function surfaceStyle(bg, bg2, fg, mode) {
+    if (mode === 'gradient') {
+      return `background:linear-gradient(135deg,${bg} 0%,${bg2} 100%);color:${fg};`;
+    }
+    return `background:${bg};color:${fg};`;
+  }
+
+  function setAlert(title, message, type = 'info') {
+    const slot = document.getElementById('alertMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    if (message) UILib.createAlert(slot, { title, message, type });
+  }
+
+  function renderBadges(cr) {
+    const slot = document.getElementById('badgesMount');
+    if (!slot) return;
+    slot.innerHTML = '';
+    const num = Number(cr);
+    const badgeVariant = num >= 4.5 ? 'success' : num >= 3 ? 'primary' : 'danger';
+    UILib.createBadge(slot, { text: `Contrast ${cr}:1`, variant: badgeVariant });
+    UILib.createBadge(slot, { text: state.mode === 'gradient' ? 'Gradient' : 'Solid', variant: 'primary' });
+  }
+
+  function syncPurePanel() {
+    const panel = document.getElementById('purePanel');
+    const shell = document.getElementById('mainShell');
+    if (!panel) return;
+    panel.classList.toggle('active', Boolean(state.pureActive));
+    panel.setAttribute('aria-hidden', state.pureActive ? 'false' : 'true');
+    if (shell) shell.style.display = state.pureActive ? 'none' : '';
+    if (state.pureActive) {
+      panel.setAttribute('style', `${surfaceStyle(state.bg, state.bg2, state.fg, state.mode)}position:fixed;inset:0;z-index:9999;width:100vw;height:100vh;margin:0;padding:0;overflow:hidden;user-select:none;touch-action:manipulation;cursor:pointer;display:block;`);
+    } else {
+      panel.setAttribute('style', '');
+    }
+  }
+
+  function renderColorPickersSlot() {
+    const host = mounts.colorSlot;
+    if (!host) return;
+    host.innerHTML = '';
+
+    const bgSlot = document.createElement('div');
+    bgSlot.className = 'field';
+    UILib.createColorPicker(bgSlot, {
+      label: state.mode === 'gradient' ? 'Gradient Start Color' : 'Background Color',
+      value: state.bg,
+      format: 'HEX',
+      onChange: (val) => { if (val) { state.bg = val; renderPreview(); } }
+    });
+    host.append(bgSlot);
+
+    if (state.mode === 'gradient') {
+      const bg2Slot = document.createElement('div');
+      bg2Slot.className = 'field';
+      UILib.createColorPicker(bg2Slot, {
+        label: 'Gradient End Color',
+        value: state.bg2,
+        format: 'HEX',
+        onChange: (val) => { if (val) { state.bg2 = val; renderPreview(); } }
+      });
+      host.append(bg2Slot);
+    }
+
+    const fgSlot = document.createElement('div');
+    fgSlot.className = 'field';
+    UILib.createColorPicker(fgSlot, {
+      label: 'Text / Foreground Color',
+      value: state.fg,
+      format: 'HEX',
+      onChange: (val) => { if (val) { state.fg = val; renderPreview(); } }
+    });
+    host.append(fgSlot);
+  }
+
+  function renderCanvasTab() {
+    const host = mounts.canvas;
+    if (!host) return;
+    host.innerHTML = '';
+
+    const cr = contrastRatio(state.bg, state.fg);
+    const box = document.createElement('div');
+    box.className = 'display-canvas';
+    box.setAttribute('style', surfaceStyle(state.bg, state.bg2, state.fg, state.mode));
+    const colorDesc = state.mode === 'gradient'
+      ? `${state.bg.toUpperCase()} → ${state.bg2.toUpperCase()}`
+      : state.bg.toUpperCase();
+
+    box.innerHTML = `
+      <div class="canvas-top">
+        <span class="canvas-title">${esc(state.name || 'Display Surface')}</span>
+        <span>${esc(colorDesc)}</span>
+      </div>
+      <div class="canvas-grid">
+        <div class="sw-box"><span>${state.mode === 'gradient' ? 'Start Color' : 'Background'}</span><strong>${esc(state.bg.toUpperCase())}</strong></div>
+        ${state.mode === 'gradient' ? `<div class="sw-box"><span>End Color</span><strong>${esc(state.bg2.toUpperCase())}</strong></div>` : ''}
+        <div class="sw-box"><span>Text Color</span><strong>${esc(state.fg.toUpperCase())}</strong></div>
+        <div class="sw-box"><span>Contrast</span><strong>${cr}:1 (${Number(cr) >= 4.5 ? 'AA Pass' : 'Low'})</strong></div>
+      </div>
+    `;
+    host.append(box);
+
+    const rows = [
+      ['Viewport Size', `${window.innerWidth} × ${window.innerHeight} px`],
+      ['Screen Hardware', `${window.screen?.width || 0} × ${window.screen?.height || 0} px`],
+      ['Pixel Ratio (DPR)', `${window.devicePixelRatio || 1}x`],
+      ['Surface Mode', state.mode === 'gradient' ? 'Gradient (2 BG + Text)' : 'Solid (1 BG + Text)'],
+      ['Text Color', state.fg.toUpperCase()],
+      ['Contrast Ratio', `${cr}:1`]
+    ];
+
+    const grid = document.createElement('div');
+    grid.className = 'kv-grid';
+    grid.innerHTML = rows.map(([k, v]) => `<div class="kv"><div class="kv-label">${esc(k)}</div><div class="kv-val">${esc(v)}</div></div>`).join('');
+    host.append(grid);
+  }
+
+  function renderPresetsAccordion() {
+    const host = mounts.presets;
+    if (!host) return;
+    host.innerHTML = '';
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'crud-list';
+    host.append(listWrap);
+
+    const headerNodes = [];
+    const syncHeaders = () => {
+      state.presets.forEach((p, idx) => {
+        if (headerNodes[idx]) {
+          headerNodes[idx].textContent = `#${idx + 1}: ${(p.name || 'Preset').trim()} (${p.mode})`;
+        }
+      });
+    };
+
+    const accItems = state.presets.map((p, idx) => {
+      const hdr = document.createElement('div');
+      hdr.className = 'acc-hdr';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'acc-title';
+      lbl.textContent = `#${idx + 1}: ${(p.name || 'Preset').trim()} (${p.mode})`;
+      headerNodes[idx] = lbl;
+
+      const delBtn = document.createElement('span');
+      delBtn.className = 'acc-del';
+      delBtn.textContent = 'Remove';
+      delBtn.setAttribute('role', 'button');
+      delBtn.setAttribute('tabindex', '0');
+      const onRemove = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        presetsLS.set(state.presets.filter((_, i) => i !== idx));
+        UILib.toast({ title: 'Removed', message: 'Preset deleted.', type: 'info', duration: 1800 });
+      };
+      delBtn.addEventListener('click', onRemove);
+      delBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') onRemove(e);
+      });
+
+      hdr.append(lbl, delBtn);
+
+      const body = document.createElement('div');
+      body.className = 'acc-body';
+      body.innerHTML = `
+        <div class="acc-meta">
+          <div class="acc-cell"><span>Primary / Text</span><strong>${esc(p.bg.toUpperCase())} · ${esc(p.fg.toUpperCase())}</strong></div>
+          <div class="acc-cell"><span>Secondary / Mode</span><strong>${esc(p.mode === 'gradient' ? p.bg2.toUpperCase() : 'Solid')}</strong></div>
+        </div>
+      `;
+
+      const applyBar = document.createElement('div');
+      UILib.createButton(applyBar, {
+        label: 'Apply Preset',
+        variant: 'outline',
+        onClick: () => {
+          state.name = p.name;
+          state.bg = p.bg;
+          state.bg2 = p.bg2 || '#3b82f6';
+          state.fg = p.fg || '#111111';
+          state.mode = p.mode;
+          buildControls();
+          buildMenu();
+          renderPreview();
+          UILib.toast({ title: 'Applied', message: p.name, type: 'success', duration: 1800 });
+        }
+      });
+      body.append(applyBar);
+
+      return { title: hdr, content: body };
+    });
+
+    UILib.createAccordion(listWrap, accItems);
+    syncHeaders();
+  }
+
+  function renderPreview() {
+    const cr = contrastRatio(state.bg, state.fg);
+    renderBadges(cr);
+    if (Number(cr) < 3) {
+      setAlert('Low Contrast', `Contrast is ${cr}:1; text may be hard to read against this background.`, 'warning');
+    } else {
+      setAlert('', '');
+    }
+    renderCanvasTab();
+    syncPurePanel();
+  }
+
+  function buildControls() {
+    const host = document.getElementById('controlsMount');
+    host.innerHTML = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'stack';
+    host.append(wrap);
+
+    const nameSlot = document.createElement('div'); nameSlot.className = 'field'; wrap.append(nameSlot);
+    UILib.createInput(nameSlot, {
+      label: 'Display Test Label',
+      type: 'text',
+      placeholder: 'e.g. Backlight Uniformity Check',
+      value: state.name,
+      onChange: (v) => { state.name = v ?? ''; renderPreview(); }
+    });
+
+    const modeSlot = document.createElement('div'); modeSlot.className = 'field'; wrap.append(modeSlot);
+    UILib.createRadioGroup(modeSlot, {
+      label: 'Surface Fill Mode',
+      options: [
+        { label: 'Solid', value: 'solid' },
+        { label: 'Gradient', value: 'gradient' }
+      ],
+      value: state.mode,
+      onChange: (val) => {
+        if (!val || val === state.mode) return;
+        state.mode = val;
+        renderColorPickersSlot();
+        buildMenu();
+        renderPreview();
+      }
+    });
+
+    mounts.colorSlot = document.createElement('div');
+    mounts.colorSlot.className = 'stack';
+    wrap.append(mounts.colorSlot);
+    renderColorPickersSlot();
+  }
+
+  function buildTabs() {
+    const host = document.getElementById('tabsMount');
+    host.innerHTML = '';
+
+    mounts.canvas = document.createElement('div');
+    mounts.canvas.className = 'stack';
+
+    mounts.presets = document.createElement('div');
+    mounts.presets.className = 'stack';
+
+    UILib.createTabs(host, {
+      tabs: [
+        { title: 'Display Canvas', content: mounts.canvas },
+        { title: 'Saved Presets', content: mounts.presets }
+      ]
+    });
+
+    renderPresetsAccordion();
+  }
+
+  function buildMenu() {
+    const slot = document.getElementById('menuMount');
+    slot.innerHTML = '';
+
+    const options = state.mode === 'gradient'
+      ? [
+          { label: 'Swap Gradient Colors', value: 'swap_grad' },
+          { label: 'Swap BG & Text Color', value: 'swap_fg' },
+          { label: 'Export JSON Config', value: 'json' },
+          { label: 'Restore Default Presets', value: 'presets' }
+        ]
+      : [
+          { label: 'Swap BG & Text Color', value: 'swap_fg' },
+          { label: 'Export JSON Config', value: 'json' },
+          { label: 'Restore Default Presets', value: 'presets' }
+        ];
+
+    UILib.createSelect(slot, {
+      label: /* 'Quick Actions'*/'',
+      value: '',
+      placeholder: 'Choose action…',
+      showClear: false,
+      options,
+      onChange: (val) => {
+        if (!val) return;
+        if (val === 'swap_grad') {
+          const tmp = state.bg;
+          state.bg = state.bg2;
+          state.bg2 = tmp;
+          renderColorPickersSlot();
+          renderPreview();
+          UILib.toast({ title: 'Swapped', message: 'Gradient start and end colors swapped.', type: 'info', duration: 1800 });
+        } else if (val === 'swap_fg') {
+          const tmp = state.bg;
+          state.bg = state.fg;
+          state.fg = tmp;
+          renderColorPickersSlot();
+          renderPreview();
+          UILib.toast({ title: 'Swapped', message: 'Background and text color swapped.', type: 'info', duration: 1800 });
+        } else if (val === 'presets') {
+          presetsLS.remove();
+          UILib.toast({ title: 'Restored', message: 'Default display presets loaded.', type: 'success', duration: 1800 });
+        } else if (val === 'json') {
+          UILib.promptDownload({
+            title: 'Export Display Preset',
+            defaultName: 'display_test.json',
+            onConfirm: (fname) => {
+              const name = (fname || 'display_test.json').trim();
+              const data = {
+                name: state.name,
+                mode: state.mode,
+                background: state.bg,
+                gradientEnd: state.bg2,
+                textColor: state.fg,
+                contrastRatio: contrastRatio(state.bg, state.fg)
+              };
+              const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = name;
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 800);
+              UILib.toast({ title: 'Exported', message: name, type: 'success', duration: 2000 });
+            }
+          });
+        }
+        buildMenu();
+      }
+    });
+  }
+
+  function enterPurePanel() {
+    state.pureActive = true;
+    state.cycleIdx = Math.max(0, CYCLE_COLORS.indexOf(state.bg.toLowerCase()));
+    syncPurePanel();
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  function exitPurePanel() {
+    state.pureActive = false;
+    syncPurePanel();
+    buildControls();
+    buildMenu();
+    renderPreview();
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }
+
+  function cyclePureColor() {
+    state.cycleIdx = (state.cycleIdx + 1) % CYCLE_COLORS.length;
+    state.bg = CYCLE_COLORS[state.cycleIdx];
+    if (state.mode === 'gradient') {
+      state.bg2 = CYCLE_COLORS[(state.cycleIdx + 2) % CYCLE_COLORS.length];
+    }
+    syncPurePanel();
+  }
+
+  function savePreset() {
+    presetsLS.set([{
+      id: 'disp_' + Date.now(),
+      name: (state.name || '').trim() || `Custom (${state.bg})`,
+      bg: state.bg,
+      bg2: state.bg2,
+      fg: state.fg,
+      mode: state.mode
+    }, ...state.presets]);
+    UILib.toast({ title: 'Saved', message: 'Added to Saved Presets.', type: 'success', duration: 2000 });
+  }
+
+  function resetAll() {
+    UILib.modal({
+      title: 'Reset Display Tester',
+      message: 'Restore default colors, mode, and display presets?',
+      confirmText: 'Reset',
+      cancelText: 'Cancel',
+      onConfirm: () => {
+        presetsLS.remove();
+        state = DEFAULTS();
+        buildControls();
+        buildTabs();
+        buildMenu();
+        renderPreview();
+        UILib.toast({ title: 'Reset', message: 'Defaults restored.', type: 'info', duration: 2000 });
+      }
+    });
+  }
+
+  buildControls();
+  buildTabs();
+  buildMenu();
+
+  const leftActions = document.getElementById('leftActionsMount');
+  UILib.createButton(leftActions, { label: 'Fullscreen Test', variant: 'primary', onClick: enterPurePanel });
+  UILib.createButton(leftActions, { label: 'Reset', variant: 'outline', onClick: resetAll });
+
+  const rightActions = document.getElementById('rightActionsMount');
+  UILib.createButton(rightActions, { label: 'Save Preset', variant: 'secondary', onClick: savePreset });
+
+  const purePanel = document.getElementById('purePanel');
+  const activePurePointers = new Set();
+  let holdTimer = null;
+  let holdTriggered = false;
+
+  purePanel.addEventListener('pointerdown', (e) => {
+    if (!state.pureActive) return;
+    activePurePointers.add(e.pointerId);
+    holdTriggered = false;
+    if (activePurePointers.size >= 2) {
+      clearTimeout(holdTimer);
+      exitPurePanel();
+      return;
+    }
+    holdTimer = setTimeout(() => {
+      if (state.pureActive && activePurePointers.size === 1) {
+        holdTriggered = true;
+        exitPurePanel();
+      }
+    }, 650);
+  });
+
+  purePanel.addEventListener('pointerup', (e) => {
+    if (!state.pureActive) return;
+    activePurePointers.delete(e.pointerId);
+    clearTimeout(holdTimer);
+    if (!holdTriggered && activePurePointers.size === 0) {
+      cyclePureColor();
+    }
+    holdTriggered = false;
+  });
+
+  purePanel.addEventListener('pointercancel', (e) => {
+    activePurePointers.delete(e.pointerId);
+    clearTimeout(holdTimer);
+    holdTriggered = false;
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!state.pureActive) return;
+    if (e.key === 'Escape') exitPurePanel();
+    else if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') cyclePureColor();
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && state.pureActive) {
+      activePurePointers.clear();
+      clearTimeout(holdTimer);
+      state.pureActive = false;
+      syncPurePanel();
+      buildControls();
+      buildMenu();
+      renderPreview();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (mounts.canvas) renderCanvasTab();
+    if (state.pureActive) syncPurePanel();
+  });
+
+  renderPreview();
+</script>
+</body>
+</html>
+

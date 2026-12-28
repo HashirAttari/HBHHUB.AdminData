@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Formatter & Minifier</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .app-header {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--card));
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      justify-content: center;
+    }
+
+    .header-inner {
+      width: 100%;
+      max-width: 1440px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .header-actions>* {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      align-items: end;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      flex: 1;
+    }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        justify-content: center;
+      }
+    }
+
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 480px;
+    }
+
+    .pane-header {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .pane-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .pane-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .editor-surface {
+      flex: 1;
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: hsl(var(--foreground));
+      background: hsl(var(--background) / 0.4);
+      outline: none;
+      overflow: auto;
+      white-space: pre;
+      tab-size: 2;
+      min-height: 310px;
+      max-height: 700px;
+    }
+
+    .editor-surface.wrap-lines {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .editor-surface:empty::before {
+      content: attr(data-placeholder);
+      color: hsl(var(--muted-foreground));
+      pointer-events: none;
+    }
+
+    .pane-footer {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      font-size: 0.78rem;
+      color: hsl(var(--muted-foreground));
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .drop-wrap {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+
+    .metrics-grid {
+      padding: 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .stat-box {
+      background: hsl(var(--muted) / 0.35);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+    }
+
+    .stat-sub {
+      font-size: 0.75rem;
+      color: hsl(var(--muted-foreground));
+    }
+
+    #alertBox:empty {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Code Formatter & Minifier</h1>
+        <span id="langBadge"></span>
+      </div>
+      <div class="header-actions" id="headerControls"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="alertBox"></div>
+    <section class="toolbar-card" id="settingsControls"></section>
+    <section class="toolbar-card" id="settingsControls1"></section>
+    <section class="toolbar-card" id="settingsControls2"></section>
+
+    <section class="workspace">
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Source Input</span>
+            <span id="inputBadge"></span>
+          </div>
+          <div class="pane-actions" id="inputActions"></div>
+        </div>
+        <div class="drop-wrap" id="dropzoneContainer"></div>
+        <div id="sourceEditor" class="editor-surface" contenteditable="true" spellcheck="false"
+          data-placeholder="Paste or drop XML, YAML, HTML, CSS, JS, JSON, or SQL code here..."></div>
+        <div class="pane-footer">
+          <span id="sourceStats">0 B · 0 chars · 0 lines</span>
+          <span id="detectHint">Auto-detection ready</span>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span id="outputTitle">Formatted Output</span>
+            <span id="outputBadge"></span>
+          </div>
+          <div class="pane-actions" id="outputActions"></div>
+        </div>
+        <div id="outputTabsContainer" style="display:flex;flex-direction:column;flex:1;"></div>
+        <div class="pane-footer">
+          <span id="outputStats">0 B · 0 chars · 0 lines</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLES = {
+      json: `{"service":"edge-gateway","version":"2.4.1","active":true,"routes":[{"path":"/api/v1/users","methods":["GET","POST"],"cacheTTL":120},{"path":"/api/v1/metrics","methods":["GET"],"cacheTTL":30}]}`,
+      xml: `<catalog><book id="bk101"><author>Gambardella, Matthew</author><title>XML Developer's Guide</title><genre>Computer</genre><price>44.95</price></book><book id="bk102"><author>Ralls, Kim</author><title>Midnight Rain</title><genre>Fantasy</genre><price>5.95</price></book></catalog>`,
+      yaml: `service:\n  name: analytics-worker\n  replicas: 3\n  env:\n    - name: NODE_ENV\n      value: production\n    - name: LOG_LEVEL\n      value: info\n  ports:\n    - 8080\n    - 9090`,
+      html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Card</title></head><body><main class="card"><h2>Welcome</h2><p>Clean markup formatter &amp; minifier.</p><button class="btn">Continue</button></main></body></html>`,
+      css: `.card { display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.75rem; } .card h2 { font-size: 1.25rem; font-weight: 700; margin: 0; }`,
+      js: `function calculateTotals(items, taxRate = 0.08) { const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0); const tax = Number((subtotal * taxRate).toFixed(2)); return { subtotal, tax, total: subtotal + tax }; }`,
+      sql: `select u.id, u.email, count(o.id) as total_orders, sum(o.amount) as revenue from users u left join orders o on o.user_id = u.id where u.status = 'active' group by u.id, u.email having count(o.id) > 2 order by revenue desc;`
+    };
+
+    const EXT_MAP = { json: 'json', xml: 'xml', yaml: 'yaml', html: 'html', css: 'css', js: 'js', sql: 'sql' };
+    const ROUTE_CONFIG = {
+      'code-formatter': { operation: 'beautify', title: 'Code Formatter', lockOperation: true },
+      'code-minifier': { operation: 'minify', title: 'Code Minifier', lockOperation: true },
+      'json-formatter': { lang: 'json', operation: 'beautify', title: 'JSON Formatter', lockLang: true, lockOperation: true },
+      'json-minifier': { lang: 'json', operation: 'minify', title: 'JSON Minifier', lockLang: true, lockOperation: true },
+      'xml-formatter': { lang: 'xml', operation: 'beautify', title: 'XML Formatter', lockLang: true, lockOperation: true },
+      'xml-minifier': { lang: 'xml', operation: 'minify', title: 'XML Minifier', lockLang: true, lockOperation: true },
+      'css-formatter': { lang: 'css', operation: 'beautify', title: 'CSS Formatter', lockLang: true, lockOperation: true },
+      'css-minifier': { lang: 'css', operation: 'minify', title: 'CSS Minifier', lockLang: true, lockOperation: true },
+    };
+
+    const requestedSlug = '{{params._slug}}';
+    const activeRoute = ROUTE_CONFIG[requestedSlug] || null;
+    const initialLang = activeRoute?.lang || 'json';
+    const initialOperation = activeRoute?.operation || 'beautify';
+
+    const state = {
+      lang: initialLang,
+      operation: initialOperation, // 'beautify' | 'minify'
+      indentSize: 2,
+      useTabs: false,
+      stripComments: true,
+      sortKeys: false,
+      wrapLines: false,
+      outputText: '',
+    };
+    const $ = id => document.getElementById(id);
+
+    const rawOutputEl = document.createElement('div');
+    rawOutputEl.className = 'editor-surface';
+    rawOutputEl.setAttribute('data-placeholder', 'Processed output will appear here...');
+
+    const metricsEl = document.createElement('div');
+
+    function showError(msg) {
+      const box = $('alertBox');
+      box.innerHTML = '';
+      if (!msg) return;
+      UILib.createAlert(box, { title: 'Syntax / Formatting Issue', message: msg, type: 'danger' });
+    }
+
+    function getIndentUnit() {
+      return state.useTabs ? '\t' : ' '.repeat(state.indentSize);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1048576) return `${(bytes / 1024).toFixed(2)} KB`;
+      return `${(bytes / 1048576).toFixed(2)} MB`;
+    }
+
+    function detectLanguage(code) {
+      const t = code.trim();
+      if (!t) return null;
+      if ((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[') && t.endsWith(']'))) {
+        try { JSON.parse(t); return 'json'; } catch (_) { }
+      }
+      if (/^<!doctype\s+html/i.test(t) || /<(html|head|body|div|span|section|main|script|style)\b/i.test(t)) return 'html';
+      if (t.startsWith('<?xml') || (/^<([a-zA-Z_][\w.-]*)[^>]*>[\s\S]*<\/\1>\s*$/.test(t) && !/<html/i.test(t))) return 'xml';
+      if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|WITH|DROP)\b/i.test(t)) return 'sql';
+      if (/\b(function|const|let|var|import|export|async|await|=>)\b/.test(t) && /[;{}]/.test(t)) return 'js';
+      if (/^[.#@a-zA-Z0-9_-][^{};]*\{[^{}]*:[^;]+;/.test(t)) return 'css';
+      if (/^[\w.-]+\s*:\s*/m.test(t) && !/[{};]/.test(t)) return 'yaml';
+      return null;
+    }
+
+    // --- JSON ---
+    function sortJsonDeep(val) {
+      if (Array.isArray(val)) return val.map(sortJsonDeep);
+      if (val && typeof val === 'object') {
+        return Object.keys(val).sort().reduce((acc, k) => {
+          acc[k] = sortJsonDeep(val[k]);
+          return acc;
+        }, {});
+      }
+      return val;
+    }
+
+    function processJSON(src) {
+      let obj = JSON.parse(src);
+      if (state.sortKeys) obj = sortJsonDeep(obj);
+      return state.operation === 'minify' ? JSON.stringify(obj) : JSON.stringify(obj, null, getIndentUnit());
+    }
+
+    // --- XML & HTML ---
+    function processMarkup(src, isXml) {
+      let cleaned = src.trim();
+      if (state.stripComments) cleaned = cleaned.replace(/<!--[\s\S]*?-->/g, '');
+      if (isXml) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(cleaned, 'application/xml');
+        const err = doc.querySelector('parsererror');
+        if (err) throw new Error(err.textContent.split('\n')[0] || 'Invalid XML structure.');
+      }
+      if (state.operation === 'minify') {
+        return cleaned
+          .replace(/>\s+</g, '><')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+      }
+      const indent = getIndentUnit();
+      const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr', '!doctype']);
+      const tokens = cleaned.replace(/>\s+</g, '><').replace(/(<[^>]+>)/g, '\n$1\n').split('\n').map(s => s.trim()).filter(Boolean);
+      let depth = 0;
+      const lines = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        const next = tokens[i + 1];
+        const afterNext = tokens[i + 2];
+        if (/^<\//.test(tok)) {
+          depth = Math.max(0, depth - 1);
+          lines.push(indent.repeat(depth) + tok);
+        } else if (/^<[^!?/][^>]*[^/]>$/.test(tok)) {
+          const tagMatch = tok.match(/^<([a-zA-Z0-9:-]+)/);
+          const tagName = tagMatch ? tagMatch[1].toLowerCase() : '';
+          if (next && !next.startsWith('<') && afterNext && afterNext.toLowerCase() === `</${tagName}>`) {
+            lines.push(indent.repeat(depth) + tok + next + afterNext);
+            i += 2;
+          } else {
+            lines.push(indent.repeat(depth) + tok);
+            if (!voidTags.has(tagName)) depth++;
+          }
+        } else {
+          lines.push(indent.repeat(depth) + tok);
+        }
+      }
+      return lines.join('\n');
+    }
+
+    // --- YAML ---
+    function parseYamlValue(raw) {
+      const s = raw.trim();
+      if (s === '' || s === 'null' || s === '~') return null;
+      if (s === 'true') return true;
+      if (s === 'false') return false;
+      if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) return s.slice(1, -1);
+      if (!isNaN(Number(s))) return Number(s);
+      return s;
+    }
+
+    function parseSimpleYaml(text) {
+      const rawLines = text.split(/\r?\n/).map(l => l.replace(/\s+#.*$/, '')).filter(l => l.trim() && !l.trim().startsWith('#'));
+      if (!rawLines.length) return {};
+      const root = {};
+      const stack = [{ indent: -1, container: root, lastKey: null, parent: null }];
+
+      for (const line of rawLines) {
+        const indent = line.match(/^ */)[0].length;
+        const trimmed = line.trim();
+        while (stack.length > 1 && indent <= stack[stack.length - 1].indent) stack.pop();
+        let top = stack[stack.length - 1];
+
+        if (trimmed.startsWith('- ')) {
+          const itemStr = trimmed.slice(2).trim();
+          if (!Array.isArray(top.container)) {
+            if (top.parent && top.lastKey) {
+              const arr = [];
+              top.parent[top.lastKey] = arr;
+              top.container = arr;
+            }
+          }
+          if (itemStr.includes(':')) {
+            const idx = itemStr.indexOf(':');
+            const k = itemStr.slice(0, idx).trim();
+            const v = itemStr.slice(idx + 1).trim();
+            const obj = {};
+            obj[k] = v ? parseYamlValue(v) : {};
+            top.container.push(obj);
+            stack.push({ indent, container: obj, lastKey: k, parent: obj });
+          } else {
+            top.container.push(parseYamlValue(itemStr));
+          }
+        } else if (trimmed.includes(':')) {
+          const idx = trimmed.indexOf(':');
+          const k = trimmed.slice(0, idx).trim();
+          const v = trimmed.slice(idx + 1).trim();
+          if (v === '') {
+            const child = {};
+            top.container[k] = child;
+            stack.push({ indent, container: child, lastKey: k, parent: top.container });
+          } else {
+            top.container[k] = parseYamlValue(v);
+            top.lastKey = k;
+          }
+        }
+      }
+      return root;
+    }
+
+    function toYaml(val, level = 0, unit = '  ') {
+      const pad = unit.repeat(level);
+      if (val === null || val === undefined) return 'null';
+      if (typeof val !== 'object') {
+        if (typeof val === 'string' && (/[:#\-\[\]{},&*!|>'"%@`]/.test(val) || val === '')) {
+          return JSON.stringify(val);
+        }
+        return String(val);
+      }
+      if (Array.isArray(val)) {
+        if (!val.length) return '[]';
+        return val.map(item => {
+          if (item && typeof item === 'object' && !Array.isArray(item)) {
+            const keys = state.sortKeys ? Object.keys(item).sort() : Object.keys(item);
+            return keys.map((k, i) => {
+              const prefix = i === 0 ? `${pad}- ` : `${pad}  `;
+              const v = item[k];
+              if (v && typeof v === 'object') return `${prefix}${k}:\n${toYaml(v, level + 2, unit)}`;
+              return `${prefix}${k}: ${toYaml(v, 0, unit)}`;
+            }).join('\n');
+          }
+          return `${pad}- ${toYaml(item, level + 1, unit)}`;
+        }).join('\n');
+      }
+      const keys = state.sortKeys ? Object.keys(val).sort() : Object.keys(val);
+      if (!keys.length) return '{}';
+      return keys.map(k => {
+        const v = val[k];
+        if (v && typeof v === 'object' && Object.keys(v).length > 0) {
+          return `${pad}${k}:\n${toYaml(v, level + 1, unit)}`;
+        }
+        return `${pad}${k}: ${toYaml(v, 0, unit)}`;
+      }).join('\n');
+    }
+
+    function processYAML(src) {
+      let data = parseSimpleYaml(src);
+      if (state.sortKeys) data = sortJsonDeep(data);
+      if (state.operation === 'minify') return JSON.stringify(data);
+      return toYaml(data, 0, ' '.repeat(state.indentSize));
+    }
+
+    // --- CSS ---
+    function processCSS_(src) {
+      let code = src;
+      if (state.stripComments) code = code.replace(/\/\*[\s\S]*?\*\//g, '');
+      if (state.operation === 'minify') {
+        return code
+          .replace(/\s+/g, ' ')
+          .replace(/\s*([{}:;,>+~])\s*/g, '$1')
+          .replace(/;}/g, '}')
+          .trim();
+      }
+      const indent = getIndentUnit();
+      let depth = 0, out = '', inStr = false, strChar = '';
+      const clean = code.replace(/\s+/g, ' ').trim();
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+        if (inStr) {
+          out += ch;
+          if (ch === strChar && clean[i - 1] !== '\\') inStr = false;
+          continue;
+        }
+        if (ch === '"' || ch === "'") { inStr = true; strChar = ch; out += ch; continue; }
+        if (ch === '{') {
+          depth++;
+          out = out.trimEnd() + ' {\n' + indent.repeat(depth);
+        } else if (ch === '}') {
+          depth = Math.max(0, depth - 1);
+          out = out.trimEnd() + '\n' + indent.repeat(depth) + '}\n' + (depth === 0 ? '\n' : '') + indent.repeat(depth);
+        } else if (ch === ';') {
+          out = out.trimEnd() + ';\n' + indent.repeat(depth);
+        } else if (ch === ':') {
+          out = out.trimEnd() + ': ';
+        } else {
+          if (out.endsWith('\n' + indent.repeat(depth)) && ch === ' ') continue;
+          out += ch;
+        }
+      }
+      return out.replace(/\n{3,}/g, '\n\n').trim();
+    }
+    function tokenizeCSS(src) {
+      const tokens = [];
+      let i = 0;
+      const n = src.length;
+
+      while (i < n) {
+        const ch = src[i];
+
+        // Comments
+        if (ch === '/' && src[i + 1] === '*') {
+          const end = src.indexOf('*/', i + 2);
+          const raw = end === -1 ? src.slice(i) : src.slice(i, end + 2);
+          tokens.push({ type: 'comment', value: raw });
+          i += raw.length;
+          continue;
+        }
+
+        // Strings
+        if (ch === '"' || ch === "'") {
+          let j = i + 1;
+          while (j < n) {
+            if (src[j] === '\\') { j += 2; continue; }
+            if (src[j] === ch) { j++; break; }
+            j++;
+          }
+          tokens.push({ type: 'string', value: src.slice(i, j) });
+          i = j;
+          continue;
+        }
+
+        // Parenthesized expressions: var(...), hsl(from ...), :not(...)
+        if (ch === '(') {
+          let depth = 1;
+          let j = i + 1;
+          let q = '';
+          while (j < n && depth > 0) {
+            const c = src[j];
+            if (q) {
+              if (c === '\\') { j += 2; continue; }
+              if (c === q) q = '';
+            } else {
+              if (c === '"' || c === "'") q = c;
+              else if (c === '(') depth++;
+              else if (c === ')') depth--;
+            }
+            j++;
+          }
+          tokens.push({ type: 'paren', value: src.slice(i, j) });
+          i = j;
+          continue;
+        }
+
+        // Punctuation
+        if (ch === '{' || ch === '}' || ch === ';' || ch === ':') {
+          tokens.push({ type: ch, value: ch });
+          i++;
+          continue;
+        }
+
+        // Whitespace
+        if (/\s/.test(ch)) {
+          let j = i + 1;
+          while (j < n && /\s/.test(src[j])) j++;
+          tokens.push({ type: 'ws', value: src.slice(i, j) });
+          i = j;
+          continue;
+        }
+
+        // Word / selector / value chunk
+        let j = i + 1;
+        while (j < n && !/[\s{}();:'"\/]/.test(src[j])) j++;
+        tokens.push({ type: 'word', value: src.slice(i, j) });
+        i = j;
+      }
+
+      return tokens;
+    }
+
+    function normalizeParenValue(parenText, minify) {
+      if (!minify) {
+        return parenText.replace(/,\s*/g, ', ').replace(/\s+/g, ' ');
+      }
+      return parenText
+        .replace(/\s*,\s*/g, ',')
+        .replace(/\s+/g, ' ')
+        .replace(/\(\s+/g, '(')
+        .replace(/\s+\)/g, ')');
+    }
+
+    function isBlockDeclaration(tokens, idx, blockDepth) {
+      if (blockDepth <= 0) return false;
+      // Look ahead for ';' or '}' before any '{'
+      for (let j = idx + 1; j < tokens.length; j++) {
+        const t = tokens[j].type;
+        if (t === '{') return false;
+        if (t === ';' || t === '}') return true;
+      }
+      return false;
+    }
+
+    function processCSS(src) {
+      const tokens = tokenizeCSS(src).filter(t => !(state.stripComments && t.type === 'comment'));
+
+      if (state.operation === 'minify') {
+        let out = '';
+        let blockDepth = 0;
+
+        for (let i = 0; i < tokens.length; i++) {
+          const t = tokens[i];
+          if (t.type === 'comment') {
+            out += t.value;
+          } else if (t.type === '{') {
+            out = out.trimEnd() + '{';
+            blockDepth++;
+          } else if (t.type === '}') {
+            out = out.replace(/;+$/, '').trimEnd() + '}';
+            blockDepth = Math.max(0, blockDepth - 1);
+          } else if (t.type === ';') {
+            out = out.trimEnd() + ';';
+          } else if (t.type === ':') {
+            if (tokens[i + 1]?.type === ':') {
+              out = out.trimEnd() + '::';
+              i++;
+            } else if (isBlockDeclaration(tokens, i, blockDepth)) {
+              out = out.trimEnd() + ':';
+            } else {
+              out = out.trimEnd() + ':';
+            }
+          } else if (t.type === 'paren') {
+            out += normalizeParenValue(t.value, true);
+          } else if (t.type === 'ws') {
+            const prev = tokens[i - 1];
+            const next = tokens[i + 1];
+            if (!prev || !next) continue;
+            if (
+              prev.type === 'word' &&
+              next.type === 'word' &&
+              !/^(and|or|not|only|from|to|in|calc)$/i.test(prev.value)
+            ) {
+              // Keep required space between words like "display" / "none" only if needed
+              if (!out.endsWith(':') && !out.endsWith('{') && !out.endsWith(';')) {
+                out += ' ';
+              }
+            }
+          } else {
+            out += t.value;
+          }
+        }
+
+        return out.replace(/;}/g, '}').trim();
+      }
+
+      const indent = getIndentUnit();
+      let depth = 0;
+      let out = '';
+      let atLineStart = true;
+
+      const append = str => {
+        if (atLineStart && str) {
+          out += indent.repeat(depth);
+          atLineStart = false;
+        }
+        out += str;
+      };
+
+      for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+
+        if (t.type === 'comment') {
+          append(t.value + '\n');
+          atLineStart = true;
+        } else if (t.type === '{') {
+          out = out.replace(/[ \t]+$/, '');
+          append(' {\n');
+          depth++;
+          atLineStart = true;
+        } else if (t.type === '}') {
+          out = out.replace(/[ \t]+$/, '');
+          if (!out.endsWith('\n')) out += '\n';
+          depth = Math.max(0, depth - 1);
+          append('}\n');
+          if (depth === 0) out += '\n';
+          atLineStart = true;
+        } else if (t.type === ';') {
+          out = out.replace(/[ \t]+$/, '');
+          append(';\n');
+          atLineStart = true;
+        } else if (t.type === ':') {
+          if (tokens[i + 1]?.type === ':') {
+            out = out.replace(/[ \t]+$/, '');
+            append('::');
+            i++;
+          } else if (isBlockDeclaration(tokens, i, depth)) {
+            out = out.replace(/[ \t]+$/, '');
+            append(': ');
+          } else {
+            out = out.replace(/[ \t]+$/, '');
+            append(':');
+          }
+        } else if (t.type === 'paren') {
+          append(normalizeParenValue(t.value, false));
+        } else if (t.type === 'ws') {
+          if (atLineStart) continue;
+          const prev = tokens[i - 1];
+          const next = tokens[i + 1];
+          if (!prev || !next) continue;
+          if (prev.type === ':' && isBlockDeclaration(tokens, i - 1, depth)) continue;
+          if (next.type === '{' || next.type === '}' || next.type === ';' || next.type === ':') continue;
+          if (prev.type === ',' || next.type === ',') {
+            if (next.type === ',') out = out.replace(/[ \t]+$/, '');
+            else append(' ');
+            continue;
+          }
+          if (!out.endsWith(' ') && !out.endsWith('\n')) {
+            append(' ');
+          }
+        } else {
+          append(t.value);
+        }
+      }
+
+      return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    // --- JavaScript ---
+    function processJS(src) {
+      let code = src;
+      if (state.stripComments) {
+        code = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+      }
+      if (state.operation === 'minify') {
+        let out = '', inStr = false, strChar = '', prev = '';
+        for (let i = 0; i < code.length; i++) {
+          const ch = code[i];
+          if (inStr) {
+            out += ch;
+            if (ch === strChar && code[i - 1] !== '\\') inStr = false;
+            continue;
+          }
+          if (ch === '"' || ch === "'" || ch === '`') { inStr = true; strChar = ch; out += ch; prev = ch; continue; }
+          if (/\s/.test(ch)) {
+            const next = code[i + 1] || '';
+            if (/[a-zA-Z0-9_$]/.test(prev) && /[a-zA-Z0-9_$]/.test(next)) {
+              if (!out.endsWith(' ')) out += ' ';
+            }
+            continue;
+          }
+          out += ch;
+          prev = ch;
+        }
+        return out.trim();
+      }
+      const indent = getIndentUnit();
+      let depth = 0, out = '', inStr = false, strChar = '', parenDepth = 0;
+      for (let i = 0; i < code.length; i++) {
+        const ch = code[i];
+        if (inStr) {
+          out += ch;
+          if (ch === strChar && code[i - 1] !== '\\') inStr = false;
+          continue;
+        }
+        if (ch === '"' || ch === "'" || ch === '`') { inStr = true; strChar = ch; out += ch; continue; }
+        if (ch === '(') parenDepth++;
+        if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+
+        if (ch === '{') {
+          depth++;
+          out = out.trimEnd() + ' {\n' + indent.repeat(depth);
+        } else if (ch === '}') {
+          depth = Math.max(0, depth - 1);
+          out = out.trimEnd() + '\n' + indent.repeat(depth) + '}';
+          if (code[i + 1] && code[i + 1] !== ';' && code[i + 1] !== ',' && code[i + 1] !== ')') {
+            out += '\n' + indent.repeat(depth);
+          }
+        } else if (ch === ';' && parenDepth === 0) {
+          out = out.trimEnd() + ';\n' + indent.repeat(depth);
+        } else if (/\s/.test(ch)) {
+          if (!out.endsWith(' ') && !out.endsWith('\n') && !out.endsWith(indent)) out += ' ';
+        } else {
+          out += ch;
+        }
+      }
+      return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    // --- SQL ---
+    function processSQL(src) {
+      let code = src;
+      if (state.stripComments) code = code.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      if (state.operation === 'minify') return code.replace(/\s+/g, ' ').trim();
+      const keywords = ['SELECT', 'FROM', 'WHERE', 'LEFT JOIN', 'RIGHT JOIN', 'INNER JOIN', 'JOIN', 'ON', 'GROUP BY', 'HAVING', 'ORDER BY', 'LIMIT', 'INSERT INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE FROM'];
+      let formatted = code.replace(/\s+/g, ' ').trim();
+      keywords.forEach(kw => {
+        const re = new RegExp(`\\b${kw}\\b`, 'gi');
+        formatted = formatted.replace(re, match => `\n${match.toUpperCase()}`);
+      });
+      return formatted.replace(/,\s*/g, `,\n${getIndentUnit()}`).trim();
+    }
+
+    function runTransform() {
+      const src = $('sourceEditor').innerText;
+      const srcBytes = new Blob([src]).size;
+      const srcLines = src ? src.split(/\r?\n/).length : 0;
+      $('sourceStats').textContent = `${formatBytes(srcBytes)} · ${src.length.toLocaleString()} chars · ${srcLines} lines`;
+      showError('');
+
+      if (!src.trim()) {
+        state.outputText = '';
+        rawOutputEl.textContent = '';
+        $('outputStats').textContent = '0 B · 0 chars · 0 lines';
+        $('statusText').textContent = 'Ready';
+        updateMetrics(0, 0, 0, 0);
+        return;
+      }
+
+      try {
+        let out = '';
+        switch (state.lang) {
+          case 'json': out = processJSON(src); break;
+          case 'xml': out = processMarkup(src, true); break;
+          case 'html': out = processMarkup(src, false); break;
+          case 'yaml': out = processYAML(src); break;
+          case 'css': out = processCSS(src); break;
+          case 'js': out = processJS(src); break;
+          case 'sql': out = processSQL(src); break;
+        }
+        state.outputText = out;
+        rawOutputEl.textContent = out;
+        rawOutputEl.classList.toggle('wrap-lines', state.wrapLines);
+        $('sourceEditor').classList.toggle('wrap-lines', state.wrapLines);
+
+        const outBytes = new Blob([out]).size;
+        const outLines = out ? out.split(/\r?\n/).length : 0;
+        $('outputStats').textContent = `${formatBytes(outBytes)} · ${out.length.toLocaleString()} chars · ${outLines} lines`;
+        $('statusText').textContent = `${state.operation === 'minify' ? 'Minified' : 'Formatted'} (${state.lang.toUpperCase()})`;
+        updateMetrics(srcBytes, outBytes, srcLines, outLines);
+      } catch (err) {
+        showError(err.message);
+        $('statusText').textContent = 'Parse / Syntax Error';
+      }
+    }
+
+    function updateMetrics(srcB, outB, srcL, outL) {
+      const diff = outB - srcB;
+      const pct = srcB > 0 ? ((diff / srcB) * 100).toFixed(1) : '0.0';
+      const label = diff <= 0 ? `${Math.abs(pct)}% smaller` : `+${pct}% expanded`;
+      metricsEl.innerHTML = `
+        <div class="metrics-grid">
+          <div class="stat-box">
+            <span class="stat-label">Input Size</span>
+            <span class="stat-val">${formatBytes(srcB)}</span>
+            <span class="stat-sub">${srcL} lines</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Output Size</span>
+            <span class="stat-val">${formatBytes(outB)}</span>
+            <span class="stat-sub">${outL} lines</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Size Delta</span>
+            <span class="stat-val">${diff > 0 ? '+' : ''}${formatBytes(Math.abs(diff))}</span>
+            <span class="stat-sub">${label}</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Active Mode</span>
+            <span class="stat-val">${state.lang.toUpperCase()}</span>
+            <span class="stat-sub">${state.operation === 'minify' ? 'Compact Minify' : `${state.useTabs ? 'Tab' : state.indentSize + '-Space'} Indent`}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function syncBadges() {
+      const upper = state.lang.toUpperCase();
+      $('langBadge').innerHTML = '';
+      UILib.createBadge($('langBadge'), { text: upper, variant: 'primary' });
+
+      $('inputBadge').innerHTML = '';
+      UILib.createBadge($('inputBadge'), { text: `.${EXT_MAP[state.lang]}`, variant: 'primary' });
+
+      $('outputBadge').innerHTML = '';
+      UILib.createBadge($('outputBadge'), {
+        text: state.operation === 'minify' ? 'MINIFIED' : 'BEAUTIFIED',
+        variant: state.operation === 'minify' ? 'danger' : 'success'
+      });
+
+      $('outputTitle').textContent = state.operation === 'minify' ? 'Minified Output' : 'Formatted Output';
+      const h1 = document.querySelector('.brand h1');
+      if (h1) { h1.textContent = activeRoute?.title || (state.operation === 'minify' ? 'Code Minifier' : 'Code Formatter'); }
+    }
+
+    function buildControls() {
+      $('headerControls').innerHTML = '';
+      $('settingsControls').innerHTML = '';
+      $('settingsControls1').innerHTML = '';
+      $('settingsControls2').innerHTML = '';
+      $('inputActions').innerHTML = '';
+      $('outputActions').innerHTML = '';
+      $('dropzoneContainer').innerHTML = '';
+      $('outputTabsContainer').innerHTML = '';
+
+      // Single-row centered header action buttons
+      if (!activeRoute?.lockOperation) UILib.createButton($('headerControls'), {
+        label: state.operation === 'beautify' ? '⚡ Switch to Minify' : '✨ Switch to Format',
+        variant: 'primary',
+        onClick: () => {
+          state.operation = state.operation === 'beautify' ? 'minify' : 'beautify';
+          buildControls();
+          runTransform();
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Load Sample',
+        variant: 'outline',
+        onClick: () => {
+          $('sourceEditor').innerText = SAMPLES[state.lang];
+          runTransform();
+          UILib.toast({ title: 'Sample Loaded', message: `Loaded ${state.lang.toUpperCase()} snippet.`, type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('headerControls'), {
+        label: 'Reset All',
+        variant: 'secondary',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Formatter',
+            message: 'Clear editors and restore default formatting options?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              Object.assign(state, {
+                lang: initialLang, operation: initialOperation, indentSize: 2,
+                useTabs: false, stripComments: true, sortKeys: false,
+                wrapLines: false, outputText: ''
+              });
+              $('sourceEditor').innerText = '';
+              showError('');
+              buildControls();
+              runTransform();
+            }
+          });
+        }
+      });
+
+      // Settings toolbar
+      if (!activeRoute?.lockLang) UILib.createSelect($('settingsControls'), {
+        label: 'Language / Format',
+        options: [
+          { label: 'JSON', value: 'json' },
+          { label: 'XML', value: 'xml' },
+          { label: 'YAML', value: 'yaml' },
+          { label: 'HTML', value: 'html' },
+          { label: 'CSS', value: 'css' },
+          { label: 'JavaScript', value: 'js' },
+          { label: 'SQL', value: 'sql' }
+        ],
+        value: state.lang,
+        searchable: true,
+        showClear: false,
+        onChange: (val) => {
+          if (!val) return;
+          state.lang = val;
+          syncBadges();
+          runTransform();
+        }
+      });
+
+      if (!activeRoute?.lockOperation) UILib.createSelect($('settingsControls'), {
+        label: 'Mode',
+        options: [
+          { label: 'Beautify', value: 'beautify' },
+          { label: 'Minify', value: 'minify' }
+        ],
+        value: state.operation,
+        onChange: (val) => {
+          state.operation = val;
+          syncBadges();
+          runTransform();
+          buildControls();
+        }
+      });
+
+      UILib.createSelect($('settingsControls'), {
+        label: 'Indent Width',
+        options: [
+          { label: '2 Spaces', value: '2' },
+          { label: '4 Spaces', value: '4' },
+          { label: '8 Spaces', value: '8' }
+        ],
+        value: String(state.indentSize),
+        searchable: false,
+        showClear: false,
+        onChange: (val) => { state.indentSize = Number(val) || 2; runTransform(); }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Use Tab Indentation',
+        checked: state.useTabs,
+        onChange: (v) => { state.useTabs = v; runTransform(); }
+      });
+
+      UILib.createSwitch($('settingsControls1'), {
+        label: 'Strip Comments',
+        checked: state.stripComments,
+        onChange: (v) => { state.stripComments = v; runTransform(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'Sort Object Keys (JSON/YAML)',
+        checked: state.sortKeys,
+        onChange: (v) => { state.sortKeys = v; runTransform(); }
+      });
+
+      UILib.createSwitch($('settingsControls2'), {
+        label: 'Word Wrap Lines',
+        checked: state.wrapLines,
+        onChange: (v) => { state.wrapLines = v; runTransform(); }
+      });
+
+      // Input pane actions
+      UILib.createButton($('inputActions'), {
+        label: 'Auto-Detect',
+        variant: 'outline',
+        onClick: () => {
+          const detected = detectLanguage($('sourceEditor').innerText);
+          if (detected) {
+            state.lang = detected;
+            buildControls();
+            runTransform();
+            UILib.toast({ title: 'Language Detected', message: `Switched to ${detected.toUpperCase()}`, type: 'info', duration: 2000 });
+          } else {
+            UILib.toast({ title: 'Unable to Detect', message: 'Select a language manually from the toolbar.', type: 'info', duration: 2200 });
+          }
+        }
+      });
+
+      UILib.createButton($('inputActions'), {
+        label: 'Clear',
+        variant: 'secondary',
+        onClick: () => {
+          $('sourceEditor').innerText = '';
+          showError('');
+          runTransform();
+        }
+      });
+
+      // File Dropzone
+      UILib.createFileDropzone($('dropzoneContainer'), {
+        label: 'Upload Source File',
+        accept: activeRoute?.lockLang ? `.${initialLang},.txt` : '.json,.xml,.yml,.yaml,.html,.htm,.css,.js,.sql,.txt',
+        placeholder: activeRoute?.lockLang
+          ? `Drop .${initialLang} file here`
+          : 'Drop .xml, .yaml, .html, .css, .js, .json, or .sql file here',
+        onChange: (file) => {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const content = String(e.target.result || '');
+            if (!activeRoute?.lockLang) {
+              const ext = file.name.split('.').pop().toLowerCase();
+              if (ext === 'yml' || ext === 'yaml') state.lang = 'yaml';
+              else if (ext === 'htm' || ext === 'html') state.lang = 'html';
+              else if (EXT_MAP[ext]) state.lang = ext;
+              else {
+                const guessed = detectLanguage(content);
+                if (guessed) state.lang = guessed;
+              }
+            }
+            $('sourceEditor').innerText = content;
+            buildControls();
+            runTransform();
+            UILib.toast({ title: 'File Imported', message: `${file.name} loaded.`, type: 'success', duration: 2200 });
+          };
+          reader.readAsText(file);
+        }
+      });
+
+      // Output pane actions
+      UILib.createButton($('outputActions'), {
+        label: 'Use as Input',
+        variant: 'secondary',
+        onClick: () => {
+          if (!state.outputText) return;
+          $('sourceEditor').innerText = state.outputText;
+          runTransform();
+          UILib.toast({ title: 'Promoted', message: 'Output moved to input editor.', type: 'info', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to copy yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          await navigator.clipboard.writeText(state.outputText);
+          UILib.toast({ title: 'Copied', message: 'Output copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+
+      UILib.createButton($('outputActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          if (!state.outputText) {
+            UILib.toast({ title: 'Empty Output', message: 'Nothing to download yet.', type: 'info', duration: 1800 });
+            return;
+          }
+          const ext = EXT_MAP[state.lang] || 'txt';
+          const suffix = state.operation === 'minify' ? '.min' : '';
+          UILib.promptDownload({
+            title: `Download ${state.lang.toUpperCase()} File`,
+            defaultName: `output${suffix}.${ext}`,
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.outputText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || `output${suffix}.${ext}`;
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 2000 });
+            }
+          });
+        }
+      });
+
+      // Output Tabs
+      UILib.createTabs($('outputTabsContainer'), {
+        tabs: [
+          { title: 'Code Output', content: rawOutputEl },
+          { title: 'Size & Stats', content: metricsEl }
+        ]
+      });
+
+      syncBadges();
+    }
+
+    $('sourceEditor').addEventListener('input', runTransform);
+    $('sourceEditor').addEventListener('paste', () => setTimeout(runTransform, 0));
+
+    $('sourceEditor').innerText = SAMPLES[state.lang] || SAMPLES.json;
+    buildControls();
+    runTransform();
+  </script>
+</body>
+
+</html>

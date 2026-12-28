@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TypeForge Studio — JSON to TypeScript & Schema Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+      width: 100vw;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: hsl(var(--card) / 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid hsl(var(--border));
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      width: 100%;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .brand-logo {
+      width: 2.2rem; height: 2.2rem; flex-shrink: 0;
+      border-radius: calc(var(--radius) * 1.2);
+      background: linear-gradient(135deg, hsl(var(--primary)), hsl(262 83% 58%));
+      color: hsl(var(--primary-foreground, 0 0% 100%));
+      display: grid; place-items: center;
+      font-weight: 800; font-family: monospace; font-size: 0.78rem;
+      box-shadow: 0 4px 14px hsl(var(--primary) / 0.25);
+    }
+    .brand-text { min-width: 0; overflow: hidden; }
+    .brand-text h1 { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-text p { margin: 0; font-size: 0.72rem; color: hsl(var(--muted-foreground, var(--foreground) / 0.6)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    @media (max-width: 820px) {
+      .topbar { flex-direction: column; align-items: stretch; }
+      .topbar-controls { width: 100%; display: grid; grid-template-columns: 1fr; }
+      .topbar-controls > div { width: 100% !important; min-width: 100% !important; }
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+
+    .config-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius) * 1.2);
+      padding: 1rem;
+      margin-bottom: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      width: 100%;
+    }
+    .config-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      width: 100%;
+    }
+    .config-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+    }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 1rem;
+      align-items: start;
+      width: 100%;
+    }
+    @media (max-width: 1100px) {
+      .studio-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius) * 1.3);
+      padding: 1rem;
+      box-shadow: 0 2px 10px hsl(var(--foreground) / 0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin: 0;
+    }
+    .muted { font-size: 0.74rem; color: hsl(var(--muted-foreground, var(--foreground) / 0.6)); }
+
+    .payload-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: hsl(var(--foreground));
+      margin-bottom: 0.35rem;
+    }
+    .payload-textarea {
+      width: 100%;
+      min-height: 12rem;
+      padding: 0.75rem 0.85rem;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+    .payload-textarea:focus {
+      border-color: hsl(var(--primary));
+      box-shadow: 0 0 0 2px hsl(var(--primary) / 0.15);
+    }
+
+    .code-stage-wrap {
+      position: relative;
+      width: 100%;
+    }
+    .code-stage {
+      background: hsl(var(--muted) / 0.25);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+      width: 100%;
+      max-width: 100%;
+      max-height: 35rem;
+    }
+    .stage-actions-floating {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .kv-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 0.85rem;
+      border-radius: var(--radius);
+      background: hsl(var(--muted) / 0.2);
+      border: 1px dashed hsl(var(--border));
+      width: 100%;
+    }
+
+    .row-flex { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">{TS}</div>
+      <div class="brand-text">
+        <h1>TypeForge</h1>
+        <p>JSON to TypeScript, Zod &amp; Schema Generator</p>
+      </div>
+    </div>
+    <div id="topbar-actions" class="topbar-controls"></div>
+  </header>
+
+  <main class="shell">
+    <div id="alert-slot" style="margin-bottom: 0.85rem;"></div>
+
+    <div class="config-card">
+      <div class="card-header">
+        <h2 class="card-title">Generation Options</h2>
+        <div id="config-badges" class="row-flex"></div>
+      </div>
+      <div class="config-stack">
+        <div id="root-name-container" style="width: 100%;"></div>
+        <div id="declaration-style-container" style="width: 100%;"></div>
+      </div>
+      <div class="config-row" id="config-switches-row"></div>
+    </div>
+
+    <div class="studio-grid">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">JSON Source Payload</h2>
+          <div id="json-actions" class="row-flex"></div>
+        </div>
+
+        <div>
+          <label for="json-payload-textarea" class="payload-label">JSON Payload</label>
+          <textarea
+            id="json-payload-textarea"
+            class="payload-textarea"
+            rows="9"
+            spellcheck="false"
+            placeholder='{\n  "id": 1\n}'
+          ></textarea>
+        </div>
+
+        <div id="file-drop-wrap"></div>
+
+        <div>
+          <div class="row-flex" style="justify-content:space-between; margin-bottom:0.35rem;">
+            <span class="muted">Quick Field Injector</span>
+          </div>
+          <div class="kv-stack">
+            <div id="inj-key-wrap" style="width: 100%;"></div>
+            <div id="inj-val-wrap" style="width: 100%;"></div>
+            <div id="inj-type-wrap" style="width: 100%;"></div>
+            <div id="inj-btn-wrap" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="muted" style="margin-bottom:0.35rem;">Formatted JSON Preview</div>
+          <pre id="json-pretty-preview" class="code-stage" style="max-height: 15rem;"></pre>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Generated Output Schemas</h2>
+        </div>
+
+        <div id="output-tabs-wrap" style="width: 100%; min-width: 0;"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const PRESETS = {
+      user: {
+        id: 'usr_948102',
+        email: 'amina.tariq@typeforge.dev',
+        profile: {
+          fullName: 'Amina Tariq',
+          avatarUrl: null,
+          verified: true,
+          reputationScore: 98.5
+        },
+        roles: ['admin', 'editor'],
+        sessions: [
+          { ip: '192.168.1.42', active: true, expiresAt: '2026-12-01T00:00:00Z' }
+        ]
+      },
+      ecommerce: {
+        orderId: 'ORD-2026-8841',
+        currency: 'USD',
+        totalAmount: 249.99,
+        paid: true,
+        customer: { customerId: 4019, tier: 'enterprise' },
+        items: [
+          { sku: 'PRD-01', title: 'Mechanical Keyboard', qty: 1, unitPrice: 149.99 }
+        ]
+      },
+      apiResponse: {
+        status: 'success',
+        code: 200,
+        meta: { requestId: 'req_77f9', page: 1, perPage: 25 },
+        data: [{ deploymentId: 'dep_001', region: 'ap-south-1', healthy: true }]
+      }
+    };
+
+    const state = {
+      selectedPreset: 'user',
+      rawJson: JSON.stringify(PRESETS.user, null, 2),
+      rootName: 'RootPayload',
+      declarationKind: 'interface',
+      exportKeyword: true,
+      readonlyProps: false,
+      optionalProps: false,
+      semicolons: true,
+      downloadTarget: 'download_heading',
+      parseError: '',
+      isEmptyPayload: false,
+      tsOutput: '',
+      zodOutput: '',
+      jsonSchemaOutput: '',
+      typeCount: 0
+    };
+
+    let tsPreEl = null;
+    let zodPreEl = null;
+    let jschemaPreEl = null;
+    let tsWrapEl = null;
+    let zodWrapEl = null;
+    let jschemaWrapEl = null;
+
+    function syncPayloadTextarea() {
+      const ta = document.getElementById('json-payload-textarea');
+      if (ta && ta.value !== state.rawJson) {
+        ta.value = state.rawJson;
+      }
+    }
+
+    function toPascalCase(str) {
+      const cleaned = String(str).replace(/[^a-zA-Z0-9]+/g, ' ').trim();
+      if (!cleaned) return 'GeneratedType';
+      return cleaned.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
+    }
+
+    function singularize(name) {
+      if (name.endsWith('ies') && name.length > 3) return name.slice(0, -3) + 'y';
+      if (name.endsWith('s') && !name.endsWith('ss') && name.length > 2) return name.slice(0, -1);
+      return name + 'Item';
+    }
+
+    function getSchemaConfig(target) {
+      if (target === 'zod') {
+        return {
+          content: state.zodOutput,
+          defaultName: 'schema.zod.ts',
+          mime: 'text/typescript',
+          title: 'Download Zod Schema'
+        };
+      }
+      if (target === 'json') {
+        return {
+          content: state.jsonSchemaOutput,
+          defaultName: 'schema.json',
+          mime: 'application/json',
+          title: 'Download JSON Schema'
+        };
+      }
+      return {
+        content: state.tsOutput,
+        defaultName: 'types.d.ts',
+        mime: 'text/typescript',
+        title: 'Download TypeScript'
+      };
+    }
+
+    function triggerDownloadForTarget(target) {
+      const cfg = getSchemaConfig(target);
+      if (!cfg.content || state.parseError) {
+        UILib.toast({ title: 'Nothing to download', message: 'Provide valid JSON first.', type: 'error' });
+        return;
+      }
+      UILib.promptDownload({
+        title: cfg.title,
+        defaultName: cfg.defaultName,
+        onConfirm: (fn) => {
+          const blob = new Blob([cfg.content], { type: cfg.mime });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = fn || cfg.defaultName;
+          a.click();
+          URL.revokeObjectURL(a.href);
+          UILib.toast({ title: 'Downloaded', message: `Saved ${a.download}`, type: 'success' });
+        }
+      });
+    }
+
+    function generateAllSchemas() {
+      const trimmed = String(state.rawJson ?? '').trim();
+      if (!trimmed) {
+        state.isEmptyPayload = true;
+        state.parseError = 'JSON payload is empty.';
+        state.tsOutput = '';
+        state.zodOutput = '';
+        state.jsonSchemaOutput = '';
+        state.typeCount = 0;
+        renderVisualsOnly();
+        return;
+      }
+
+      state.isEmptyPayload = false;
+      let parsed;
+      try {
+        parsed = JSON.parse(state.rawJson);
+        state.parseError = '';
+      } catch (err) {
+        state.parseError = 'Invalid JSON: ' + err.message;
+        state.tsOutput = '';
+        state.zodOutput = '';
+        state.jsonSchemaOutput = '';
+        state.typeCount = 0;
+        renderVisualsOnly();
+        return;
+      }
+
+      const definitions = new Map();
+      const usedNames = new Set();
+
+      function reserveName(base) {
+        let candidate = toPascalCase(base || 'RootObject');
+        if (/^[0-9]/.test(candidate)) candidate = 'Type' + candidate;
+        if (!usedNames.has(candidate)) {
+          usedNames.add(candidate);
+          return candidate;
+        }
+        let idx = 2;
+        while (usedNames.has(`${candidate}${idx}`)) idx++;
+        const finalName = `${candidate}${idx}`;
+        usedNames.add(finalName);
+        return finalName;
+      }
+
+      function inferTsType(val, hintName) {
+        if (val === null) return 'null';
+        if (Array.isArray(val)) {
+          if (val.length === 0) return 'unknown[]';
+          const itemTypes = Array.from(new Set(val.map(item => inferTsType(item, singularize(hintName)))));
+          const union = itemTypes.length > 1 ? `(${itemTypes.join(' | ')})` : itemTypes[0];
+          return `${union}[]`;
+        }
+        const t = typeof val;
+        if (t === 'string' || t === 'number' || t === 'boolean') return t;
+        if (t === 'object') {
+          const keys = Object.keys(val);
+          if (keys.length === 0) return 'Record<string, unknown>';
+          const typeName = reserveName(hintName);
+          const lines = keys.map(k => {
+            const safeKey = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
+            const propType = inferTsType(val[k], k);
+            const ro = state.readonlyProps ? 'readonly ' : '';
+            const opt = state.optionalProps ? '?' : '';
+            const semi = state.semicolons ? ';' : '';
+            return `  ${ro}${safeKey}${opt}: ${propType}${semi}`;
+          });
+          const exp = state.exportKeyword ? 'export ' : '';
+          const block = state.declarationKind === 'interface'
+            ? `${exp}interface ${typeName} {\n${lines.join('\n')}\n}`
+            : `${exp}type ${typeName} = {\n${lines.join('\n')}\n}${state.semicolons ? ';' : ''}`;
+          definitions.set(typeName, block);
+          return typeName;
+        }
+        return 'unknown';
+      }
+
+      const rootTypeName = toPascalCase(state.rootName || 'RootPayload');
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        inferTsType(parsed, rootTypeName);
+      } else {
+        const inferred = inferTsType(parsed, singularize(rootTypeName));
+        const exp = state.exportKeyword ? 'export ' : '';
+        const semi = state.semicolons ? ';' : '';
+        definitions.set(rootTypeName, `${exp}type ${rootTypeName} = ${inferred}${semi}`);
+      }
+
+      const orderedBlocks = Array.from(definitions.entries());
+      const rootIdx = orderedBlocks.findIndex(([name]) => name === rootTypeName);
+      if (rootIdx > 0) {
+        const [rootEntry] = orderedBlocks.splice(rootIdx, 1);
+        orderedBlocks.unshift(rootEntry);
+      }
+
+      state.typeCount = orderedBlocks.length;
+      state.tsOutput = orderedBlocks.map(([, code]) => code).join('\n\n');
+
+      function inferZod(val, indent = '  ') {
+        if (val === null) return 'z.null()';
+        if (Array.isArray(val)) {
+          if (!val.length) return 'z.array(z.unknown())';
+          const schemas = Array.from(new Set(val.map(v => inferZod(v, indent))));
+          const inner = schemas.length > 1 ? `z.union([${schemas.join(', ')}])` : schemas[0];
+          return `z.array(${inner})`;
+        }
+        if (typeof val === 'string') return 'z.string()';
+        if (typeof val === 'number') return Number.isInteger(val) ? 'z.number().int()' : 'z.number()';
+        if (typeof val === 'boolean') return 'z.boolean()';
+        if (typeof val === 'object') {
+          const keys = Object.keys(val);
+          if (!keys.length) return 'z.record(z.unknown())';
+          const entries = keys.map(k => {
+            const safeKey = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : JSON.stringify(k);
+            const optSuffix = state.optionalProps ? '.optional()' : '';
+            return `${indent}${safeKey}: ${inferZod(val[k], indent + '  ')}${optSuffix},`;
+          });
+          return `z.object({\n${entries.join('\n')}\n${indent.slice(2)}})`;
+        }
+        return 'z.unknown()';
+      }
+
+      const exp = state.exportKeyword ? 'export ' : '';
+      const semi = state.semicolons ? ';' : '';
+      const zodSchemaName = `${rootTypeName}Schema`;
+      state.zodOutput = `import { z } from "zod"${semi}\n\n${exp}const ${zodSchemaName} = ${inferZod(parsed, '  ')}${semi}\n\n${exp}type ${rootTypeName} = z.infer<typeof ${zodSchemaName}>${semi}`;
+
+      function inferJsonSchema(val) {
+        if (val === null) return { type: 'null' };
+        if (Array.isArray(val)) {
+          if (!val.length) return { type: 'array', items: {} };
+          const itemSchemas = val.map(inferJsonSchema);
+          const uniqueJson = Array.from(new Set(itemSchemas.map(s => JSON.stringify(s)))).map(s => JSON.parse(s));
+          return { type: 'array', items: uniqueJson.length === 1 ? uniqueJson[0] : { anyOf: uniqueJson } };
+        }
+        if (typeof val === 'string') return { type: 'string' };
+        if (typeof val === 'number') return { type: Number.isInteger(val) ? 'integer' : 'number' };
+        if (typeof val === 'boolean') return { type: 'boolean' };
+        if (typeof val === 'object') {
+          const properties = {};
+          const keys = Object.keys(val);
+          keys.forEach(k => { properties[k] = inferJsonSchema(val[k]); });
+          const schemaObj = { type: 'object', properties };
+          if (!state.optionalProps && keys.length) schemaObj.required = keys;
+          return schemaObj;
+        }
+        return {};
+      }
+
+      state.jsonSchemaOutput = JSON.stringify({
+        $schema: 'http://json-schema.org/draft-07/schema#',
+        title: rootTypeName,
+        ...inferJsonSchema(parsed)
+      }, null, 2);
+
+      renderVisualsOnly();
+    }
+
+    function renderVisualsOnly() {
+      const alertSlot = document.getElementById('alert-slot');
+      alertSlot.innerHTML = '';
+      if (state.parseError) {
+        UILib.createAlert(alertSlot, {
+          title: state.isEmptyPayload ? 'Empty Payload' : 'JSON Error',
+          message: state.parseError,
+          type: state.isEmptyPayload ? 'warning' : 'danger'
+        });
+      }
+
+      const cfgBadges = document.getElementById('config-badges');
+      if (cfgBadges) {
+        cfgBadges.innerHTML = '';
+        UILib.createBadge(cfgBadges, { text: `${state.typeCount} Generated Types`, variant: 'primary' });
+        UILib.createBadge(
+          cfgBadges,
+          {
+            text: state.isEmptyPayload ? 'Empty JSON' : (state.parseError ? 'Invalid JSON' : 'Valid JSON'),
+            variant: state.parseError ? (state.isEmptyPayload ? 'warning' : 'danger') : 'success'
+          }
+        );
+      }
+
+      const prettyEl = document.getElementById('json-pretty-preview');
+      if (prettyEl) {
+        if (state.isEmptyPayload) {
+          prettyEl.textContent = '⚠️ Empty JSON payload — enter or paste JSON above to preview formatted output.';
+        } else {
+          try {
+            prettyEl.textContent = JSON.stringify(JSON.parse(state.rawJson), null, 2);
+          } catch (err) {
+            prettyEl.textContent = `❌ ${state.parseError || ('Invalid JSON: ' + err.message)}`;
+          }
+        }
+      }
+
+      const updateTabState = (preEl, wrapEl, content, targetKey) => {
+        if (!preEl || !wrapEl) return;
+        const existingActions = wrapEl.querySelector('.stage-actions-floating');
+        if (!content || state.parseError) {
+          preEl.textContent = state.isEmptyPayload
+            ? '⚠️ JSON payload is empty — enter or paste JSON on the left to generate schemas.'
+            : (state.parseError ? `⚠️ ${state.parseError}` : '⚠️ Enter or paste valid JSON payload on the left to generate schemas.');
+          if (existingActions) existingActions.remove();
+        } else {
+          preEl.textContent = content;
+          if (!existingActions) {
+            const actDiv = document.createElement('div');
+            actDiv.className = 'stage-actions-floating';
+
+            const copySlot = document.createElement('div');
+            const dlSlot = document.createElement('div');
+            actDiv.append(copySlot, dlSlot);
+
+            UILib.createButton(copySlot, {
+              label: 'Copy',
+              variant: 'primary',
+              onClick: () => {
+                navigator.clipboard?.writeText(content);
+                UILib.toast({ title: 'Copied!', message: 'Schema copied to clipboard automatically.', type: 'success' });
+              }
+            });
+
+            UILib.createButton(dlSlot, {
+              label: 'Download',
+              variant: 'secondary',
+              onClick: () => triggerDownloadForTarget(targetKey)
+            });
+
+            wrapEl.insertBefore(actDiv, preEl);
+          }
+        }
+      };
+
+      updateTabState(tsPreEl, tsWrapEl, state.tsOutput, 'ts');
+      updateTabState(zodPreEl, zodWrapEl, state.zodOutput, 'zod');
+      updateTabState(jschemaPreEl, jschemaWrapEl, state.jsonSchemaOutput, 'json');
+    }
+
+    function bindTextareaListener() {
+      const ta = document.getElementById('json-payload-textarea');
+      if (!ta) return;
+      ta.value = state.rawJson;
+      ta.oninput = (e) => {
+        state.rawJson = e.target.value;
+        generateAllSchemas();
+      };
+    }
+
+    function buildUI() {
+      const topbar = document.getElementById('topbar-actions');
+      topbar.innerHTML = '';
+
+      const presetWrap = document.createElement('div');
+      presetWrap.style.minWidth = '170px';
+      topbar.appendChild(presetWrap);
+      UILib.createSelect(presetWrap, {
+        label: '',
+        options: [
+          { label: 'Preset: User', value: 'user' },
+          { label: 'Preset: E-Commerce', value: 'ecommerce' },
+          { label: 'Preset: API Response', value: 'apiResponse' }
+        ],
+        value: state.selectedPreset,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (val && PRESETS[val]) {
+            state.selectedPreset = val;
+            state.rawJson = JSON.stringify(PRESETS[val], null, 2);
+            syncPayloadTextarea();
+            generateAllSchemas();
+            buildUI();
+            UILib.toast({ title: 'Loaded', message: `Preset ${val} active.`, type: 'info' });
+          }
+        }
+      });
+
+      const dlTypeWrap = document.createElement('div');
+      dlTypeWrap.style.minWidth = '210px';
+      topbar.appendChild(dlTypeWrap);
+      UILib.createSelect(dlTypeWrap, {
+        label: '',
+        options: [
+          { label: 'Download', value: 'download_heading' },
+          { label: 'TypeScript (.d.ts)', value: 'ts' },
+          { label: 'Zod Schema (.ts)', value: 'zod' },
+          { label: 'JSON Schema (.json)', value: 'json' }
+        ],
+        value: state.downloadTarget,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (!val || val === 'download_heading') {
+            state.downloadTarget = 'download_heading';
+            return;
+          }
+          state.downloadTarget = val;
+          triggerDownloadForTarget(val);
+        }
+      });
+
+      const rootNameContainer = document.getElementById('root-name-container');
+      rootNameContainer.innerHTML = '';
+      UILib.createInput(rootNameContainer, {
+        label: 'Root Type Name',
+        type: 'text',
+        value: state.rootName,
+        onChange: (v) => { state.rootName = v || 'RootPayload'; generateAllSchemas(); }
+      });
+
+      const declStyleContainer = document.getElementById('declaration-style-container');
+      declStyleContainer.innerHTML = '';
+      UILib.createSelect(declStyleContainer, {
+        label: 'Declaration Style',
+        options: [
+          { label: 'interface', value: 'interface' },
+          { label: 'type alias', value: 'type' }
+        ],
+        value: state.declarationKind,
+        searchable: false,
+        showClear: false,
+        onChange: (v) => { state.declarationKind = v || 'interface'; generateAllSchemas(); }
+      });
+
+      const switchesRow = document.getElementById('config-switches-row');
+      switchesRow.innerHTML = '';
+      const sw1 = document.createElement('div');
+      const sw2 = document.createElement('div');
+      const sw3 = document.createElement('div');
+      const sw4 = document.createElement('div');
+      switchesRow.append(sw1, sw2, sw3, sw4);
+
+      UILib.createSwitch(sw1, { label: 'export', checked: state.exportKeyword, onChange: (c) => { state.exportKeyword = c; generateAllSchemas(); } });
+      UILib.createSwitch(sw2, { label: 'readonly', checked: state.readonlyProps, onChange: (c) => { state.readonlyProps = c; generateAllSchemas(); } });
+      UILib.createSwitch(sw3, { label: 'optional (?)', checked: state.optionalProps, onChange: (c) => { state.optionalProps = c; generateAllSchemas(); } });
+      UILib.createSwitch(sw4, { label: 'semicolons', checked: state.semicolons, onChange: (c) => { state.semicolons = c; generateAllSchemas(); } });
+
+      const jsonAct = document.getElementById('json-actions');
+      jsonAct.innerHTML = '';
+      UILib.createButton(jsonAct, {
+        label: 'Format',
+        variant: 'outline',
+        onClick: () => {
+          if (!String(state.rawJson ?? '').trim()) {
+            UILib.toast({ title: 'Empty', message: 'Enter JSON payload first.', type: 'warning' });
+            return;
+          }
+          try {
+            state.rawJson = JSON.stringify(JSON.parse(state.rawJson), null, 2);
+            syncPayloadTextarea();
+            generateAllSchemas();
+            UILib.toast({ title: 'Formatted', message: 'JSON formatted successfully.', type: 'success' });
+          } catch {
+            UILib.toast({ title: 'Error', message: 'Fix JSON syntax first.', type: 'error' });
+          }
+        }
+      });
+      UILib.createButton(jsonAct, {
+        label: 'Clear',
+        variant: 'outline',
+        onClick: () => {
+          state.rawJson = '';
+          syncPayloadTextarea();
+          generateAllSchemas();
+        }
+      });
+
+      bindTextareaListener();
+
+      const dropWrap = document.getElementById('file-drop-wrap');
+      dropWrap.innerHTML = '';
+      UILib.createFileDropzone(dropWrap, {
+        label: 'Upload .json file',
+        accept: '.json,application/json',
+        placeholder: 'Drop JSON file here',
+        onChange: (file) => {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            state.rawJson = String(e.target.result || '');
+            syncPayloadTextarea();
+            generateAllSchemas();
+            UILib.toast({ title: 'Loaded', message: `Loaded ${file.name}`, type: 'success' });
+          };
+          reader.readAsText(file);
+        }
+      });
+
+      // Quick Key-Value Injector: each control in its own separate row
+      let kVal = '';
+      let addType = 'string';
+      let typedValue = '';
+
+      const kWrap = document.getElementById('inj-key-wrap');
+      const vWrap = document.getElementById('inj-val-wrap');
+      const tWrap = document.getElementById('inj-type-wrap');
+      const bWrap = document.getElementById('inj-btn-wrap');
+      kWrap.innerHTML = '';
+      tWrap.innerHTML = '';
+      bWrap.innerHTML = '';
+
+      function renderValueFieldForType(typeName) {
+        vWrap.innerHTML = '';
+        if (typeName === 'number') {
+          typedValue = 0;
+          UILib.createNumberStepper(vWrap, {
+            label: 'Value (Number)',
+            value: 0, step: 1,
+            min: -Infinity,max: Infinity,
+            onChange: (n) => { typedValue = Number(n ?? 0); }
+          });
+        } else if (typeName === 'boolean') {
+          typedValue = false;
+          UILib.createSwitch(vWrap, {
+            label: 'Value (Boolean)',
+            checked: false,
+            onChange: (b) => { typedValue = Boolean(b); }
+          });
+        } else if (typeName === 'date') {
+          typedValue = new Date().toISOString();
+          UILib.createDateTimePicker(vWrap, {
+            label: 'Value (Date)',
+            value: typedValue,
+            onChange: (d) => { typedValue = d ? new Date(d).toISOString() : ''; }
+          });
+        } else if (typeName === 'color') {
+          typedValue = '#6366f1';
+          UILib.createColorPicker(vWrap, {
+            label: 'Value (Color)',
+            value: '#6366f1',
+            onChange: (c) => { typedValue = c || '#6366f1'; }
+          });
+        } else {
+          typedValue = '';
+          UILib.createInput(vWrap, {
+            label: 'Value (String)',
+            type: 'text',
+            placeholder: 'val',
+            value: '',
+            onChange: (v) => { typedValue = v; }
+          });
+        }
+      }
+
+      UILib.createInput(kWrap, {
+        label: 'Key',
+        type: 'text',
+        placeholder: 'prop',
+        value: '',
+        onChange: (v) => { kVal = v; }
+      });
+
+      renderValueFieldForType(addType);
+
+      UILib.createSelect(tWrap, {
+        label: 'Type',
+        options: [
+          { label: 'string', value: 'string' },
+          { label: 'number', value: 'number' },
+          { label: 'boolean', value: 'boolean' },
+          { label: 'date', value: 'date' },
+          { label: 'color', value: 'color' }
+        ],
+        value: 'string',
+        searchable: false,
+        showClear: false,
+        onChange: (v) => {
+          addType = v || 'string';
+          renderValueFieldForType(addType);
+        }
+      });
+
+      UILib.createButton(bWrap, {
+        label: 'Inject',
+        variant: 'secondary',
+        onClick: () => {
+          if (!kVal.trim()) return;
+          try {
+            const obj = JSON.parse(state.rawJson || '{}');
+            if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) {
+              UILib.toast({ title: 'Error', message: 'Root JSON must be an object', type: 'error' });
+              return;
+            }
+            let finalVal = typedValue;
+            if (addType === 'number') finalVal = Number(typedValue) || 0;
+            else if (addType === 'boolean') finalVal = Boolean(typedValue);
+            else if (addType === 'date') finalVal = typedValue || new Date().toISOString();
+            else if (addType === 'color') finalVal = typedValue || '#000000';
+            else finalVal = String(typedValue ?? '');
+
+            obj[kVal.trim()] = finalVal;
+            state.rawJson = JSON.stringify(obj, null, 2);
+            syncPayloadTextarea();
+            generateAllSchemas();
+            UILib.toast({ title: 'Injected', message: `Added ${kVal.trim()} (${addType})`, type: 'success' });
+          } catch {
+            UILib.toast({ title: 'Error', message: 'Invalid root JSON object', type: 'error' });
+          }
+        }
+      });
+
+      const outTabs = document.getElementById('output-tabs-wrap');
+      outTabs.innerHTML = '';
+
+      function createCodeTabContent() {
+        const wrap = document.createElement('div');
+        wrap.className = 'code-stage-wrap';
+
+        const pre = document.createElement('pre');
+        pre.className = 'code-stage';
+        pre.style.marginTop = '0.5rem';
+
+        wrap.appendChild(pre);
+        return { wrap, pre };
+      }
+
+      const tsTab = createCodeTabContent();
+      tsWrapEl = tsTab.wrap;
+      tsPreEl = tsTab.pre;
+
+      const zodTab = createCodeTabContent();
+      zodWrapEl = zodTab.wrap;
+      zodPreEl = zodTab.pre;
+
+      const jschemaTab = createCodeTabContent();
+      jschemaWrapEl = jschemaTab.wrap;
+      jschemaPreEl = jschemaTab.pre;
+
+      UILib.createTabs(outTabs, {
+        tabs: [
+          { title: 'TypeScript (.ts)', content: tsTab.wrap },
+          { title: 'Zod Schema', content: zodTab.wrap },
+          { title: 'JSON Schema', content: jschemaTab.wrap }
+        ]
+      });
+
+      generateAllSchemas();
+    }
+
+    buildUI();
+  </script>
+</body>
+</html>
+

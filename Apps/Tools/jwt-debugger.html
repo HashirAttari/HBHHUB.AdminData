@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TokenCraft Pro — JWT Debugger & Encoder</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: hsl(var(--card) / 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid hsl(var(--border));
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand-logo {
+      width: 2.3rem; height: 2.3rem;
+      border-radius: calc(var(--radius) * 1.2);
+      background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--destructive, 340 82% 52%)));
+      color: hsl(var(--primary-foreground, 0 0% 100%));
+      display: grid; place-items: center;
+      font-weight: 800; font-family: monospace; font-size: 0.85rem;
+      box-shadow: 0 4px 14px hsl(var(--primary) / 0.25);
+    }
+    .brand-text h1 { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.025em; }
+    .brand-text p { margin: 0; font-size: 0.75rem; color: hsl(var(--muted-foreground, var(--foreground) / 0.6)); }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    @media (max-width: 768px) {
+      .topbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .brand {
+        justify-content: space-between;
+      }
+      .topbar-controls {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr;
+      }
+      .topbar-controls > div {
+        width: 100% !important;
+        min-width: 100% !important;
+      }
+    }
+
+    .shell { max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius) * 1.3);
+      padding: 1.15rem;
+      box-shadow: 0 2px 10px hsl(var(--foreground) / 0.03);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin: 0;
+    }
+    .muted { font-size: 0.76rem; color: hsl(var(--muted-foreground, var(--foreground) / 0.6)); }
+
+    .dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; display: inline-block; }
+    .dot-h { background: hsl(var(--destructive, 345 82% 55%)); }
+    .dot-p { background: hsl(var(--primary)); }
+    .dot-s { background: hsl(160 84% 39%); }
+
+    .token-stage {
+      background: hsl(var(--muted) / 0.3);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.86rem;
+      line-height: 1.65;
+      word-break: break-all;
+      min-height: 7.5rem;
+    }
+    .tok-h { color: hsl(var(--destructive, 345 82% 55%)); font-weight: 600; }
+    .tok-p { color: hsl(var(--primary)); font-weight: 600; }
+    .tok-s { color: hsl(160 84% 39%); font-weight: 600; }
+    .tok-dot { color: hsl(var(--foreground) / 0.4); font-weight: 800; padding: 0 1px; }
+
+    .json-preview {
+      background: hsl(var(--muted) / 0.25);
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+    .j-key { color: hsl(var(--primary)); font-weight: 600; }
+    .j-str { color: hsl(160 84% 39%); }
+    .j-num { color: hsl(var(--destructive, 345 82% 55%)); font-weight: 600; }
+    .j-bool { color: hsl(262 83% 58%); font-weight: 600; }
+
+    .claim-table { display: flex; flex-direction: column; gap: 0.45rem; }
+    .claim-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius);
+      background: hsl(var(--muted) / 0.28);
+      border: 1px solid hsl(var(--border));
+    }
+    .claim-k { font-family: monospace; font-weight: 700; font-size: 0.83rem; color: hsl(var(--primary)); }
+    .claim-meta { font-size: 0.72rem; color: hsl(var(--muted-foreground, var(--foreground) / 0.6)); display: block; }
+    .claim-v { font-family: monospace; font-size: 0.82rem; font-weight: 600; text-align: right; word-break: break-all; }
+
+    .injector-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 0.85rem;
+      border-radius: var(--radius);
+      background: hsl(var(--muted) / 0.2);
+      border: 1px dashed hsl(var(--border));
+      width: 100%;
+    }
+
+    .row-flex { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .mono-field input { font-family: 'JetBrains Mono', monospace !important; font-size: 0.82rem !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">JWT</div>
+      <div class="brand-text">
+        <h1>TokenCraft Pro</h1>
+        <p>Full JWT Debugger, Encoder &amp; Cryptographic Verifier</p>
+      </div>
+    </div>
+    <div id="topbar-actions" class="topbar-controls"></div>
+  </header>
+
+  <main class="shell">
+    <div id="main-tabs-container"></div>
+  </main>
+
+  <script>
+    const REGISTERED_CLAIMS = {
+      iss: 'Issuer — principal that issued the JWT',
+      sub: 'Subject — user or entity ID',
+      aud: 'Audience — intended recipient',
+      exp: 'Expiration Time',
+      nbf: 'Not Before',
+      iat: 'Issued At',
+      jti: 'JWT ID — unique identifier'
+    };
+
+    const state = {
+      selectedPreset: 'valid',
+      decToken: '',
+      decHeaderObj: { alg: 'HS256', typ: 'JWT' },
+      decPayloadObj: {},
+      decError: '',
+      decSecret: 'tokencraft-secret-2026',
+      decIsB64: false,
+      decPublicKey: '',
+      decSigValid: null,
+      decSigNote: '',
+      decExpiryStatus: 'none',
+      decExpiryMessage: '',
+
+      encAlg: 'HS256',
+      encHeaderJson: '{"typ":"JWT"}',
+      encClaims: [
+        { key: 'sub', val: 'usr_10928', type: 'string' },
+        { key: 'name', val: 'Amina Tariq', type: 'string' },
+        { key: 'role', val: 'administrator', type: 'string' },
+        { key: 'iat', val: Math.floor(Date.now() / 1000), type: 'epochDate' },
+        { key: 'exp', val: Math.floor(Date.now() / 1000) + 3600, type: 'epochDate' }
+      ],
+      encSecret: 'tokencraft-secret-2026',
+      encIsB64: false,
+      encPrivKey: '',
+      encOutputToken: '',
+      encError: ''
+    };
+
+    let rsaCached = null;
+    let decClaimsContainer = null;
+    let decJsonPre = null;
+    let decodeRootEl = null;
+    let encodeRootEl = null;
+
+    function pickerValueToEpochSec(dtVal) {
+      if (!dtVal) return Math.floor(Date.now() / 1000);
+      if (typeof dtVal === 'number' && !Number.isNaN(dtVal)) {
+        return dtVal > 1e12 ? Math.floor(dtVal / 1000) : Math.floor(dtVal);
+      }
+      const ms = Date.parse(String(dtVal));
+      if (Number.isNaN(ms)) return Math.floor(Date.now() / 1000);
+      return Math.floor(ms / 1000);
+    }
+
+    function pickerValueToNormalDate(dtVal) {
+      if (!dtVal) return new Date().toISOString();
+      if (typeof dtVal === 'number' && !Number.isNaN(dtVal)) {
+        const ms = dtVal < 1e12 ? dtVal * 1000 : dtVal;
+        return new Date(ms).toISOString();
+      }
+      return String(dtVal);
+    }
+
+    function formatDuration(totalSeconds) {
+      const abs = Math.abs(Math.round(totalSeconds));
+      const days = Math.floor(abs / 86400);
+      const hours = Math.floor((abs % 86400) / 3600);
+      const mins = Math.floor((abs % 3600) / 60);
+      const secs = abs % 60;
+      const parts = [];
+      if (days) parts.push(`${days}d`);
+      if (hours) parts.push(`${hours}h`);
+      if (mins) parts.push(`${mins}m`);
+      if (secs || !parts.length) parts.push(`${secs}s`);
+      return parts.join(' ');
+    }
+
+    function parseTimestampSec(val) {
+      if (typeof val === 'number' && !Number.isNaN(val)) return val;
+      if (typeof val === 'string' && val.trim() !== '') {
+        if (/^-?\d+(\.\d+)?$/.test(val.trim())) {
+          return Number(val.trim());
+        }
+        const ms = Date.parse(val);
+        if (!Number.isNaN(ms)) return Math.floor(ms / 1000);
+      }
+      return null;
+    }
+
+    function formatDisplayDateTime(val) {
+      const sec = parseTimestampSec(val);
+      if (sec === null) return String(val);
+      const d = new Date(sec * 1000);
+      if (Number.isNaN(d.getTime())) return String(val);
+      return d.toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'medium'
+      });
+    }
+
+    function evaluateExpiryAndValidity(payload) {
+      if (!payload || typeof payload !== 'object') {
+        state.decExpiryStatus = 'none';
+        state.decExpiryMessage = '';
+        return;
+      }
+
+      const nowSec = Math.floor(Date.now() / 1000);
+      const nbfSec = parseTimestampSec(payload.nbf);
+      const expSec = parseTimestampSec(payload.exp);
+      const iatSec = parseTimestampSec(payload.iat);
+
+      if (nbfSec !== null && nowSec < nbfSec) {
+        state.decExpiryStatus = 'not_yet_valid';
+        state.decExpiryMessage = `Not yet valid until ${formatDisplayDateTime(nbfSec)} (active in ${formatDuration(nbfSec - nowSec)}).`;
+        return;
+      }
+
+      if (expSec !== null) {
+        if (nowSec >= expSec) {
+          state.decExpiryStatus = 'expired';
+          state.decExpiryMessage = `Token Expired on ${formatDisplayDateTime(expSec)} (${formatDuration(nowSec - expSec)} ago).`;
+        } else {
+          state.decExpiryStatus = 'valid';
+          state.decExpiryMessage = `Token is valid until ${formatDisplayDateTime(expSec)} (expires in ${formatDuration(expSec - nowSec)}).`;
+        }
+        return;
+      }
+
+      if (iatSec !== null) {
+        state.decExpiryStatus = 'none';
+        state.decExpiryMessage = `No "exp" claim present — issued at ${formatDisplayDateTime(iatSec)} (${formatDuration(nowSec - iatSec)} ago).`;
+      } else {
+        state.decExpiryStatus = 'none';
+        state.decExpiryMessage = 'No "exp" or "iat" expiration claim found in payload.';
+      }
+    }
+
+    function bytesToB64Url(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function strToB64Url(str) { return bytesToB64Url(new TextEncoder().encode(str)); }
+    function b64UrlToBytes(b64url) {
+      let b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    function b64UrlToStr(b64url) { return new TextDecoder().decode(b64UrlToBytes(b64url)); }
+
+    async function ensureRsaKey() {
+      if (rsaCached) return rsaCached;
+      const kp = await crypto.subtle.generateKey(
+        { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+        true,
+        ['sign', 'verify']
+      );
+      const spki = await crypto.subtle.exportKey('spki', kp.publicKey);
+      const pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
+      const toPem = (buf, label) => {
+        const b64 = btoa(String.fromCharCode(...new Uint8Array(buf))).match(/.{1,64}/g).join('\n');
+        return `-----BEGIN ${label}-----\n${b64}\n-----END ${label}-----`;
+      };
+      rsaCached = { pub: toPem(spki, 'PUBLIC KEY'), priv: toPem(pkcs8, 'PRIVATE KEY') };
+      return rsaCached;
+    }
+
+    async function computeSig(alg, signingInput, secret, isB64, privPem) {
+      if (alg === 'none') return '';
+      const data = new TextEncoder().encode(signingInput);
+      const hashName = alg.includes('384') ? 'SHA-384' : alg.includes('512') ? 'SHA-512' : 'SHA-256';
+
+      if (alg.startsWith('HS')) {
+        let keyBytes;
+        if (isB64) {
+          try { keyBytes = b64UrlToBytes(secret); } catch { keyBytes = new TextEncoder().encode(secret); }
+        } else {
+          keyBytes = new TextEncoder().encode(secret);
+        }
+        if (!keyBytes.length) keyBytes = new Uint8Array([0]);
+        const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: { name: hashName } }, false, ['sign']);
+        const sig = await crypto.subtle.sign('HMAC', key, data);
+        return bytesToB64Url(new Uint8Array(sig));
+      } else if (alg.startsWith('RS')) {
+        const cleanPem = privPem.replace(/-----BEGIN [^-]+-----/g, '').replace(/-----END [^-]+-----/g, '').replace(/\s+/g, '');
+        if (!cleanPem) throw new Error('Missing RSA Private Key');
+        const key = await crypto.subtle.importKey('pkcs8', b64UrlToBytes(cleanPem).buffer, { name: 'RSASSA-PKCS1-v1_5', hash: { name: hashName } }, false, ['sign']);
+        const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, data);
+        return bytesToB64Url(new Uint8Array(sig));
+      }
+      return '';
+    }
+
+    function normalizeClaimValue(claim) {
+      const type = claim.type || 'string';
+      const raw = claim.val;
+
+      if (type === 'epochDate') {
+        return pickerValueToEpochSec(raw);
+      }
+      if (type === 'date') {
+        return String(raw ?? '');
+      }
+      if (type === 'number') {
+        const n = Number(raw);
+        return Number.isNaN(n) ? raw : n;
+      }
+      if (type === 'boolean') {
+        if (typeof raw === 'boolean') return raw;
+        return String(raw).toLowerCase() === 'true';
+      }
+      if (type === 'color') {
+        return String(raw || '#000000');
+      }
+      return String(raw ?? '');
+    }
+
+    async function evaluateDecode() {
+      const parts = state.decToken.trim().split('.');
+      if (parts.length !== 3) {
+        state.decError = `Invalid JWT: expected 3 segments, got ${parts.length}`;
+        state.decHeaderObj = { alg: 'HS256' };
+        state.decPayloadObj = {};
+        state.decSigValid = false;
+        state.decSigNote = 'Malformed token structure.';
+        state.decExpiryStatus = 'none';
+        state.decExpiryMessage = '';
+        return;
+      }
+      try {
+        state.decHeaderObj = JSON.parse(b64UrlToStr(parts[0]));
+        state.decPayloadObj = JSON.parse(b64UrlToStr(parts[1]));
+        state.decError = '';
+        evaluateExpiryAndValidity(state.decPayloadObj);
+
+        const alg = state.decHeaderObj.alg || 'HS256';
+
+        if (alg === 'none') {
+          state.decSigValid = parts[2] === '';
+          state.decSigNote = state.decSigValid ? 'Unsecured token (alg: none).' : 'Expected empty signature for alg: none.';
+        } else if (alg.startsWith('HS')) {
+          const expected = await computeSig(alg, `${parts[0]}.${parts[1]}`, state.decSecret, state.decIsB64, '');
+          state.decSigValid = (expected === parts[2]);
+          state.decSigNote = state.decSigValid ? `${alg} HMAC Signature Verified` : `${alg} Signature mismatch`;
+        } else if (alg.startsWith('RS')) {
+          if (!state.decPublicKey.includes('BEGIN PUBLIC KEY')) {
+            state.decSigValid = false;
+            state.decSigNote = 'Provide SPKI Public Key PEM to verify RSA signature.';
+          } else {
+            const clean = state.decPublicKey.replace(/-----BEGIN [^-]+-----/g, '').replace(/-----END [^-]+-----/g, '').replace(/\s+/g, '');
+            const key = await crypto.subtle.importKey(
+              'spki',
+              b64UrlToBytes(clean).buffer,
+              { name: 'RSASSA-PKCS1-v1_5', hash: { name: alg.includes('384') ? 'SHA-384' : alg.includes('512') ? 'SHA-512' : 'SHA-256' } },
+              false,
+              ['verify']
+            );
+            const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64UrlToBytes(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+            state.decSigValid = ok;
+            state.decSigNote = ok ? `${alg} RSA Public Key Verified` : `${alg} RSA verification failed`;
+          }
+        }
+      } catch (err) {
+        state.decError = 'Parse Error: ' + err.message;
+        state.decHeaderObj = {};
+        state.decPayloadObj = {};
+        state.decSigValid = false;
+        state.decSigNote = 'Cannot verify malformed token.';
+        state.decExpiryStatus = 'none';
+        state.decExpiryMessage = '';
+      }
+    }
+
+    async function evaluateEncode() {
+      try {
+        const extra = state.encHeaderJson.trim() ? JSON.parse(state.encHeaderJson) : {};
+        const hObj = { ...extra, alg: state.encAlg };
+        const pObj = {};
+        state.encClaims.forEach(c => {
+          if (c.key.trim()) {
+            pObj[c.key.trim()] = normalizeClaimValue(c);
+          }
+        });
+        const hB64 = strToB64Url(JSON.stringify(hObj));
+        const pB64 = strToB64Url(JSON.stringify(pObj));
+        const signingInput = `${hB64}.${pB64}`;
+        const sig = await computeSig(state.encAlg, signingInput, state.encSecret, state.encIsB64, state.encPrivKey);
+        state.encOutputToken = `${signingInput}.${sig}`;
+        state.encError = '';
+      } catch (e) {
+        state.encError = 'Encoding Error: ' + e.message;
+        state.encOutputToken = '';
+      }
+    }
+
+    function syntaxHighlight(obj) {
+      const json = JSON.stringify(obj, null, 2);
+      return json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, (match) => {
+          let cls = 'j-num';
+          if (/^"/.test(match)) cls = /:$/.test(match) ? 'j-key' : 'j-str';
+          else if (/true|false/.test(match)) cls = 'j-bool';
+          return `<span class="${cls}">${match}</span>`;
+        });
+    }
+
+    function buildTopbar() {
+      const topbar = document.getElementById('topbar-actions');
+      topbar.innerHTML = '';
+
+      const presetSel = document.createElement('div');
+      presetSel.style.minWidth = '195px';
+      topbar.appendChild(presetSel);
+      UILib.createSelect(presetSel, {
+        label: '',
+        options: [
+          { label: 'Sample: HS256 Valid', value: 'valid' },
+          { label: 'Sample: HS256 Expired', value: 'expired' },
+          { label: 'Sample: RS256 RSA', value: 'rs256' }
+        ],
+        value: state.selectedPreset,
+        searchable: false,
+        showClear: false,
+        onChange: (v) => {
+          if (v && v !== state.selectedPreset) loadPreset(v);
+        }
+      });
+
+      const quickAlgSel = document.createElement('div');
+      quickAlgSel.style.minWidth = '155px';
+      topbar.appendChild(quickAlgSel);
+      UILib.createSelect(quickAlgSel, {
+        label: '',
+        options: [
+          { label: 'Alg: HS256', value: 'HS256' },
+          { label: 'Alg: HS384', value: 'HS384' },
+          { label: 'Alg: HS512', value: 'HS512' },
+          { label: 'Alg: RS256', value: 'RS256' },
+          { label: 'Alg: none', value: 'none' }
+        ],
+        value: state.encAlg,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (val) handleEncodeAlgorithmChange(val, true);
+        }
+      });
+
+      UILib.createButton(topbar, {
+        label: 'Export Session JSON',
+        variant: 'outline',
+        onClick: () => {
+          UILib.promptDownload({
+            title: 'Export Session',
+            defaultName: 'tokencraft-session.json',
+            onConfirm: (fn) => {
+              const data = JSON.stringify({ decoded: state.decToken, encoded: state.encOutputToken }, null, 2);
+              const blob = new Blob([data], { type: 'application/json' });
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(blob);
+              a.download = fn || 'session.json';
+              a.click();
+              UILib.toast({ title: 'Exported', message: `Saved ${a.download}`, type: 'success' });
+            }
+          });
+        }
+      });
+    }
+
+    async function handleEncodeAlgorithmChange(val, rebuildTopbarToo = false) {
+      if (!val || val === state.encAlg) return;
+      state.encAlg = val;
+      if (state.encAlg.startsWith('RS') && !state.encPrivKey) {
+        const kp = await ensureRsaKey();
+        state.encPrivKey = kp.priv;
+        state.decPublicKey = kp.pub;
+      }
+      await evaluateEncode();
+      if (rebuildTopbarToo) buildTopbar();
+      if (encodeRootEl) {
+        renderEncodeAlgSelect(encodeRootEl.querySelector('#enc-alg-slot'));
+        renderEncodeKeyControls(encodeRootEl.querySelector('#enc-keys-slot'), encodeRootEl);
+        updateEncodeVisualsOnly(encodeRootEl);
+      }
+      UILib.toast({ title: 'Algorithm Updated', message: `Signing algorithm switched to ${state.encAlg}`, type: 'info' });
+    }
+
+    function renderEncodeAlgSelect(slot) {
+      if (!slot) return;
+      slot.innerHTML = '';
+      UILib.createSelect(slot, {
+        label: '',
+        options: [
+          { label: 'HS256', value: 'HS256' },
+          { label: 'HS384', value: 'HS384' },
+          { label: 'HS512', value: 'HS512' },
+          { label: 'RS256', value: 'RS256' },
+          { label: 'none', value: 'none' }
+        ],
+        value: state.encAlg,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (val) handleEncodeAlgorithmChange(val, true);
+        }
+      });
+    }
+
+    async function loadPreset(type) {
+      state.selectedPreset = type;
+      const now = Math.floor(Date.now() / 1000);
+      if (type === 'valid') {
+        const h = strToB64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+        const p = strToB64Url(JSON.stringify({ sub: 'usr_88192', name: 'Zainab Malik', role: 'admin', iat: now - 60, exp: now + 3600 }));
+        state.decSecret = 'tokencraft-secret-2026';
+        const s = await computeSig('HS256', `${h}.${p}`, state.decSecret, false, '');
+        state.decToken = `${h}.${p}.${s}`;
+      } else if (type === 'expired') {
+        const h = strToB64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+        const p = strToB64Url(JSON.stringify({ sub: 'usr_1092', name: 'Bilal Khan', iat: 1700000000, exp: 1700003600 }));
+        state.decSecret = 'tokencraft-secret-2026';
+        const s = await computeSig('HS256', `${h}.${p}`, state.decSecret, false, '');
+        state.decToken = `${h}.${p}.${s}`;
+      } else if (type === 'rs256') {
+        const kp = await ensureRsaKey();
+        state.decPublicKey = kp.pub;
+        state.encPrivKey = kp.priv;
+        state.encAlg = 'RS256';
+        const h = strToB64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+        const p = strToB64Url(JSON.stringify({ sub: 'usr_enterprise', role: 'owner', iat: now, exp: now + 7200 }));
+        const s = await computeSig('RS256', `${h}.${p}`, '', false, kp.priv);
+        state.decToken = `${h}.${p}.${s}`;
+      }
+      await evaluateDecode();
+      await evaluateEncode();
+      buildTopbar();
+      renderMainTabs();
+      UILib.toast({ title: 'Preset Loaded', message: `Loaded ${type} preset successfully.`, type: 'success' });
+    }
+
+    function renderMainTabs() {
+      const mainTabs = document.getElementById('main-tabs-container');
+      mainTabs.innerHTML = '';
+
+      // --- TAB 1: DECODE & VERIFY ---
+      const decodeContent = document.createElement('div');
+      decodeRootEl = decodeContent;
+      decodeContent.innerHTML = `
+        <div id="dec-err-slot" style="margin-bottom:0.75rem;"></div>
+        <div class="studio-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Encoded JWT Token</h2>
+              <div id="dec-actions" class="row-flex"></div>
+            </div>
+            <div id="dec-input-slot" class="mono-field"></div>
+            <div>
+              <div class="row-flex" style="justify-content:space-between; margin-bottom:0.4rem;">
+                <span class="muted">Color-Coded Segments</span>
+                <div id="dec-badges-row" class="row-flex"></div>
+              </div>
+              <div id="dec-visual" class="token-stage"></div>
+            </div>
+            <div id="dec-expiry-alert"></div>
+            <div id="dec-sig-alert"></div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:1.1rem;">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span class="dot dot-h"></span>Decoded Header</h2>
+              </div>
+              <pre id="dec-h-pre" class="json-preview"></pre>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span class="dot dot-p"></span>Decoded Claims &amp; Payload</h2>
+              </div>
+              <div id="dec-p-tabs"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span class="dot dot-s"></span>Verify Signature</h2>
+                <div id="dec-sig-badge"></div>
+              </div>
+              <div id="dec-verifier"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const decActions = decodeContent.querySelector('#dec-actions');
+      UILib.createButton(decActions, {
+        label: 'Copy JWT',
+        variant: 'outline',
+        onClick: () => {
+          navigator.clipboard?.writeText(state.decToken);
+          UILib.toast({ title: 'Copied', message: 'JWT copied to clipboard.', type: 'success' });
+        }
+      });
+      UILib.createButton(decActions, {
+        label: 'Clear',
+        variant: 'outline',
+        onClick: async () => {
+          state.decToken = '';
+          state.decHeaderObj = { alg: 'HS256', typ: 'JWT' };
+          state.decPayloadObj = {};
+          state.decError = '';
+          state.decSigValid = null;
+          state.decSigNote = '';
+          state.decExpiryStatus = 'none';
+          state.decExpiryMessage = '';
+          renderMainTabs();
+          UILib.toast({ title: 'Cleared', message: 'Debugger token cleared.', type: 'info' });
+        }
+      });
+
+      const decInputSlot = decodeContent.querySelector('#dec-input-slot');
+      UILib.createInput(decInputSlot, {
+        label: 'JWT Token String',
+        type: 'text',
+        placeholder: 'eyJhbGciOiJIUzI1NiIs...',
+        value: state.decToken,
+        onChange: async (val) => {
+          const prevAlg = state.decHeaderObj.alg;
+          state.decToken = val;
+          await evaluateDecode();
+          if (state.decHeaderObj.alg !== prevAlg) {
+            renderVerifierControls(decodeContent.querySelector('#dec-verifier'), decodeContent);
+          }
+          updateDecodeVisualsOnly(decodeContent);
+        }
+      });
+
+      decClaimsContainer = document.createElement('div');
+      decClaimsContainer.className = 'claim-table';
+      decClaimsContainer.style.paddingTop = '0.5rem';
+
+      decJsonPre = document.createElement('pre');
+      decJsonPre.className = 'json-preview';
+      decJsonPre.style.marginTop = '0.5rem';
+
+      UILib.createTabs(decodeContent.querySelector('#dec-p-tabs'), {
+        tabs: [
+          { title: 'Claims Table', content: decClaimsContainer },
+          { title: 'Formatted JSON', content: decJsonPre }
+        ]
+      });
+
+      renderVerifierControls(decodeContent.querySelector('#dec-verifier'), decodeContent);
+      updateDecodeVisualsOnly(decodeContent);
+
+      // --- TAB 2: ENCODE & SIGN ---
+      const encodeContent = document.createElement('div');
+      encodeRootEl = encodeContent;
+      encodeContent.innerHTML = `
+        <div id="enc-err-slot" style="margin-bottom:0.75rem;"></div>
+        <div class="studio-grid">
+          <div style="display:flex; flex-direction:column; gap:1.1rem;">
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span class="dot dot-h"></span>1. Algorithm &amp; Header</h2>
+                <div id="enc-alg-slot" style="min-width:165px;"></div>
+              </div>
+              <div id="enc-head-slot" class="mono-field"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span class="dot dot-p"></span>2. Claims Builder</h2>
+                <div id="enc-quick-btn"></div>
+              </div>
+              <div id="enc-add-bar" class="injector-stack"></div>
+              <div id="enc-claims-list" class="claim-table"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title"><span class="dot dot-s"></span>3. Signing Secret / Key</h2>
+              </div>
+              <div id="enc-keys-slot"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Generated Signed Token</h2>
+              <div id="enc-badges"></div>
+            </div>
+            <div id="enc-visual" class="token-stage"></div>
+            <div id="enc-out-actions" class="row-flex"></div>
+            <div>
+              <div class="muted" style="margin-bottom:0.4rem;">Compiled Header &amp; Payload JSON Preview</div>
+              <pre id="enc-json-prev" class="json-preview"></pre>
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderEncodeAlgSelect(encodeContent.querySelector('#enc-alg-slot'));
+
+      const encHeadSlot = encodeContent.querySelector('#enc-head-slot');
+      UILib.createInput(encHeadSlot, {
+        label: 'Additional Header JSON',
+        type: 'text',
+        value: state.encHeaderJson,
+        onChange: async (v) => {
+          state.encHeaderJson = v;
+          await evaluateEncode();
+          updateEncodeVisualsOnly(encodeContent);
+        }
+      });
+
+      const quickBtn = encodeContent.querySelector('#enc-quick-btn');
+      UILib.createButton(quickBtn, {
+        label: '+ iat / exp',
+        variant: 'outline',
+        onClick: async () => {
+          const now = Math.floor(Date.now() / 1000);
+          state.encClaims = state.encClaims.filter(c => c.key !== 'iat' && c.key !== 'exp');
+          state.encClaims.push({ key: 'iat', val: now, type: 'epochDate' });
+          state.encClaims.push({ key: 'exp', val: now + 3600, type: 'epochDate' });
+          await evaluateEncode();
+          populateEncodeClaimsList(encodeContent.querySelector('#enc-claims-list'), encodeContent);
+          updateEncodeVisualsOnly(encodeContent);
+        }
+      });
+
+      // Separate row for each control in Quick Claim Injector
+      let tempNewKey = '';
+      let tempClaimType = 'string';
+      let tempTypedVal = '';
+
+      const addBar = encodeContent.querySelector('#enc-add-bar');
+      const kWrap = document.createElement('div');
+      const vWrap = document.createElement('div');
+      const tWrap = document.createElement('div');
+      const addBtnContainer = document.createElement('div');
+      addBar.append(kWrap, vWrap, tWrap, addBtnContainer);
+
+      function renderClaimValueControl(typeName) {
+        vWrap.innerHTML = '';
+        if (typeName === 'number') {
+          tempTypedVal = 0;
+          UILib.createNumberStepper(vWrap, {
+            label: 'Value (Number)',
+            value: 0, step: 1,
+            min: -Infinity,max: Infinity,
+            onChange: (n) => { tempTypedVal = Number(n ?? 0); }
+          });
+        } else if (typeName === 'boolean') {
+          tempTypedVal = false;
+          UILib.createSwitch(vWrap, {
+            label: 'Value (Boolean)',
+            checked: false,
+            onChange: (b) => { tempTypedVal = Boolean(b); }
+          });
+        } else if (typeName === 'date') {
+          tempTypedVal = new Date().toISOString();
+          UILib.createDateTimePicker(vWrap, {
+            label: 'Value (Date)',
+            value: tempTypedVal,
+            onChange: (dt) => {
+              tempTypedVal = pickerValueToNormalDate(dt);
+            }
+          });
+        } else if (typeName === 'epochDate') {
+          tempTypedVal = Math.floor(Date.now() / 1000);
+          UILib.createDateTimePicker(vWrap, {
+            label: 'Value (Epoch Date)',
+            value: new Date().toISOString(),
+            onChange: (dt) => {
+              tempTypedVal = pickerValueToEpochSec(dt);
+            }
+          });
+        } else if (typeName === 'color') {
+          tempTypedVal = '#6366f1';
+          UILib.createColorPicker(vWrap, {
+            label: 'Value (Color)',
+            value: '#6366f1',
+            onChange: (c) => { tempTypedVal = c || '#6366f1'; }
+          });
+        } else {
+          tempTypedVal = '';
+          UILib.createInput(vWrap, {
+            label: 'Value (String)',
+            type: 'text',
+            placeholder: 'e.g. read:data',
+            value: '',
+            onChange: (v) => { tempTypedVal = v; }
+          });
+        }
+      }
+
+      UILib.createInput(kWrap, {
+        label: 'Claim Key',
+        type: 'text',
+        placeholder: 'e.g. exp or iat',
+        value: '',
+        onChange: (v) => { tempNewKey = v; }
+      });
+
+      renderClaimValueControl(tempClaimType);
+
+      UILib.createSelect(tWrap, {
+        label: 'Claim Type',
+        options: [
+          { label: 'string', value: 'string' },
+          { label: 'number', value: 'number' },
+          { label: 'boolean', value: 'boolean' },
+          { label: 'date', value: 'date' },
+          { label: 'epochDate', value: 'epochDate' },
+          { label: 'color', value: 'color' }
+        ],
+        value: 'string',
+        searchable: false,
+        showClear: false,
+        onChange: (v) => {
+          tempClaimType = v || 'string';
+          renderClaimValueControl(tempClaimType);
+        }
+      });
+
+      UILib.createButton(addBtnContainer, {
+        label: 'Add Claim',
+        variant: 'primary',
+        onClick: async () => {
+          if (!tempNewKey.trim()) return;
+          const cleanKey = tempNewKey.trim();
+          let finalVal = tempTypedVal;
+          if (tempClaimType === 'epochDate') {
+            finalVal = pickerValueToEpochSec(tempTypedVal);
+          } else if (tempClaimType === 'date') {
+            finalVal = pickerValueToNormalDate(tempTypedVal);
+          }
+          const existingIdx = state.encClaims.findIndex(c => c.key === cleanKey);
+          const item = { key: cleanKey, val: finalVal, type: tempClaimType };
+          if (existingIdx >= 0) state.encClaims[existingIdx] = item;
+          else state.encClaims.push(item);
+
+          await evaluateEncode();
+          populateEncodeClaimsList(encodeContent.querySelector('#enc-claims-list'), encodeContent);
+          updateEncodeVisualsOnly(encodeContent);
+        }
+      });
+
+      populateEncodeClaimsList(encodeContent.querySelector('#enc-claims-list'), encodeContent);
+      renderEncodeKeyControls(encodeContent.querySelector('#enc-keys-slot'), encodeContent);
+      updateEncodeVisualsOnly(encodeContent);
+
+      UILib.createTabs(mainTabs, {
+        tabs: [
+          { title: 'Decode & Verify', content: decodeContent },
+          { title: 'Encode & Sign', content: encodeContent }
+        ]
+      });
+    }
+
+    function updateDecodeVisualsOnly(container) {
+      const parts = state.decToken.trim().split('.');
+      const visual = container.querySelector('#dec-visual');
+      if (parts.length === 3) {
+        visual.innerHTML = `<span class="tok-h">${parts[0]}</span><span class="tok-dot">.</span><span class="tok-p">${parts[1]}</span><span class="tok-dot">.</span><span class="tok-s">${parts[2]}</span>`;
+      } else {
+        visual.textContent = state.decToken || 'Empty token';
+      }
+
+      const errSlot = container.querySelector('#dec-err-slot');
+      errSlot.innerHTML = '';
+      if (state.decError) UILib.createAlert(errSlot, { title: 'Error', message: state.decError, type: 'danger' });
+
+      const alg = state.decHeaderObj.alg || 'HS256';
+      const badgesRow = container.querySelector('#dec-badges-row');
+      badgesRow.innerHTML = '';
+      UILib.createBadge(badgesRow, { text: alg, variant: 'primary' });
+      if (state.decExpiryStatus === 'expired') {
+        UILib.createBadge(badgesRow, { text: 'Expired', variant: 'danger' });
+      } else if (state.decExpiryStatus === 'valid') {
+        UILib.createBadge(badgesRow, { text: 'Active / Valid', variant: 'success' });
+      } else if (state.decExpiryStatus === 'not_yet_valid') {
+        UILib.createBadge(badgesRow, { text: 'Not Yet Valid', variant: 'warning' });
+      }
+
+      const expAlert = container.querySelector('#dec-expiry-alert');
+      expAlert.innerHTML = '';
+      if (state.decExpiryMessage) {
+        const alertType = state.decExpiryStatus === 'expired'
+          ? 'danger'
+          : (state.decExpiryStatus === 'valid' ? 'success' : 'warning');
+        const alertTitle = state.decExpiryStatus === 'expired'
+          ? 'Token Expired'
+          : (state.decExpiryStatus === 'valid' ? 'Token Validity Window' : 'Token Timing Info');
+        UILib.createAlert(expAlert, { title: alertTitle, message: state.decExpiryMessage, type: alertType });
+      }
+
+      const sigBadge = container.querySelector('#dec-sig-badge');
+      sigBadge.innerHTML = '';
+      UILib.createBadge(sigBadge, { text: state.decSigValid ? 'Verified' : 'Invalid', variant: state.decSigValid ? 'success' : 'danger' });
+
+      const sigAlert = container.querySelector('#dec-sig-alert');
+      sigAlert.innerHTML = '';
+      UILib.createAlert(sigAlert, { title: state.decSigValid ? 'Signature Verified' : 'Verification Status', message: state.decSigNote, type: state.decSigValid ? 'success' : 'danger' });
+
+      container.querySelector('#dec-h-pre').innerHTML = syntaxHighlight(state.decHeaderObj);
+
+      if (decClaimsContainer) populateClaimsTable(decClaimsContainer, state.decPayloadObj);
+      if (decJsonPre) decJsonPre.innerHTML = syntaxHighlight(state.decPayloadObj);
+    }
+
+    function updateEncodeVisualsOnly(container) {
+      const parts = state.encOutputToken.split('.');
+      const visual = container.querySelector('#enc-visual');
+      if (parts.length === 3) {
+        visual.innerHTML = `<span class="tok-h">${parts[0]}</span><span class="tok-dot">.</span><span class="tok-p">${parts[1]}</span><span class="tok-dot">.</span><span class="tok-s">${parts[2]}</span>`;
+      } else {
+        visual.textContent = state.encOutputToken || 'Generating...';
+      }
+
+      const errSlot = container.querySelector('#enc-err-slot');
+      errSlot.innerHTML = '';
+      if (state.encError) UILib.createAlert(errSlot, { title: 'Encode Error', message: state.encError, type: 'danger' });
+
+      const badges = container.querySelector('#enc-badges');
+      badges.innerHTML = '';
+      UILib.createBadge(badges, { text: state.encAlg, variant: 'primary' });
+
+      const outActions = container.querySelector('#enc-out-actions');
+      outActions.innerHTML = '';
+      UILib.createButton(outActions, {
+        label: 'Copy JWT',
+        variant: 'primary',
+        onClick: () => {
+          navigator.clipboard?.writeText(state.encOutputToken);
+          UILib.toast({ title: 'Copied', message: 'Signed token copied.', type: 'success' });
+        }
+      });
+      UILib.createButton(outActions, {
+        label: 'Send to Debugger',
+        variant: 'outline',
+        onClick: async () => {
+          state.decToken = state.encOutputToken;
+          state.decSecret = state.encSecret;
+          await evaluateDecode();
+          renderMainTabs();
+          UILib.toast({ title: 'Loaded', message: 'Token sent to Decode tab.', type: 'info' });
+        }
+      });
+      UILib.createButton(outActions, {
+        label: 'Clear Builder',
+        variant: 'outline',
+        onClick: async () => {
+          state.encClaims = [];
+          state.encHeaderJson = '{"typ":"JWT"}';
+          await evaluateEncode();
+          populateEncodeClaimsList(container.querySelector('#enc-claims-list'), container);
+          updateEncodeVisualsOnly(container);
+          UILib.toast({ title: 'Cleared', message: 'Encoder claims cleared.', type: 'info' });
+        }
+      });
+
+      let extra = {};
+      try { extra = state.encHeaderJson.trim() ? JSON.parse(state.encHeaderJson) : {}; } catch {}
+      const pObj = {};
+      state.encClaims.forEach(c => {
+        if (c.key.trim()) {
+          pObj[c.key.trim()] = normalizeClaimValue(c);
+        }
+      });
+      container.querySelector('#enc-json-prev').innerHTML = syntaxHighlight({
+        header: { ...extra, alg: state.encAlg },
+        payload: pObj
+      });
+    }
+
+    function populateClaimsTable(container, payload) {
+      container.innerHTML = '';
+      const keys = Object.keys(payload || {});
+      if (!keys.length) {
+        container.innerHTML = '<div class="muted">No payload claims found.</div>';
+        return;
+      }
+      keys.forEach(k => {
+        const val = payload[k];
+        const row = document.createElement('div');
+        row.className = 'claim-row';
+        let extraInfo = '';
+        if ((k === 'exp' || k === 'iat' || k === 'nbf') && parseTimestampSec(val) !== null) {
+          extraInfo = `<span class="claim-meta">${formatDisplayDateTime(val)}</span>`;
+        }
+        row.innerHTML = `
+          <div>
+            <span class="claim-k">${k}</span>
+            <span class="claim-meta">${REGISTERED_CLAIMS[k] || 'Custom Claim'}</span>
+            ${extraInfo}
+          </div>
+          <div class="claim-v">${typeof val === 'object' ? JSON.stringify(val) : val}</div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function populateEncodeClaimsList(container, parentContainer) {
+      container.innerHTML = '';
+      state.encClaims.forEach((c, idx) => {
+        const row = document.createElement('div');
+        row.className = 'claim-row';
+        const subDate = c.type === 'epochDate' && typeof c.val === 'number'
+          ? `<span class="claim-meta">${formatDisplayDateTime(c.val)}</span>`
+          : '';
+        row.innerHTML = `
+          <div>
+            <span class="claim-k">${c.key}</span>
+            <span class="claim-meta">type: ${c.type || 'string'}</span>
+            ${subDate}
+          </div>
+          <div class="row-flex"><span style="font-family:monospace;font-size:0.8rem;">${c.val}</span></div>
+        `;
+        const delWrap = document.createElement('div');
+        UILib.createButton(delWrap, {
+          label: 'Remove',
+          variant: 'outline',
+          onClick: async () => {
+            state.encClaims.splice(idx, 1);
+            await evaluateEncode();
+            populateEncodeClaimsList(container, parentContainer);
+            updateEncodeVisualsOnly(parentContainer);
+          }
+        });
+        row.querySelector('.row-flex').appendChild(delWrap);
+        container.appendChild(row);
+      });
+    }
+
+    function renderVerifierControls(container, decodeContainer) {
+      container.innerHTML = '';
+      const alg = state.decHeaderObj.alg || 'HS256';
+      if (alg.startsWith('RS')) {
+        const wrap = document.createElement('div');
+        wrap.className = 'mono-field';
+        container.appendChild(wrap);
+        UILib.createInput(wrap, {
+          label: 'RSA Public Key PEM',
+          type: 'text',
+          value: state.decPublicKey,
+          onChange: async (v) => {
+            state.decPublicKey = v;
+            await evaluateDecode();
+            updateDecodeVisualsOnly(decodeContainer);
+          }
+        });
+      } else if (alg === 'none') {
+        const note = document.createElement('div');
+        note.className = 'muted';
+        note.textContent = 'Algorithm is none. No verification key needed.';
+        container.appendChild(note);
+      } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'mono-field';
+        container.appendChild(wrap);
+        UILib.createInput(wrap, {
+          label: `HMAC Secret Key (${alg})`,
+          type: 'text',
+          value: state.decSecret,
+          onChange: async (v) => {
+            state.decSecret = v;
+            await evaluateDecode();
+            updateDecodeVisualsOnly(decodeContainer);
+          }
+        });
+      }
+    }
+
+    function renderEncodeKeyControls(container, parentContainer) {
+      container.innerHTML = '';
+      if (state.encAlg.startsWith('RS')) {
+        const wrap = document.createElement('div');
+        wrap.className = 'mono-field';
+        container.appendChild(wrap);
+        UILib.createInput(wrap, {
+          label: 'RSA Private Key PEM',
+          type: 'text',
+          value: state.encPrivKey,
+          onChange: async (v) => {
+            state.encPrivKey = v;
+            await evaluateEncode();
+            updateEncodeVisualsOnly(parentContainer);
+          }
+        });
+      } else if (state.encAlg === 'none') {
+        const msg = document.createElement('div');
+        msg.className = 'muted';
+        msg.textContent = 'Unsecured token format (alg: none).';
+        container.appendChild(msg);
+      } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'mono-field';
+        container.appendChild(wrap);
+        UILib.createInput(wrap, {
+          label: `HMAC Signing Secret (${state.encAlg})`,
+          type: 'text',
+          value: state.encSecret,
+          onChange: async (v) => {
+            state.encSecret = v;
+            await evaluateEncode();
+            updateEncodeVisualsOnly(parentContainer);
+          }
+        });
+      }
+    }
+
+    (async function init() {
+      await loadPreset('valid');
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advanced CSS Blob Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:hsl(var(--background));color:hsl(var(--foreground));font:15px/1.5 system-ui,sans-serif}
+    .app{max-width:1440px;margin:auto;padding:clamp(18px,4vw,48px)}
+    header{margin-bottom:28px}
+    h1{margin:0 0 10px;font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.12;letter-spacing:-.04em}
+    .sub{max-width:680px;margin:0;color:hsl(var(--muted-foreground))}
+    .layout{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:22px;align-items:start}
+
+    .panel,.stage-card,.code-card{
+      min-width:0;
+      background:hsl(var(--card));
+      border:1px solid hsl(var(--border));
+      border-radius:var(--radius);
+      box-shadow:0 8px 28px hsl(var(--foreground)/.04)
+    }
+
+    .panel{padding:22px}
+    .panel h2,.section-title{margin:0 0 16px;font-size:1rem}
+    .controls{display:flex;flex-direction:column;gap:15px;min-width:0}
+    .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+    .actions,.code-actions{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      flex-wrap:wrap
+    }
+
+    .actions{margin-top:18px}
+    .actions>div,.code-actions>div{
+      display:block!important;
+      width:fit-content!important;
+      max-width:100%;
+      min-width:0;
+      flex:0 0 auto
+    }
+
+    .right{display:grid;min-width:0;gap:18px}
+    .stage-card,.code-card{overflow:hidden}
+
+    .stage-top,.code-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:16px 20px;
+      border-bottom:1px solid hsl(var(--border))
+    }
+
+    .stage-top h2,.code-head h2{margin:0;font-size:1rem}
+
+    .stage{
+      display:grid;
+      min-height:410px;
+      padding:38px;
+      place-items:center;
+      background-color:hsl(var(--muted)/.26);
+      background-image:
+        linear-gradient(45deg,hsl(var(--border)/.48) 25%,transparent 25%),
+        linear-gradient(-45deg,hsl(var(--border)/.48) 25%,transparent 25%),
+        linear-gradient(45deg,transparent 75%,hsl(var(--border)/.48) 75%),
+        linear-gradient(-45deg,transparent 75%,hsl(var(--border)/.48) 75%);
+      background-position:0 0,0 12px,12px -12px,-12px 0;
+      background-size:24px 24px
+    }
+
+    .blob{
+      width:min(62vw,330px);
+      aspect-ratio:1;
+      background:#6c63ff;
+      border-radius:50%;
+      box-shadow:0 22px 60px hsl(var(--foreground)/.15);
+      transition:border-radius .18s ease,background .18s ease
+    }
+
+    .code-actions{justify-content:flex-start;gap:8px}
+    .code{
+      min-height:105px;
+      margin:0;
+      padding:18px 20px;
+      overflow:auto;
+      overflow-wrap:anywhere;
+      color:hsl(var(--foreground));
+      font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;
+      white-space:pre
+    }
+
+    .mode-note,.footer-note{
+      margin:12px 0 0;
+      color:hsl(var(--muted-foreground));
+      font-size:.82rem
+    }
+
+    /* Preset preview buttons */
+    .quick{
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-end;
+      gap:9px
+    }
+
+    .preset-button{
+      display:grid;
+      width:42px;
+      height:42px;
+      padding:6px;
+      place-items:center;
+      cursor:pointer;
+      border:1px solid hsl(var(--border));
+      border-radius:var(--radius);
+      background:hsl(var(--background));
+      transition:border-color .18s ease,transform .18s ease
+    }
+
+    .preset-button:hover{
+      border-color:hsl(var(--primary));
+      transform:translateY(-2px)
+    }
+
+    .preset-button.active{
+      border-color:hsl(var(--primary));
+      box-shadow:0 0 0 2px hsl(var(--primary)/.18)
+    }
+
+    .preset-preview{
+      display:block;
+      width:27px;
+      height:27px;
+      background:#6c63ff;
+      transition:border-radius .18s ease,background .18s ease
+    }
+
+    @media(max-width:850px){
+      .layout{grid-template-columns:1fr}
+      .stage{min-height:340px}
+    }
+
+    @media(max-width:500px){
+      .app{padding:18px 14px}
+      .panel{padding:17px}
+      .stage{min-height:270px;padding:22px}
+      .blob{width:min(68vw,260px)}
+      .code-head{align-items:flex-start;flex-direction:column}
+      .row{gap:8px}
+      .stage-top{align-items:flex-start;flex-direction:column}
+      .quick{justify-content:flex-start}
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <header>
+      <h1>Advanced CSS Blob Generator</h1>
+      <p class="sub">
+        Shape, color, and animate organic blobs, then copy production-ready CSS
+        or download it as a stylesheet.
+      </p>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Shape controls</h2>
+
+        <div class="controls">
+          <div id="mode"></div>
+          <div id="color"></div>     
+          <div id="size"></div>
+          <div id="radius"></div>   
+          <div id="seed"></div>
+          <div id="animate"></div>
+          <div id="duration"></div>
+          <div id="gradient"></div>
+        </div>
+
+        <p class="mode-note">
+          Tip: independent corner values create more natural, distinctive silhouettes.
+        </p>
+
+        <div class="actions">
+          <div id="random"></div>
+          <div id="reset"></div>
+        </div>
+
+        <p class="footer-note">
+          The preview uses a transparent checkerboard so you can judge the edge clearly.
+        </p>
+      </section>
+
+      <section class="right">
+        <div class="stage-card">
+          <div class="stage-top">
+            <h2>Live preview</h2>
+            <div class="quick" id="presets" aria-label="Blob shape presets"></div>
+          </div>
+
+          <div class="stage">
+            <div class="blob" id="blob"></div>
+          </div>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <h2>Generated CSS</h2>
+            <div class="code-actions">
+              <div id="copy"></div>
+              <div id="download"></div>
+            </div>
+          </div>
+          <pre class="code" id="css"></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const $=id=>document.getElementById(id);
+
+      const defaults={
+        mode:"organic",
+        color:"#6c63ff",
+        size:330,
+        radius:50,
+        seed:"50% 50% 50% 50% / 50% 50% 50% 50%",
+        animate:false,
+        duration:8,
+        gradient:false
+      };
+
+      const state={...defaults};
+
+      const presets=[
+        "50% 50% 50% 50% / 50% 50% 50% 50%",
+        "62% 38% 54% 46% / 47% 61% 39% 53%",
+        "38% 62% 41% 59% / 59% 42% 58% 41%",
+        "70% 30% 48% 52% / 53% 42% 58% 47%"
+      ];
+
+      function shift(hex,delta){
+        if(!/^#[\da-f]{6}$/i.test(hex))return hex;
+
+        const value=parseInt(hex.slice(1),16);
+        const channels=[
+          value>>16,
+          (value>>8)&255,
+          value&255
+        ].map(channel=>Math.max(0,Math.min(255,channel+delta)));
+
+        return"#"+channels
+          .map(channel=>channel.toString(16).padStart(2,"0"))
+          .join("");
+      }
+
+      function getShape(){
+        if(state.mode==="circle")return"50%";
+        if(state.mode==="rounded")return`${state.radius}%`;
+        return state.seed;
+      }
+
+      function getBackground(){
+        return state.gradient
+          ?`linear-gradient(135deg, ${state.color}, ${shift(state.color,-32)})`
+          :state.color;
+      }
+
+      function makeCss(){
+        const shape=getShape();
+        const background=getBackground();
+
+        let css=`.blob {
+  width: ${state.size}px;
+  aspect-ratio: 1;
+  background: ${background};
+  border-radius: ${shape};
+}`;
+
+        if(state.animate&&state.mode==="organic"){
+          const index=Math.max(0,presets.indexOf(shape));
+          const next=presets[(index+1)%presets.length];
+
+          css+=`\n\n.blob {
+  animation: morph ${state.duration}s ease-in-out infinite alternate;
+}
+
+@keyframes morph {
+  from { border-radius: ${shape}; }
+  to { border-radius: ${next}; }
+}`;
+        }
+
+        return css;
+      }
+
+      function updatePresetPreviews(){
+        document.querySelectorAll(".preset-button").forEach(button=>{
+          const index=Number(button.dataset.index);
+          const preview=button.querySelector(".preset-preview");
+
+          preview.style.borderRadius=presets[index];
+          preview.style.background=getBackground();
+
+          button.classList.toggle(
+            "active",
+            state.mode==="organic"&&state.seed===presets[index]
+          );
+        });
+      }
+
+      function sync(){
+        const blob=$("blob");
+
+        blob.style.width=`min(62vw, ${state.size}px)`;
+        blob.style.borderRadius=getShape();
+        blob.style.background=getBackground();
+        blob.style.animation=
+          state.animate&&state.mode==="organic"
+            ?`morph ${state.duration}s ease-in-out infinite alternate`
+            :"none";
+
+        $("css").textContent=makeCss();
+        updatePresetPreviews();
+      }
+
+      function randomize(){
+        const value=()=>25+Math.floor(Math.random()*51);
+
+        state.seed=
+          `${value()}% ${value()}% ${value()}% ${value()}% / `+
+          `${value()}% ${value()}% ${value()}% ${value()}%`;
+
+        state.mode="organic";
+        renderControls();
+        sync();
+      }
+
+      function reset(){
+        Object.assign(state,defaults);
+        renderControls();
+        sync();
+
+        UILib.toast({
+          title:"Reset complete",
+          message:"Controls and preview returned to their default values.",
+          type:"success"
+        });
+      }
+
+      function renderControls(){
+        [
+          "mode","color","size","radius","seed",
+          "animate","duration","gradient","random","reset"
+        ].forEach(id=>$(id).replaceChildren());
+
+        UILib.createSelect($("mode"),{
+          label:"Shape style",
+          options:[
+            {label:"Organic blob",value:"organic"},
+            {label:"Circle",value:"circle"},
+            {label:"Rounded shape",value:"rounded"}
+          ],
+          value:state.mode,
+          onChange:value=>{
+            state.mode=value;
+            sync();
+          }
+        });
+
+        UILib.createColorPicker($("color"),{
+          label:"Blob color",
+          value:state.color,
+          format:"HEX",
+          onChange:value=>{
+            state.color=value;
+            sync();
+          }
+        });
+
+        UILib.createSlider($("size"),{
+          label:"Size",
+          min:120,
+          max:520,
+          step:10,
+          value:state.size,
+          suffix:" px",
+          onChange:value=>{
+            state.size=Number(value);
+            sync();
+          }
+        });
+
+        UILib.createSlider($("radius"),{
+          label:"Corner roundness",
+          min:10,
+          max:100,
+          step:1,
+          value:state.radius,
+          suffix:"%",
+          onChange:value=>{
+            state.radius=Number(value);
+            sync();
+          }
+        });
+
+        UILib.createInput($("seed"),{
+          label:"Custom border-radius",
+          type:"text",
+          placeholder:"e.g. 60% 40% 55% 45% / 45% 55% 40% 60%",
+          value:state.seed,
+          onChange:value=>{
+            state.seed=value;
+            state.mode="organic";
+            sync();
+          }
+        });
+
+        UILib.createSwitch($("animate"),{
+          label:"Animate organic morph",
+          checked:state.animate,
+          onChange:value=>{
+            state.animate=Boolean(value);
+            sync();
+          }
+        });
+
+        UILib.createSlider($("duration"),{
+          label:"Animation duration",
+          min:2,
+          max:20,
+          step:1,
+          value:state.duration,
+          suffix:" s",
+          onChange:value=>{
+            state.duration=Number(value);
+            sync();
+          }
+        });
+
+        UILib.createSwitch($("gradient"),{
+          label:"Use subtle gradient",
+          checked:state.gradient,
+          onChange:value=>{
+            state.gradient=Boolean(value);
+            sync();
+          }
+        });
+
+        UILib.createButton($("random"),{
+          label:"Randomize",
+          variant:"primary",
+          onClick:randomize
+        });
+
+        UILib.createButton($("reset"),{
+          label:"Reset",
+          variant:"outline",
+          onClick:reset
+        });
+      }
+
+      UILib.createButton($("copy"),{
+        label:"Copy CSS",
+        variant:"outline",
+        onClick:async()=>{
+          try{
+            await navigator.clipboard.writeText(makeCss());
+            UILib.toast({
+              title:"Copied",
+              message:"CSS copied to clipboard.",
+              type:"success"
+            });
+          }catch{
+            UILib.toast({
+              title:"Copy unavailable",
+              message:"Select and copy the CSS manually.",
+              type:"error"
+            });
+          }
+        }
+      });
+
+      UILib.createButton($("download"),{
+        label:"Download",
+        variant:"secondary",
+        onClick:()=>UILib.promptDownload({
+          title:"Download CSS",
+          defaultName:"blob.css",
+          onConfirm:name=>{
+            if(!name)return;
+
+            const link=document.createElement("a");
+            const url=URL.createObjectURL(
+              new Blob([makeCss()],{type:"text/css"})
+            );
+
+            link.href=url;
+            link.download=name.toLowerCase().endsWith(".css")
+              ?name
+              :`${name}.css`;
+            link.click();
+
+            setTimeout(()=>URL.revokeObjectURL(url),1000);
+          }
+        })
+      });
+
+      presets.forEach((preset,index)=>{
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="preset-button";
+        button.dataset.index=index;
+        button.setAttribute("aria-label",`Apply shape preset ${index+1}`);
+        button.title=`Preset ${index+1}`;
+
+        const preview=document.createElement("span");
+        preview.className="preset-preview";
+        preview.style.borderRadius=preset;
+
+        button.appendChild(preview);
+
+        button.addEventListener("click",()=>{
+          state.mode="organic";
+          state.seed=preset;
+          renderControls();
+          sync();
+        });
+
+        $("presets").appendChild(button);
+      });
+
+      const animationStyle=document.createElement("style");
+      animationStyle.textContent=`
+        @keyframes morph {
+          from { border-radius: 50% 50% 50% 50% / 50% 50% 50% 50%; }
+          to { border-radius: 38% 62% 41% 59% / 59% 42% 58% 41%; }
+        }
+      `;
+      document.head.appendChild(animationStyle);
+
+      renderControls();
+      sync();
+    })();
+  </script>
+</body>
+</html>

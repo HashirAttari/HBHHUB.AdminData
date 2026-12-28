@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SVG Pattern &amp; Grid Generator</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; max-width: 100vw; overflow-x: clip;
+      background: hsl(var(--background)); color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 0.85rem; line-height: 1.4;
+    }
+    .shell { display: flex; flex-direction: column; gap: 0.7rem; padding: 0.7rem; max-width: 78rem; margin: 0 auto; }
+    .panel {
+      background: hsl(var(--card)); color: hsl(var(--card-foreground));
+      border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+    }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem; padding: 0.55rem 0.75rem; }
+    .brand { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; }
+    .title { margin: 0; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; flex: 0 1 auto; }
+    .top-actions > * { flex-shrink: 0; }
+    .main-grid { display: grid; grid-template-columns: minmax(19rem, 25rem) minmax(0, 1fr); gap: 0.7rem; align-items: start; }
+    @media (max-width: 860px) { .main-grid { grid-template-columns: 1fr; } }
+    .col-ctrl, .col-prev { display: flex; flex-direction: column; gap: 0.65rem; padding: 0.75rem; min-width: 0; }
+    .sec-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; flex-wrap: wrap;
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+      color: hsl(var(--muted-foreground));
+    }
+    .sec-head.output-label-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+    }
+    .code-btn-row {
+      display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;
+      text-transform: none; letter-spacing: normal;
+    }
+    .format-row {
+      width: 100%; display: flex; align-items: center; justify-content: center;
+      text-transform: none; letter-spacing: normal;
+    }
+    .format-row > div { width: 100%; }
+    .pair-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+    .pair-2.single-col { grid-template-columns: 1fr; }
+    @media (max-width: 440px) { .pair-2 { grid-template-columns: 1fr; } }
+    .color-box {
+      padding: 0.55rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.35);
+      display: flex; flex-direction: column; gap: 0.4rem; min-width: 0;
+    }
+    .color-top { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; font-size: 0.76rem; font-weight: 600; }
+    .hex-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem;
+      padding: 0.1rem 0.38rem; border-radius: var(--radius);
+      background: hsl(var(--background)); border: 1px solid hsl(var(--border));
+    }
+    .stage-wrap {
+      position: relative; width: 100%; height: 22rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); overflow: hidden;
+      background-image: linear-gradient(45deg, hsl(var(--muted)) 25%, transparent 25%),
+        linear-gradient(-45deg, hsl(var(--muted)) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, hsl(var(--muted)) 75%),
+        linear-gradient(-45deg, transparent 75%, hsl(var(--muted)) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .stage-svg { width: 100%; height: 100%; display: block; }
+    .tile-badge {
+      position: absolute; bottom: 0.55rem; right: 0.55rem;
+      display: flex; align-items: center; gap: 0.4rem;
+      padding: 0.3rem 0.45rem; border-radius: var(--radius);
+      background: hsl(var(--card) / 0.92); border: 1px solid hsl(var(--border));
+      font-size: 0.72rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      backdrop-filter: blur(4px);
+    }
+    .tile-thumb { width: 22px; height: 22px; border-radius: 3px; border: 1px solid hsl(var(--border)); overflow: hidden; flex-shrink: 0; }
+    .presets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .preset-chip {
+      display: inline-flex; align-items: center; gap: 0.38rem;
+      padding: 0.32rem 0.6rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.35);
+      font-size: 0.76rem; font-weight: 500; cursor: pointer;
+    }
+    .preset-chip:hover { background: hsl(var(--muted)); }
+    .swatches { display: inline-flex; gap: 2px; }
+    .swatches span { width: 10px; height: 10px; border-radius: 50%; border: 1px solid hsl(var(--border)); }
+    .code-box {
+      width: 100%;
+      padding: 0.65rem 0.75rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.38);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem; line-height: 1.45; white-space: pre-wrap; word-break: break-all;
+      max-height: 11rem; overflow-y: auto; margin: 0;
+    }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .meta-pill {
+      flex: 1 1 8rem; padding: 0.45rem 0.6rem; border-radius: var(--radius);
+      border: 1px solid hsl(var(--border)); background: hsl(var(--background));
+      display: flex; flex-direction: column; gap: 0.1rem;
+    }
+    .meta-pill span:first-child { font-size: 0.68rem; color: hsl(var(--muted-foreground)); }
+    .meta-pill span:last-child { font-size: 0.84rem; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="panel topbar">
+      <div class="brand">
+        <h1 class="title">🕸️ SVG Pattern &amp; Grid Generator</h1>
+        <div id="patternBadge"></div>
+      </div>
+      <div class="top-actions" id="topActions"></div>
+    </header>
+
+    <div class="main-grid">
+      <aside class="panel col-ctrl" id="ctrlCol"></aside>
+      <main class="panel col-prev">
+        <div class="sec-head">
+          <span>Live Seamless Canvas</span>
+          <span id="dimLabel"></span>
+        </div>
+
+        <div class="stage-wrap">
+          <div id="stageHost" style="width:100%;height:100%;"></div>
+          <div class="tile-badge">
+            <div class="tile-thumb" id="tileThumb"></div>
+            <span id="tileDimTxt"></span>
+          </div>
+        </div>
+
+        <div class="sec-head"><span>Quick Presets</span><span>Click to load</span></div>
+        <div class="presets" id="presetRow"></div>
+
+        <div class="meta-strip" id="metaStrip"></div>
+
+        <div class="sec-head output-label-row">
+          <span>Generated Output</span>
+          <div class="code-btn-row" id="codeActions"></div>
+        </div>
+        <div class="format-row" id="formatSlot"></div>
+        <pre class="code-box" id="codeOut"></pre>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULTS = {
+      type: 'grid',
+      fg: '#3B82F6',
+      bg: '#0F172A',
+      transparentBg: false,
+      size: 32,
+      stroke: 1.5,
+      opacity: 0.45,
+      angle: 0,
+      scale: 1,
+      subdivisions: 4,
+      codeTab: 'svg'
+    };
+
+    const PRESETS = [
+      { name: 'Blueprint Grid', type: 'subgrid', fg: '#38BDF8', bg: '#0C4A6E', transparentBg: false, size: 48, stroke: 1, opacity: 0.45, angle: 0, scale: 1, subdivisions: 4 },
+      { name: 'Minimal Dots', type: 'dots', fg: '#64748B', bg: '#F8FAFC', transparentBg: false, size: 22, stroke: 2, opacity: 0.55, angle: 0, scale: 1, subdivisions: 4 },
+      { name: 'Diagonal Hatch', type: 'hatch', fg: '#A855F7', bg: '#1E1B4B', transparentBg: false, size: 20, stroke: 2, opacity: 0.4, angle: 45, scale: 1, subdivisions: 4 },
+      { name: 'Plus Matrix', type: 'plus', fg: '#10B981', bg: '#022C22', transparentBg: false, size: 30, stroke: 1.5, opacity: 0.6, angle: 0, scale: 1, subdivisions: 4 },
+      { name: 'Isometric Cube', type: 'isometric', fg: '#F59E0B', bg: '#18181B', transparentBg: false, size: 40, stroke: 1.2, opacity: 0.4, angle: 0, scale: 1, subdivisions: 4 },
+      { name: 'Checkerboard', type: 'checker', fg: '#CBD5E1', bg: '#FFFFFF', transparentBg: false, size: 28, stroke: 1, opacity: 0.65, angle: 0, scale: 1, subdivisions: 4 }
+    ];
+
+    const PATTERN_LABELS = {
+      grid: 'Square Grid',
+      subgrid: 'Major / Minor Grid',
+      dots: 'Polka Dots',
+      crossdots: 'Offset Dots',
+      hatch: 'Line Stripes',
+      crosshatch: 'Crosshatch',
+      plus: 'Plus Crosses',
+      diagonal: 'Diagonal Mesh',
+      isometric: 'Isometric Grid',
+      checker: 'Checkerboard'
+    };
+
+    let state = { ...DEFAULTS };
+    let pickers = {};
+    let syncing = false;
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, txt) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (txt !== undefined) n.textContent = txt;
+      return n;
+    };
+    const slot = (parent, cls, fn) => {
+      const d = el('div', cls);
+      parent.appendChild(d);
+      fn(d);
+      return d;
+    };
+    const clearMount = (id, fn) => { $(id).innerHTML = ''; fn($(id)); };
+
+    const buildTileGeometry = () => {
+      const s = state.size;
+      const w = state.stroke;
+      const c = state.fg;
+      const op = state.opacity;
+      const half = s / 2;
+      const q = s / 4;
+
+      switch (state.type) {
+        case 'grid':
+          return {
+            w: s, h: s,
+            inner: `<path d="M ${s} 0 L 0 0 0 ${s}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}"/>`
+          };
+        case 'subgrid': {
+          const n = Math.max(2, state.subdivisions);
+          const step = s / n;
+          let minor = '';
+          for (let i = 1; i < n; i++) {
+            const p = +(i * step).toFixed(2);
+            minor += `M ${p} 0 V ${s} M 0 ${p} H ${s} `;
+          }
+          return {
+            w: s, h: s,
+            inner: `<path d="${minor.trim()}" fill="none" stroke="${c}" stroke-width="${Math.max(0.5, w * 0.55)}" stroke-opacity="${+(op * 0.45).toFixed(2)}"/>` +
+                   `<path d="M ${s} 0 L 0 0 0 ${s}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}"/>`
+          };
+        }
+        case 'dots':
+          return {
+            w: s, h: s,
+            inner: `<circle cx="${half}" cy="${half}" r="${Math.max(0.8, w)}" fill="${c}" fill-opacity="${op}"/>`
+          };
+        case 'crossdots':
+          return {
+            w: s, h: s,
+            inner: `<circle cx="${q}" cy="${q}" r="${Math.max(0.8, w)}" fill="${c}" fill-opacity="${op}"/>` +
+                   `<circle cx="${q * 3}" cy="${q * 3}" r="${Math.max(0.8, w)}" fill="${c}" fill-opacity="${op}"/>`
+          };
+        case 'hatch':
+          return {
+            w: s, h: s,
+            inner: `<line x1="0" y1="${half}" x2="${s}" y2="${half}" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}"/>`
+          };
+        case 'crosshatch':
+          return {
+            w: s, h: s,
+            inner: `<path d="M 0 0 L ${s} ${s} M ${s} 0 L 0 ${s}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}"/>`
+          };
+        case 'plus': {
+          const arm = Math.min(half * 0.55, Math.max(2.5, w * 2.4));
+          return {
+            w: s, h: s,
+            inner: `<path d="M ${half - arm} ${half} H ${half + arm} M ${half} ${half - arm} V ${half + arm}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-opacity="${op}"/>`
+          };
+        }
+        case 'diagonal':
+          return {
+            w: s, h: s,
+            inner: `<path d="M 0 ${s} L ${s} 0 M ${-q} ${q} L ${q} ${-q} M ${s - q} ${s + q} L ${s + q} ${s - q}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}"/>`
+          };
+        case 'isometric': {
+          const h = +(s * 0.57735).toFixed(2);
+          return {
+            w: s, h: h * 2,
+            inner: `<path d="M 0 ${h} L ${half} 0 L ${s} ${h} L ${half} ${h * 2} Z M ${half} 0 V ${h * 2}" fill="none" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}"/>`
+          };
+        }
+        case 'checker':
+          return {
+            w: s, h: s,
+            inner: `<rect x="0" y="0" width="${half}" height="${half}" fill="${c}" fill-opacity="${op}"/>` +
+                   `<rect x="${half}" y="${half}" width="${half}" height="${half}" fill="${c}" fill-opacity="${op}"/>`
+          };
+        default:
+          return { w: s, h: s, inner: '' };
+      }
+    };
+
+    const buildSvgStrings = () => {
+      const { w, h, inner } = buildTileGeometry();
+      const tfParts = [];
+      if (state.angle !== 0) tfParts.push(`rotate(${state.angle})`);
+      if (state.scale !== 1) tfParts.push(`scale(${state.scale})`);
+      const tfAttr = tfParts.length ? ` patternTransform="${tfParts.join(' ')}"` : '';
+      const bgRect = state.transparentBg ? '' : `<rect width="100%" height="100%" fill="${state.bg}"/>`;
+      const tileBgRect = state.transparentBg ? '' : `<rect width="${w}" height="${h}" fill="${state.bg}"/>`;
+
+      const fullSvg =
+`<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <defs>
+    <pattern id="pat" width="${w}" height="${h}" patternUnits="userSpaceOnUse"${tfAttr}>
+      ${inner}
+    </pattern>
+  </defs>
+  ${bgRect ? bgRect + '\n  ' : ''}<rect width="100%" height="100%" fill="url(#pat)"/>
+</svg>`;
+
+      const tileSvg =
+`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  ${tileBgRect ? tileBgRect + '\n  ' : ''}${inner}
+</svg>`;
+
+      const encoded = encodeURIComponent(fullSvg.replace(/\s+/g, ' ').trim());
+      const cssSnippet =
+`.pattern-bg {
+  background-color: ${state.transparentBg ? 'transparent' : state.bg};
+  background-image: url("data:image/svg+xml,${encoded}");
+}`;
+
+      return { w, h, fullSvg, tileSvg, cssSnippet, bytes: new Blob([fullSvg]).size };
+    };
+
+    const getActiveOutput = () => {
+      const { fullSvg, tileSvg, cssSnippet } = buildSvgStrings();
+      if (state.codeTab === 'css') {
+        return {
+          text: cssSnippet,
+          ext: 'css',
+          mime: 'text/css;charset=utf-8',
+          fileName: `${state.type}-pattern.css`,
+          label: 'CSS'
+        };
+      }
+      if (state.codeTab === 'tile') {
+        return {
+          text: tileSvg,
+          ext: 'svg',
+          mime: 'image/svg+xml;charset=utf-8',
+          fileName: `${state.type}-tile.svg`,
+          label: 'Tile SVG'
+        };
+      }
+      return {
+        text: fullSvg,
+        ext: 'svg',
+        mime: 'image/svg+xml;charset=utf-8',
+        fileName: `${state.type}-pattern.svg`,
+        label: 'SVG'
+      };
+    };
+
+    const setColors = (fg, bg) => {
+      state.fg = fg;
+      state.bg = bg;
+      syncing = true;
+      pickers.fg?.setValue(fg);
+      pickers.bg?.setValue(bg);
+      syncing = false;
+      renderPreview();
+    };
+
+    function buildTopbar() {
+      clearMount('patternBadge', b => UILib.createBadge(b, {
+        text: PATTERN_LABELS[state.type] || 'Grid',
+        variant: 'primary'
+      }));
+
+      clearMount('topActions', row => {
+        slot(row, null, s => UILib.createButton(s, {
+          label: '⇄ Swap', variant: 'outline',
+          onClick: () => setColors(state.bg, state.fg)
+        }));
+
+        slot(row, null, s => UILib.createButton(s, {
+          label: '🎲 Randomize', variant: 'secondary',
+          onClick: () => {
+            const keys = Object.keys(PATTERN_LABELS);
+            state.type = keys[Math.floor(Math.random() * keys.length)];
+            state.size = 16 + Math.floor(Math.random() * 44);
+            state.stroke = +(0.8 + Math.random() * 2.6).toFixed(1);
+            state.opacity = +(0.25 + Math.random() * 0.6).toFixed(2);
+            state.angle = [0, 0, 15, 30, 45][Math.floor(Math.random() * 5)];
+            state.fg = UILib.getRandomHex();
+            state.bg = UILib.getRandomHex();
+            buildTopbar();
+            buildControls();
+            renderPreview();
+          }
+        }));
+
+        slot(row, null, s => UILib.createButton(s, {
+          label: '↺ Reset', variant: 'outline',
+          onClick: () => UILib.modal({
+            title: 'Reset Generator',
+            message: 'Restore default grid settings and colors?',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              state = { ...DEFAULTS };
+              buildTopbar();
+              buildControls();
+              renderPreview();
+            }
+          })
+        }));
+      });
+
+      clearMount('codeActions', row => {
+        slot(row, null, s => UILib.createButton(s, {
+          label: '📋 Copy', variant: 'primary',
+          onClick: () => {
+            const out = getActiveOutput();
+            navigator.clipboard?.writeText(out.text);
+            UILib.toast({
+              title: `${out.label} Copied`,
+              message: 'Ready to paste into your project.',
+              type: 'success',
+              duration: 1600
+            });
+          }
+        }));
+
+        slot(row, null, s => UILib.createButton(s, {
+          label: '💾 Export', variant: 'outline',
+          onClick: () => {
+            const out = getActiveOutput();
+            const suffix = `.${out.ext}`;
+            UILib.promptDownload({
+              title: `Export ${out.label}`,
+              defaultName: out.fileName,
+              onConfirm: name => {
+                const clean = String(name || out.fileName).trim() || out.fileName;
+                const finalName = clean.toLowerCase().endsWith(suffix) ? clean : `${clean}${suffix}`;
+                const blob = new Blob([out.text], { type: out.mime });
+                const url = URL.createObjectURL(blob);
+                const a = el('a');
+                a.href = url;
+                a.download = finalName;
+                a.click();
+                URL.revokeObjectURL(url);
+              }
+            });
+          }
+        }));
+      });
+
+      clearMount('formatSlot', wrap => {
+        slot(wrap, null, s => {
+          UILib.createSelect(s, {
+            options: [
+              { label: 'Full Seamless SVG', value: 'svg' },
+              { label: 'Single Repeatable Tile SVG', value: 'tile' },
+              { label: 'CSS Data-URI Background', value: 'css' }
+            ],
+            value: state.codeTab,
+            searchable: false,
+            showClear: false,
+            onChange: v => { state.codeTab = v; renderPreview(); }
+          });
+        });
+      });
+    }
+
+    function buildControls() {
+      pickers = {};
+      clearMount('ctrlCol', col => {
+        col.appendChild(el('div', 'sec-head', 'Pattern Geometry'));
+
+        slot(col, null, s => UILib.createSelect(s, {
+          label: 'Pattern Style',
+          options: Object.entries(PATTERN_LABELS).map(([value, label]) => ({ label, value })),
+          value: state.type,
+          searchable: false,
+          showClear: false,
+          onChange: v => {
+            state.type = v;
+            buildTopbar();
+            buildControls();
+            renderPreview();
+          }
+        }));
+
+        const pair = el('div', state.transparentBg ? 'pair-2 single-col' : 'pair-2');
+        const makeColorCard = (title, role) => {
+          const box = el('div', 'color-box');
+          const top = el('div', 'color-top');
+          const hexEl = el('span', 'hex-pill', state[role]);
+          hexEl.id = `${role}HexPill`;
+          top.append(el('span', null, title), hexEl);
+          box.appendChild(top);
+          slot(box, null, s => {
+            const ctrl = UILib.createColorPicker(s, {
+              value: state[role],
+              outputFormat: 'HEX',
+              onChange: val => {
+                if (syncing) return;
+                state[role] = val;
+                renderPreview();
+              }
+            });
+            pickers[role] = {
+              setValue: v => {
+                state[role] = v;
+                if (typeof ctrl.setValue === 'function') ctrl.setValue(v, true);
+                else if (typeof ctrl.set === 'function') ctrl.set(v, true);
+              }
+            };
+          });
+          return box;
+        };
+
+        pair.appendChild(makeColorCard('Stroke / Fill', 'fg'));
+        if (!state.transparentBg) {
+          pair.appendChild(makeColorCard('Backdrop', 'bg'));
+        }
+        col.appendChild(pair);
+
+        slot(col, null, s => UILib.createCheckbox(s, {
+          label: 'Transparent Background',
+          checked: state.transparentBg,
+          onChange: c => {
+            state.transparentBg = !!c;
+            buildControls();
+            renderPreview();
+          }
+        }));
+
+        col.appendChild(el('div', 'sec-head', 'Dimensions & Transform'));
+
+        slot(col, null, s => UILib.createSlider(s, {
+          label: 'Cell Size', min: 8, max: 96, step: 2, value: state.size, suffix: 'px',
+          onChange: v => { state.size = v; renderPreview(); }
+        }));
+
+        slot(col, null, s => UILib.createSlider(s, {
+          label: state.type === 'dots' || state.type === 'crossdots' ? 'Dot Radius' : 'Stroke Width',
+          min: 0.5, max: 12, step: 0.5, value: state.stroke, suffix: 'px',
+          onChange: v => { state.stroke = v; renderPreview(); }
+        }));
+
+        slot(col, null, s => UILib.createSlider(s, {
+          label: 'Pattern Opacity', min: 0.05, max: 1, step: 0.05, value: state.opacity,
+          onChange: v => { state.opacity = v; renderPreview(); }
+        }));
+
+        if (state.type === 'subgrid') {
+          slot(col, null, s => UILib.createNumberStepper(s, {
+            label: 'Subdivisions', min: 2, max: 10, step: 1, value: state.subdivisions,
+            onChange: v => { state.subdivisions = v; renderPreview(); }
+          }));
+        }
+
+        slot(col, null, s => UILib.createSlider(s, {
+          label: 'Rotation Angle', min: 0, max: 180, step: 5, value: state.angle, suffix: '°',
+          onChange: v => { state.angle = v; renderPreview(); }
+        }));
+
+        slot(col, null, s => UILib.createSlider(s, {
+          label: 'Pattern Scale', min: 0.5, max: 2.5, step: 0.1, value: state.scale, suffix: '×',
+          onChange: v => { state.scale = v; renderPreview(); }
+        }));
+      });
+    }
+
+    function renderPresets() {
+      clearMount('presetRow', row => {
+        PRESETS.forEach(p => {
+          const chip = el('div', 'preset-chip');
+          chip.setAttribute('role', 'button');
+          chip.setAttribute('tabindex', '0');
+          const sw = el('span', 'swatches');
+          [p.fg, p.bg].forEach(hex => {
+            const dot = el('span');
+            dot.style.background = hex;
+            sw.appendChild(dot);
+          });
+          chip.append(sw, el('span', null, p.name));
+          const apply = () => {
+            state = { ...state, ...p };
+            buildTopbar();
+            buildControls();
+            renderPreview();
+            UILib.toast({ title: 'Preset Loaded', message: p.name, type: 'info', duration: 1400 });
+          };
+          chip.addEventListener('click', apply);
+          chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apply(); } });
+          row.appendChild(chip);
+        });
+      });
+    }
+
+    function renderPreview() {
+      const { w, h, tileSvg, bytes } = buildSvgStrings();
+      const activeOut = getActiveOutput();
+
+      const fgPill = $('fgHexPill');
+      const bgPill = $('bgHexPill');
+      if (fgPill) fgPill.textContent = state.fg;
+      if (bgPill) bgPill.textContent = state.transparentBg ? 'TRANSPARENT' : state.bg;
+
+      $('dimLabel').textContent = `${PATTERN_LABELS[state.type]} • ${state.angle}° • ${state.scale}×`;
+      $('tileDimTxt').textContent = `Tile ${w}×${h}px`;
+
+      $('stageHost').innerHTML = buildSvgStrings().fullSvg;
+      const svgEl = $('stageHost').querySelector('svg');
+      if (svgEl) svgEl.classList.add('stage-svg');
+
+      $('tileThumb').innerHTML = tileSvg;
+      const thumbSvg = $('tileThumb').querySelector('svg');
+      if (thumbSvg) {
+        thumbSvg.setAttribute('width', '100%');
+        thumbSvg.setAttribute('height', '100%');
+      }
+
+      clearMount('metaStrip', strip => {
+        [
+          ['Tile Unit', `${w} × ${h} px`],
+          ['Transform', `${state.angle}° / ${state.scale}×`],
+          ['Payload Size', `${bytes} B`]
+        ].forEach(([k, v]) => {
+          const pill = el('div', 'meta-pill');
+          pill.append(el('span', null, k), el('span', null, v));
+          strip.appendChild(pill);
+        });
+      });
+
+      $('codeOut').textContent = activeOut.text;
+    }
+
+    renderPresets();
+    buildTopbar();
+    buildControls();
+    renderPreview();
+  </script>
+</body>
+</html>
+

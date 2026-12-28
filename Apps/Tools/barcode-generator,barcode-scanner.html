@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Barcode Generator &amp; Scanner</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
+  <script src="./dist/uilib.js"></script>
+  <style>
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font: 15px/1.5 system-ui, -apple-system, sans-serif
+    }
+
+    .app {
+      width: min(100% - 32px, 1180px);
+      margin: auto;
+      padding: clamp(20px, 4vw, 48px) 0
+    }
+
+    .head {
+      max-width: 850px;
+      margin: 0 auto 24px
+    }
+
+    .eyebrow {
+      color: hsl(var(--primary));
+      font-size: .76rem;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase
+    }
+
+    .head h1 {
+      font-size: clamp(1.7rem, 4vw, 2.45rem);
+      line-height: 1.15;
+      margin: 7px 0
+    }
+
+    .head p {
+      color: hsl(var(--muted-foreground));
+      margin: 8px 0 0
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+      gap: clamp(12px, 2.2vw, 22px);
+      align-items: start
+    }
+
+    .card {
+      min-width: 0;
+      background: hsl(var(--card));
+      color: hsl(var(--card-foreground));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: clamp(14px, 2.5vw, 24px);
+      box-shadow: 0 6px 24px hsl(var(--foreground)/.035)
+    }
+
+    .card h2 {
+      font-size: 1.04rem;
+      margin: 0 0 16px
+    }
+
+    .field {
+      min-width: 0;
+      margin: 0 0 14px
+    }
+
+    .hint {
+      font-size: .77rem;
+      color: hsl(var(--muted-foreground));
+      margin-top: 5px
+    }
+
+    .color-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px
+    }
+
+    .ta-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%
+    }
+
+    .ta-lbl {
+      font-size: .82rem;
+      font-weight: 600;
+      color: hsl(var(--foreground))
+    }
+
+    .ta-box {
+      width: 100%;
+      min-height: 90px;
+      resize: vertical;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      padding: 8px 11px;
+      font: inherit;
+      outline: none
+    }
+
+    .ta-box:focus {
+      border-color: hsl(var(--primary))
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+      width: 100%
+    }
+
+    .actions .ui-btn {
+      flex: 1;
+      justify-content: center
+    }
+
+    .status {
+      min-height: 20px;
+      margin-top: 10px;
+      color: hsl(var(--muted-foreground));
+      font-size: .82rem;
+      overflow-wrap: anywhere
+    }
+
+    .status.error {
+      color: hsl(var(--destructive, 0 84% 60%))
+    }
+
+    .status.ok {
+      color: hsl(var(--primary))
+    }
+
+    .preview {
+      width: 100%;
+      min-width: 0;
+      min-height: 230px;
+      border: 1px dashed hsl(var(--border));
+      border-radius: calc(var(--radius)*.75);
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: hsl(var(--background));
+      overflow: hidden
+    }
+
+    .preview-inner {
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden
+    }
+
+    .preview-svg {
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden
+    }
+
+    .preview-svg svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 100%;
+      max-height: 55vh;
+      margin: 0 auto;
+      flex: 0 1 auto
+    }
+
+    .placeholder {
+      text-align: center;
+      color: hsl(var(--muted-foreground));
+      font-size: .87rem
+    }
+
+    .preview-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      color: hsl(var(--muted-foreground));
+      font-size: .78rem;
+      overflow-wrap: anywhere
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: hsl(var(--muted));
+      color: hsl(var(--muted-foreground));
+      font-size: .72rem;
+      font-weight: 700;
+      white-space: nowrap
+    }
+
+    .batch {
+      display: grid;
+      gap: 8px;
+      max-height: 390px;
+      overflow: auto;
+      overscroll-behavior: contain
+    }
+
+    .batchitem {
+      min-width: 0;
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius)*.65);
+      padding: 9px 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center
+    }
+
+    .batchitem.active {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary)/.06)
+    }
+
+    .batchselect {
+      min-width: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+      overflow-wrap: anywhere
+    }
+
+    .batchselect strong {
+      display: block;
+      font-size: .81rem
+    }
+
+    .batchselect small {
+      display: block;
+      color: hsl(var(--muted-foreground));
+      font-size: .72rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .batchactions {
+      display: flex;
+      gap: 5px
+    }
+
+    .download-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+
+    .download-actions .ui-btn {
+      width: 100%;
+      justify-content: center;
+    }
+
+    .download-actions .ui-btn:nth-child(odd):last-child {
+      grid-column: span 2;
+    }
+
+    .video-box {
+      width: 100%;
+      aspect-ratio: 4/3;
+      max-height: 320px;
+      border-radius: calc(var(--radius)*.75);
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block
+    }
+
+    .scan-output {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: .82rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius)*.75);
+      padding: 12px;
+      min-height: 110px;
+      max-height: 240px;
+      overflow: auto;
+    }
+
+    #printSheet {
+      display: none
+    }
+
+    @media(max-width:760px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .head,
+      .layout {
+        max-width: 620px;
+        margin-left: auto;
+        margin-right: auto
+      }
+
+      .download-actions {
+        grid-template-columns: 1fr;
+      }
+
+      .download-actions .ui-btn:nth-child(odd):last-child {
+        grid-column: span 1;
+      }
+    }
+
+    @media print {
+      @page {
+        margin: 12mm
+      }
+
+      html,
+      body {
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        color: #000 !important
+      }
+
+      .app {
+        display: none !important
+      }
+
+      #printSheet {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        color: #000 !important
+      }
+
+      .print-item {
+        width: 100%;
+        text-align: center;
+        padding: 5mm 0;
+        border-bottom: 1px solid #ddd;
+        break-inside: avoid;
+        page-break-inside: avoid
+      }
+
+      .print-item:last-child {
+        border-bottom: 0
+      }
+
+      .print-item svg {
+        display: block;
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: 70mm;
+        margin: 0 auto
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <header class="head">
+      <div class="eyebrow">Quick utility</div>
+      <h1>Barcode Generator &amp; Scanner</h1>
+      <p>Create Code 128 barcodes for labels, inventory, and everyday use — or scan barcodes from camera and images.</p>
+    </header>
+
+    <div id="mainTabsMount"></div>
+  </main>
+
+  <div id="printSheet" aria-hidden="true"></div>
+
+  <script>
+    UILib.init();
+
+    const printSheet = document.getElementById('printSheet');
+
+    const formState = {
+      value: ''
+    };
+
+    let items = [];
+    let selected = -1;
+    let scanResultText = '';
+    let scanHistory = [];
+
+    // Scanner camera state
+    let camStream = null;
+    let camRafId = null;
+    let quaggaRunning = false;
+    let lastScanAt = 0;
+    let camBusy = false;
+    const scanVideo = document.createElement('video');
+    scanVideo.muted = true;
+    scanVideo.playsInline = true;
+
+    // Mounted UI references
+    let dataMount = null;
+    let preview = null;
+    let status = null;
+    let count = null;
+    let previewLabel = null;
+    let batchContainer = null;
+    let outputWidth = null;
+    let barHeight = null;
+    let barWidth = null;
+    let quietZone = null;
+    let barColorPicker = null;
+    let bgColorPicker = null;
+    let showText = null;
+    let svgBtnUi = null;
+    let pngBtnUi = null;
+    let allSvgUi = null;
+    let allPngUi = null;
+    let printAllUi = null;
+    let scanVideoBox = null;
+    let scanOutputEl = null;
+    let scanHistoryMount = null;
+
+    const patterns = [
+      "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213",
+      "221312", "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132",
+      "221231", "213212", "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211",
+      "212123", "212321", "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313",
+      "231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121", "313121", "211331",
+      "231131", "213113", "213311", "213131", "311123", "311321", "331121", "312113", "312311", "332111",
+      "314111", "221411", "431111", "111224", "111422", "121124", "121421", "141122", "141221", "112214",
+      "112412", "122114", "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111",
+      "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112", "421211", "212141",
+      "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141",
+      "114131", "311141", "411131", "211412", "211214", "211232", "2331112"
+    ];
+
+    function escapeXml(value) {
+      return String(value).replace(/[<>&'"]/g, char => ({
+        "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;"
+      }[char]));
+    }
+
+    function code128(text) {
+      if (!text) throw Error("Enter at least one value.");
+      const codes = [104];
+      for (let i = 0; i < text.length; i++) {
+        const charCode = text.charCodeAt(i);
+        if (charCode < 32 || charCode > 126) {
+          throw Error("Unsupported character. Use printable ASCII characters only.");
+        }
+        codes.push(charCode - 32);
+      }
+      let checksum = codes[0];
+      for (let i = 1; i < codes.length; i++) checksum += codes[i] * i;
+      codes.push(checksum % 103, 106);
+      return codes.map(code => patterns[code]).join("");
+    }
+
+    function makeSvg(value) {
+      const sequence = code128(value);
+      const unit = Number(barWidth.getValue()) || 2;
+      const height = Number(barHeight.getValue()) || 100;
+      const quiet = Number(quietZone.getValue()) ?? 15;
+      const requestedWidth = Number(outputWidth.getValue()) || 640;
+
+      const barcodeUnits = [...sequence].reduce((sum, digit) => sum + Number(digit), 0);
+      const barcodeWidth = barcodeUnits * unit;
+
+      const totalWidth = Math.max(requestedWidth, barcodeWidth + quiet * 2);
+      const textHeight = showText.getValue() ? 24 : 0;
+      const totalHeight = height + textHeight + quiet * 2;
+      const barY = quiet;
+      const textY = barY + height + 17;
+
+      const xStart = (totalWidth - barcodeWidth) / 2;
+      let x = xStart;
+      let bars = "";
+
+      for (let i = 0; i < sequence.length; i++) {
+        const factor = Number(sequence[i]);
+        const segmentWidth = factor * unit;
+        if (i % 2 === 0) {
+          bars += `<rect x="${x.toFixed(2)}" y="${barY}" width="${segmentWidth.toFixed(2)}" height="${height}"/>`;
+        }
+        x += segmentWidth;
+      }
+
+      const bColor = escapeXml(barColorPicker.getValue() || '#111111');
+      const bgCol = escapeXml(bgColorPicker.getValue() || '#FFFFFF');
+
+      const label = showText.getValue()
+        ? `<text x="${totalWidth / 2}" y="${textY}" text-anchor="middle" dominant-baseline="middle" font-family="monospace" font-size="13" font-weight="bold" fill="${bColor}">${escapeXml(value)}</text>`
+        : "";
+
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}" height="${totalHeight}" viewBox="0 0 ${totalWidth} ${totalHeight}" shape-rendering="crispEdges" role="img" aria-label="Code 128 barcode: ${escapeXml(value)}"><rect width="100%" height="100%" fill="${bgCol}"/><g fill="${bColor}">${bars}</g>${label}</svg>`;
+    }
+
+    function showStatus(message, type = "") {
+      if (!status) return;
+      status.textContent = message;
+      status.className = "status " + type;
+    }
+
+    function safeName(value) {
+      return value.trim().replace(/[^a-z0-9_-]+/gi, "_").slice(0, 48) || "barcode";
+    }
+
+    function saveBlob(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function renderSvgToPngBlob(svgString, cb) {
+      const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const image = new Image();
+      image.onload = () => {
+        const scale = 2;
+        const w = image.naturalWidth || image.width || 640;
+        const h = image.naturalHeight || image.height || 160;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(w * scale);
+        canvas.height = Math.ceil(h * scale);
+        const context = canvas.getContext("2d");
+        if (!context) {
+          URL.revokeObjectURL(url);
+          cb(null);
+          return;
+        }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(pngBlob => {
+          URL.revokeObjectURL(url);
+          cb(pngBlob);
+        }, "image/png");
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        cb(null);
+      };
+      image.src = url;
+    }
+
+    function saveSvg(item) {
+      if (typeof UILib.promptDownload === 'function') {
+        UILib.promptDownload({
+          title: 'Download SVG Barcode',
+          message: 'Enter file name for this barcode:',
+          defaultName: safeName(item.value),
+          confirmText: 'Download',
+          onConfirm: (customName) => {
+            const clean = (customName || safeName(item.value)).replace(/\.svg$/i, "");
+            saveBlob(new Blob([item.svg], { type: "image/svg+xml;charset=utf-8" }), clean + ".svg");
+          }
+        });
+      } else {
+        saveBlob(new Blob([item.svg], { type: "image/svg+xml;charset=utf-8" }), safeName(item.value) + ".svg");
+      }
+    }
+
+    function savePng(item) {
+      const executePngDownload = (customName) => {
+        const clean = (customName || safeName(item.value)).replace(/\.png$/i, "");
+        renderSvgToPngBlob(item.svg, pngBlob => {
+          if (pngBlob) saveBlob(pngBlob, clean + ".png");
+          else showStatus("PNG export failed.", "error");
+        });
+      };
+
+      if (typeof UILib.promptDownload === 'function') {
+        UILib.promptDownload({
+          title: 'Download PNG Barcode',
+          message: 'Enter file name for this barcode:',
+          defaultName: safeName(item.value),
+          confirmText: 'Download',
+          onConfirm: executePngDownload
+        });
+      } else {
+        executePngDownload(safeName(item.value));
+      }
+    }
+
+    function refreshButtons() {
+      if (!svgBtnUi) return;
+      const hasSelected = selected >= 0 && Boolean(items[selected]);
+      svgBtnUi.disabled = !hasSelected;
+      pngBtnUi.disabled = !hasSelected;
+      allSvgUi.disabled = !items.length;
+      allPngUi.disabled = !items.length;
+      printAllUi.disabled = !items.length;
+    }
+
+    function syncActiveBatchRow() {
+      if (!batchContainer) return;
+      batchContainer.querySelectorAll('.batchitem').forEach((row, idx) => {
+        row.classList.toggle('active', idx === selected);
+      });
+    }
+
+    function renderList() {
+      if (!batchContainer) return;
+      batchContainer.innerHTML = "";
+      if (!items.length) {
+        batchContainer.innerHTML = '<div class="placeholder" style="padding:16px 0;">No barcodes generated yet. Enter values above and click generate.</div>';
+        return;
+      }
+      items.forEach((item, index) => {
+        const row = document.createElement("div");
+        row.className = "batchitem" + (index === selected ? " active" : "");
+
+        const selectButton = document.createElement("button");
+        selectButton.type = "button";
+        selectButton.className = "batchselect";
+        selectButton.innerHTML = `<strong>Barcode ${index + 1}</strong><small>${escapeXml(item.value)}</small>`;
+        selectButton.addEventListener("click", () => selectItem(index, false));
+
+        const actions = document.createElement("div");
+        actions.className = "batchactions";
+
+        UILib.createButton(actions, { label: 'SVG', variant: 'outline', onClick: () => saveSvg(item) });
+        UILib.createButton(actions, { label: 'PNG', variant: 'outline', onClick: () => savePng(item) });
+
+        row.append(selectButton, actions);
+        batchContainer.append(row);
+      });
+    }
+
+    function selectItem(index, rebuildList = false) {
+      if (index < 0 || !items[index] || !preview) return;
+      selected = index;
+
+      let wrap = preview.querySelector('.preview-inner');
+      let holder = preview.querySelector('.preview-svg');
+      if (!wrap || !holder) {
+        preview.innerHTML = '<div class="preview-inner"><div class="preview-svg"></div></div>';
+        wrap = preview.querySelector('.preview-inner');
+        holder = preview.querySelector('.preview-svg');
+      }
+      holder.innerHTML = items[index].svg;
+      previewLabel.textContent = items[index].value;
+
+      if (rebuildList || batchContainer.children.length !== items.length) {
+        renderList();
+      } else {
+        syncActiveBatchRow();
+      }
+      refreshButtons();
+    }
+
+    function generate(silent = false) {
+      const rawVal = formState.value || '';
+      const values = rawVal.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+
+      if (!values.length) {
+        items = [];
+        selected = -1;
+        if (preview) preview.innerHTML = '<div class="placeholder">Generate a barcode to see it here.</div>';
+        if (previewLabel) previewLabel.textContent = "No barcode selected";
+        if (count) count.textContent = "Ready";
+        renderList();
+        refreshButtons();
+        if (!silent) {
+          showStatus("Enter at least one value to generate a barcode.", "error");
+        } else {
+          showStatus("");
+        }
+        return;
+      }
+      if (values.length > 200) {
+        showStatus("Batch limit is 200 values.", "error");
+        return;
+      }
+
+      try {
+        const prevValues = items.map(it => it.value);
+        items = values.map(value => ({ value, svg: makeSvg(value) }));
+        const nextIdx = selected >= 0 && selected < items.length ? selected : 0;
+        const listChanged = prevValues.length !== items.length || prevValues.some((v, i) => v !== items[i].value);
+        selectItem(nextIdx, listChanged);
+        count.textContent = items.length === 1 ? "1 barcode" : items.length + " barcodes";
+        showStatus(items.length === 1 ? "Barcode generated." : `Generated ${items.length} barcodes.`, "ok");
+      } catch (error) {
+        items = [];
+        selected = -1;
+        if (preview) preview.innerHTML = '<div class="placeholder">Check your values and try again.</div>';
+        if (previewLabel) previewLabel.textContent = "No barcode selected";
+        if (count) count.textContent = "Error";
+        renderList();
+        refreshButtons();
+        showStatus(error.message || "Could not generate barcodes.", "error");
+      }
+    }
+
+    function downloadAll(type) {
+      if (!items.length) return;
+      showStatus(`Preparing ${items.length} ${type.toUpperCase()} files…`);
+      items.forEach((item, index) => {
+        setTimeout(() => {
+          const fileName = safeName(item.value) + (index > 0 ? `_${index + 1}` : '');
+          if (type === 'png') {
+            renderSvgToPngBlob(item.svg, pngBlob => {
+              if (pngBlob) saveBlob(pngBlob, fileName + ".png");
+            });
+          } else {
+            saveBlob(new Blob([item.svg], { type: "image/svg+xml;charset=utf-8" }), fileName + ".svg");
+          }
+          if (index === items.length - 1) {
+            setTimeout(() => showStatus("All downloads started.", "ok"), 300);
+          }
+        }, index * 300);
+      });
+    }
+
+    function printAll() {
+      if (!items.length) return;
+      printSheet.innerHTML = items.map(item => `
+      <section class="print-item">
+        ${item.svg}
+      </section>
+    `).join("");
+      printSheet.style.display = "block";
+      requestAnimationFrame(() => {
+        window.print();
+      });
+    }
+
+    function buildDataField() {
+      if (!dataMount) return;
+      dataMount.innerHTML = '';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'ta-wrap';
+
+      const lbl = document.createElement('label');
+      lbl.className = 'ta-lbl';
+      lbl.textContent = 'Text or numbers';
+
+      const ta = document.createElement('textarea');
+      ta.className = 'ta-box';
+      ta.placeholder = 'Enter one value per line…';
+      ta.value = formState.value || '';
+      ta.addEventListener('input', () => {
+        formState.value = ta.value;
+        generate(true);
+      });
+
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = 'Supports printable ASCII characters. Up to 200 values per batch.';
+
+      wrap.append(lbl, ta);
+      dataMount.append(wrap, hint);
+    }
+
+    function clearAll() {
+      formState.value = '';
+      buildDataField();
+      items = [];
+      selected = -1;
+      if (preview) preview.innerHTML = '<div class="placeholder">Generate a barcode to see it here.</div>';
+      if (previewLabel) previewLabel.textContent = "No barcode selected";
+      if (count) count.textContent = "Ready";
+      renderList();
+      showStatus("");
+      refreshButtons();
+    }
+
+    // Contrast & polarity normalization helpers for colored/custom barcodes
+    function createContrastVariants(source, width, height) {
+      const w = Math.max(1, width || 640);
+      const h = Math.max(1, height || 200);
+
+      const origCanvas = document.createElement('canvas');
+      origCanvas.width = w;
+      origCanvas.height = h;
+      const origCtx = origCanvas.getContext('2d');
+      origCtx.drawImage(source, 0, 0, w, h);
+
+      const imgData = origCtx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+
+      let minL = 255;
+      let maxL = 0;
+      const lum = new Float32Array(w * h);
+
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        lum[p] = l;
+        if (l < minL) minL = l;
+        if (l > maxL) maxL = l;
+      }
+
+      const span = Math.max(1, maxL - minL);
+
+      const normCanvas = document.createElement('canvas');
+      normCanvas.width = w;
+      normCanvas.height = h;
+      const normCtx = normCanvas.getContext('2d');
+      const normData = normCtx.createImageData(w, h);
+
+      const invCanvas = document.createElement('canvas');
+      invCanvas.width = w;
+      invCanvas.height = h;
+      const invCtx = invCanvas.getContext('2d');
+      const invData = invCtx.createImageData(w, h);
+
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        const stretched = Math.round(((lum[p] - minL) / span) * 255);
+        const bin = stretched < 128 ? 0 : 255;
+        const invBin = 255 - bin;
+
+        normData.data[i] = bin;
+        normData.data[i + 1] = bin;
+        normData.data[i + 2] = bin;
+        normData.data[i + 3] = 255;
+
+        invData.data[i] = invBin;
+        invData.data[i + 1] = invBin;
+        invData.data[i + 2] = invBin;
+        invData.data[i + 3] = 255;
+      }
+
+      normCtx.putImageData(normData, 0, 0);
+      invCtx.putImageData(invData, 0, 0);
+
+      return [origCanvas, normCanvas, invCanvas];
+    }
+
+    function decodeCanvasWithDetector(detector, canvas) {
+      return detector.detect(canvas)
+        .then(barcodes => (barcodes && barcodes.length && barcodes[0].rawValue) ? barcodes[0].rawValue : '')
+        .catch(() => '');
+    }
+
+    function decodeCanvasWithQuagga(canvas) {
+      return new Promise(resolve => {
+        if (!window.Quagga || !window.Quagga.decodeSingle) {
+          resolve('');
+          return;
+        }
+        try {
+          window.Quagga.decodeSingle({
+            src: canvas.toDataURL('image/png'),
+            numOfWorkers: 0,
+            inputStream: { size: Math.min(1200, Math.max(600, canvas.width)) },
+            decoder: {
+              readers: ['code_128_reader', 'ean_reader', 'ean_8_reader', 'code_39_reader', 'upc_reader', 'upc_e_reader', 'codabar_reader', 'i2of5_reader']
+            }
+          }, (result) => {
+            resolve((result && result.codeResult && result.codeResult.code) || '');
+          });
+        } catch (e) {
+          resolve('');
+        }
+      });
+    }
+
+    async function detectAcrossCanvases(canvases) {
+      const detector = ('BarcodeDetector' in window)
+        ? new BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'codabar', 'itf'] })
+        : null;
+
+      if (detector) {
+        for (const c of canvases) {
+          const val = await decodeCanvasWithDetector(detector, c);
+          if (val) return val;
+        }
+      }
+
+      for (const c of canvases) {
+        const val = await decodeCanvasWithQuagga(c);
+        if (val) return val;
+      }
+
+      return '';
+    }
+
+    function stopCamera() {
+      if (camRafId) {
+        cancelAnimationFrame(camRafId);
+        camRafId = null;
+      }
+      if (camStream) {
+        camStream.getTracks().forEach(track => track.stop());
+        camStream = null;
+      }
+      if (quaggaRunning && window.Quagga) {
+        try { window.Quagga.stop(); } catch (e) { }
+        quaggaRunning = false;
+      }
+      camBusy = false;
+    }
+
+    function handleDecodedScan(text) {
+      if (!text) return;
+      const now = Date.now();
+      if (text === scanResultText && now - lastScanAt < 1200) return;
+      lastScanAt = now;
+      scanResultText = text;
+      if (!scanHistory.includes(text)) scanHistory.unshift(text);
+      if (scanOutputEl) scanOutputEl.textContent = scanResultText;
+      renderScanHistory();
+      UILib.toast({ title: 'Barcode Scanned', message: text.slice(0, 60), type: 'success', duration: 2000 });
+    }
+
+    function decodeFromImageFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          const variants = createContrastVariants(img, w, h);
+          const code = await detectAcrossCanvases(variants);
+          if (code) {
+            handleDecodedScan(code);
+          } else {
+            UILib.toast({ title: 'No Barcode Found', message: 'Could not detect a barcode in this image.', type: 'error', duration: 2200 });
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function startCamera() {
+      stopCamera();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        UILib.toast({ title: 'Camera Unavailable', message: 'Camera access is not supported in this browser.', type: 'error', duration: 2400 });
+        return;
+      }
+
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        .then(s => {
+          camStream = s;
+          scanVideo.srcObject = s;
+          if (scanVideoBox) {
+            scanVideoBox.innerHTML = '';
+            scanVideoBox.appendChild(scanVideo);
+          }
+          scanVideo.play();
+
+          const tick = async () => {
+            if (!camStream) return;
+            if (!camBusy && scanVideo.readyState === scanVideo.HAVE_ENOUGH_DATA) {
+              camBusy = true;
+              try {
+                const vw = scanVideo.videoWidth || 640;
+                const vh = scanVideo.videoHeight || 480;
+                const variants = createContrastVariants(scanVideo, vw, vh);
+                const detector = ('BarcodeDetector' in window)
+                  ? new BarcodeDetector({ formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'codabar', 'itf'] })
+                  : null;
+                let found = '';
+                if (detector) {
+                  for (const c of variants) {
+                    found = await decodeCanvasWithDetector(detector, c);
+                    if (found) break;
+                  }
+                }
+                if (found && camStream) {
+                  stopCamera();
+                  handleDecodedScan(found);
+                  return;
+                }
+              } finally {
+                camBusy = false;
+              }
+            }
+            if (camStream) camRafId = requestAnimationFrame(tick);
+          };
+          camRafId = requestAnimationFrame(tick);
+        })
+        .catch(err => {
+          UILib.toast({ title: 'Camera Error', message: err.message || 'Permission denied.', type: 'error', duration: 2400 });
+        });
+    }
+
+    function renderScanHistory() {
+      if (!scanHistoryMount) return;
+      scanHistoryMount.innerHTML = '';
+      UILib.createTagInput(scanHistoryMount, {
+        label: 'Scanned history',
+        tags: scanHistory.slice(0, 12),
+        placeholder: 'Scanned barcode items...',
+        onChange: (tags) => { scanHistory = Array.isArray(tags) ? tags : []; }
+      });
+    }
+
+    function buildGeneratorTab() {
+      stopCamera();
+      const genLayout = document.createElement('div');
+      genLayout.className = 'layout';
+
+      const leftCard = document.createElement('section');
+      leftCard.className = 'card';
+      leftCard.innerHTML = '<h2>Barcode settings</h2>';
+
+      dataMount = document.createElement('div'); dataMount.className = 'field';
+      const widthMount = document.createElement('div'); widthMount.className = 'field';
+      const heightMount = document.createElement('div'); heightMount.className = 'field';
+      const barWidthMount = document.createElement('div'); barWidthMount.className = 'field';
+      const quietMount = document.createElement('div'); quietMount.className = 'field';
+      const colorRow = document.createElement('div'); colorRow.className = 'color-row';
+      const barColorMount = document.createElement('div'); barColorMount.className = 'field';
+      const bgColorMount = document.createElement('div'); bgColorMount.className = 'field';
+      colorRow.append(barColorMount, bgColorMount);
+      const showTextMount = document.createElement('div'); showTextMount.className = 'field';
+      showTextMount.style.marginTop = '8px';
+      const actionsMount = document.createElement('div'); actionsMount.className = 'actions';
+      status = document.createElement('div'); status.className = 'status'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+
+      leftCard.append(dataMount, widthMount, heightMount, barWidthMount, quietMount, colorRow, showTextMount, actionsMount, status);
+
+      buildDataField();
+
+      outputWidth = UILib.createSlider(widthMount, { label: 'Width', min: 120, max: 5000, step: 10, value: 640, suffix: ' px', onChange: () => { if (items.length) generate(true); } });
+      barHeight = UILib.createSlider(heightMount, { label: 'Height', min: 30, max: 2000, step: 10, value: 100, suffix: ' px', onChange: () => { if (items.length) generate(true); } });
+      barWidth = UILib.createSlider(barWidthMount, { label: 'Bar thickness', min: 1, max: 5, step: 1, value: 2, suffix: ' px', onChange: () => { if (items.length) generate(true); } });
+      quietZone = UILib.createSlider(quietMount, { label: 'Quiet zone / margin', min: 0, max: 50, step: 1, value: 15, suffix: ' px', onChange: () => { if (items.length) generate(true); } });
+
+      barColorPicker = UILib.createColorPicker(barColorMount, {
+        label: 'Bar color',
+        format: 'HEX',
+        value: '#111111',
+        onChange: () => { if (items.length) generate(true); }
+      });
+
+      bgColorPicker = UILib.createColorPicker(bgColorMount, {
+        label: 'Background color',
+        format: 'HEX',
+        value: '#FFFFFF',
+        onChange: () => { if (items.length) generate(true); }
+      });
+
+      showText = UILib.createCheckbox(showTextMount, { label: 'Show readable value beneath barcode', checked: true, onChange: () => { if (items.length) generate(true); } });
+
+      UILib.createButton(actionsMount, { label: 'Generate barcode(s)', variant: 'primary', onClick: () => generate(false) });
+      UILib.createButton(actionsMount, { label: 'Clear', variant: 'outline', onClick: clearAll });
+
+      const rightCard = document.createElement('section');
+      rightCard.className = 'card';
+      rightCard.innerHTML = '<h2>Preview</h2>';
+
+      preview = document.createElement('div');
+      preview.className = 'preview';
+      preview.innerHTML = '<div class="placeholder">Generate a barcode to see it here.</div>';
+
+      const previewMeta = document.createElement('div');
+      previewMeta.className = 'preview-meta';
+      previewLabel = document.createElement('span');
+      previewLabel.textContent = 'No barcode selected';
+      count = document.createElement('span');
+      count.className = 'badge';
+      count.textContent = 'Ready';
+      previewMeta.append(previewLabel, count);
+
+      batchContainer = document.createElement('div');
+      batchContainer.className = 'batch';
+
+      const downloadContainer = document.createElement('div');
+      downloadContainer.className = 'download-actions';
+
+      svgBtnUi = UILib.createButton(downloadContainer, { label: 'Download this SVG', variant: 'secondary', onClick: () => items[selected] && saveSvg(items[selected]) });
+      pngBtnUi = UILib.createButton(downloadContainer, { label: 'Download this PNG', variant: 'secondary', onClick: () => items[selected] && savePng(items[selected]) });
+      allSvgUi = UILib.createButton(downloadContainer, { label: 'Download all SVGs', variant: 'secondary', onClick: () => downloadAll('svg') });
+      allPngUi = UILib.createButton(downloadContainer, { label: 'Download all PNGs', variant: 'secondary', onClick: () => downloadAll('png') });
+      printAllUi = UILib.createButton(downloadContainer, { label: 'Print all vertically', variant: 'secondary', onClick: printAll });
+
+      const batchAccordionMount = document.createElement('div');
+      batchAccordionMount.className = 'field';
+      batchAccordionMount.style.marginTop = '14px';
+      UILib.createAccordion(batchAccordionMount, [
+        { title: 'Batch results', content: batchContainer }
+      ]);
+
+      const downloadAccordionMount = document.createElement('div');
+      downloadAccordionMount.className = 'field';
+      downloadAccordionMount.style.marginTop = '14px';
+      UILib.createAccordion(downloadAccordionMount, [
+        { title: 'Download & print', content: downloadContainer }
+      ]);
+
+      rightCard.append(preview, previewMeta, batchAccordionMount, downloadAccordionMount);
+      genLayout.append(leftCard, rightCard);
+
+      renderList();
+      refreshButtons();
+      return genLayout;
+    }
+
+    function buildScannerTab() {
+      const scanLayout = document.createElement('div');
+      scanLayout.className = 'layout';
+
+      const leftCard = document.createElement('section');
+      leftCard.className = 'card';
+      leftCard.innerHTML = '<h2>Scan barcode</h2>';
+
+      const camActions = document.createElement('div');
+      camActions.className = 'actions';
+      camActions.style.marginTop = '0';
+      camActions.style.marginBottom = '14px';
+
+      scanVideoBox = document.createElement('div');
+      scanVideoBox.className = 'video-box';
+      scanVideoBox.style.marginBottom = '14px';
+      scanVideoBox.innerHTML = '<div class="placeholder">Camera is off. Start camera or upload an image.</div>';
+
+      const dropMount = document.createElement('div');
+      dropMount.className = 'field';
+
+      leftCard.append(camActions, scanVideoBox, dropMount);
+
+      UILib.createButton(camActions, { label: 'Start camera', variant: 'primary', onClick: startCamera });
+      UILib.createButton(camActions, {
+        label: 'Stop camera', variant: 'outline',
+        onClick: () => {
+          stopCamera();
+          scanVideoBox.innerHTML = '<div class="placeholder">Camera stopped.</div>';
+        }
+      });
+
+      UILib.createFileDropzone(dropMount, {
+        label: 'Scan from image', accept: 'image/*', placeholder: 'Drop barcode image or click to browse',
+        onChange: (file) => decodeFromImageFile(file)
+      });
+
+      const rightCard = document.createElement('section');
+      rightCard.className = 'card';
+      rightCard.innerHTML = '<h2>Decoded output</h2>';
+
+      scanOutputEl = document.createElement('div');
+      scanOutputEl.className = 'scan-output';
+      scanOutputEl.textContent = scanResultText || 'No barcode scanned yet.';
+
+      const outActions = document.createElement('div');
+      outActions.className = 'actions';
+
+      scanHistoryMount = document.createElement('div');
+      scanHistoryMount.className = 'field';
+      scanHistoryMount.style.marginTop = '14px';
+
+      rightCard.append(scanOutputEl, outActions, scanHistoryMount);
+
+      UILib.createButton(outActions, {
+        label: 'Copy result', variant: 'primary',
+        onClick: () => {
+          if (!scanResultText) return;
+          navigator.clipboard?.writeText(scanResultText);
+          UILib.toast({ title: 'Copied', message: 'Decoded barcode copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+      UILib.createButton(outActions, {
+        label: 'Clear result', variant: 'outline',
+        onClick: () => {
+          scanResultText = '';
+          scanOutputEl.textContent = 'No barcode scanned yet.';
+        }
+      });
+
+      renderScanHistory();
+      scanLayout.append(leftCard, rightCard);
+      return scanLayout;
+    }
+    const tabConfigs = [
+      { slug: "barcode-generator", title: "Generator", content: buildGeneratorTab(), removeTab: true },
+      { slug: "barcode-scanner", title: "Scanner", content: buildScannerTab(), removeTab: true }
+    ];
+    const requestedSlug = "{{params._slug}}";
+    const matchedIndex = tabConfigs.findIndex((t) => t.slug === requestedSlug);
+    const initialTabIndex = matchedIndex >= 0 ? matchedIndex : 0;
+    const activeTab = tabConfigs[initialTabIndex];
+
+    const h1 = document.querySelector(".head h1");
+    if (h1) {
+      h1.textContent = matchedIndex >= 0
+        ? `Barcode ${activeTab.title}`
+        : "Barcode Generator & Scanner";
+    }
+
+    const mainTabsMount = document.getElementById("mainTabsMount");
+    UILib.createTabs(mainTabsMount, {
+      index: !activeTab?.removeTab ? initialTabIndex : 0,
+      tabs: !activeTab?.removeTab ? tabConfigs: [activeTab],
+    });
+
+    window.addEventListener("afterprint", () => {
+      printSheet.style.display = "none";
+      printSheet.innerHTML = "";
+    });
+    window.addEventListener("beforeunload", stopCamera);
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced BMI Calculator Studio</title>
+  <link rel="stylesheet" href="./theme.css">
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); display: flex; flex-direction: column; }
+    
+    .app-header { border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 0.85rem 1rem; display: flex; justify-content: center; width: 100%; }
+    .header-inner { width: 100%; max-width: 1440px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+    .brand h1 { font-size: clamp(1rem, 2.5vw, 1.25rem); font-weight: 700; letter-spacing: -0.02em; word-break: break-word; line-height: 1.2; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .header-actions > * { flex-shrink: 0; }
+
+    .container { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1rem; flex: 1; display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 1rem; flex: 1; align-items: stretch; min-width: 0; }
+    @media (max-width: 1024px) { .workspace { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 640px) {
+      .header-inner { justify-content: center; text-align: center; }
+      .brand { justify-content: center; }
+      .header-actions { justify-content: center; width: 100%; }
+      .container { padding: 0.75rem; gap: 0.85rem; }
+    }
+
+    .pane { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); display: flex; flex-direction: column; overflow: hidden; max-height: 850px; min-width: 0; width: 100%; }
+    .pane-header { padding: 0.7rem 0.9rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.35); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; flex-shrink: 0; min-width: 0; }
+    .pane-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; font-weight: 600; font-size: 0.88rem; min-width: 0; }
+    .pane-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+    .pane-body { flex: 1; padding: 0.9rem; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 0.9rem; background: hsl(var(--background) / 0.35); min-width: 0; }
+    .pane-footer { padding: 0.5rem 0.9rem; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.25); font-size: 0.75rem; color: hsl(var(--muted-foreground)); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; flex-shrink: 0; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.75rem; align-items: end; min-width: 0; }
+    .form-grid > * { min-width: 0; width: 100%; }
+    .form-grid input, .form-grid select, .form-grid button { max-width: 100% !important; min-width: 0 !important; width: 100% !important; }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 0.65rem; min-width: 0; }
+    .stat-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+    .stat-card.highlight { border-color: hsl(var(--primary) / 0.6); background: hsl(var(--primary) / 0.07); }
+    .stat-lbl { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: hsl(var(--muted-foreground)); font-weight: 600; word-break: break-word; }
+    .stat-val { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: clamp(.8rem, 1.8vw, 1rem); font-weight: 700; color: hsl(var(--foreground)); word-break: break-all; overflow-wrap: anywhere; line-height: 1.25; }
+    .stat-card.highlight .stat-val { color: hsl(var(--primary)); }
+
+    .receipt-sheet {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      box-shadow: 0 4px 16px -4px hsl(var(--foreground) / 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+    .receipt-head {
+      background: hsl(var(--muted) / 0.45);
+      border-bottom: 1px dashed hsl(var(--border));
+      padding: 0.75rem 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .receipt-head-title { font-weight: 700; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: hsl(var(--foreground)); }
+    .receipt-head-meta { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.72rem; color: hsl(var(--muted-foreground)); }
+    .receipt-body {
+      padding: 0.9rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      overflow-y: auto;
+      flex: 1;
+      min-width: 0;
+      max-height: 280px;
+    }
+    .receipt-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.35rem 0.75rem;
+      font-size: 0.82rem;
+      min-width: 0;
+    }
+    .receipt-lbl { color: hsl(var(--muted-foreground)); font-weight: 500; word-break: break-word; min-width: 0; flex: 1 1 auto; }
+    .receipt-num { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; color: hsl(var(--foreground)); text-align: right; word-break: break-all; overflow-wrap: anywhere; flex: 0 1 auto; max-width: 100%; }
+    .receipt-divider { border-top: 1px dashed hsl(var(--border)); margin: 0.25rem 0; }
+    .receipt-row.receipt-total .receipt-lbl { color: hsl(var(--foreground)); font-weight: 700; font-size: 0.88rem; }
+    .receipt-row.receipt-total .receipt-num { color: hsl(var(--primary)); font-weight: 800; font-size: 0.95rem; }
+    .receipt-foot {
+      border-top: 1px dashed hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      padding: 0.55rem 0.95rem;
+      text-align: center;
+      font-size: 0.72rem;
+      color: hsl(var(--muted-foreground));
+      letter-spacing: 0.02em;
+      word-break: break-word;
+    }
+
+    @media print {
+      @page { size: auto; margin: 10mm; }
+      body { background: #fff !important; color: #000 !important; }
+      header, .app-header, .container > *:not(.workspace), .pane:first-child, .pane-header, .pane-footer { display: none !important; }
+      .workspace { display: block !important; }
+      .workspace > .pane:last-child { border: none !important; background: #fff !important; height: auto !important; max-height: none !important; box-shadow: none !important; }
+      .workspace > .pane:last-child .pane-body > .summary-grid { display: none !important; }
+      #printableReceipt {
+        display: flex !important;
+        position: relative !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 auto !important;
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        color: #000 !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      #printableReceipt .receipt-body { max-height: none !important; overflow: visible !important; }
+      #printableReceipt .receipt-head { background: #f4f4f4 !important; border-bottom: 1px dashed #999 !important; }
+      #printableReceipt .receipt-head-title, #printableReceipt .receipt-head-meta, #printableReceipt .receipt-lbl, #printableReceipt .receipt-num, #printableReceipt .receipt-foot { color: #000 !important; visibility: visible !important; }
+      #printableReceipt .receipt-divider { border-top: 1px dashed #999 !important; }
+      #printableReceipt .receipt-row.receipt-total .receipt-num { color: #000 !important; font-weight: 800 !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Advanced BMI Calculator Studio</h1>
+        <div id="modeBadgeContainer"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="workspace">
+      <!-- Left Pane: Inputs & Configuration -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>Body Metrics & Configuration</span>
+            <div id="calcBadgeContainer"></div>
+          </div>
+          <div class="pane-actions" id="leftActions"></div>
+        </div>
+        <div class="pane-body">
+          <div class="form-grid" id="unitToggleContainer"></div>
+          <div class="form-grid" id="heightInputsContainer"></div>
+          <div class="form-grid" id="weightInputsContainer"></div>
+          <div class="form-grid" id="demographicsContainer"></div>
+        </div>
+        <div class="pane-footer">
+          <span id="leftFooterInfo">Standard WHO Criteria</span>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+
+      <!-- Right Pane: Results Summary & Detailed Health Breakdown -->
+      <div class="pane">
+        <div class="pane-header">
+          <div class="pane-title">
+            <span>BMI & Health Assessment</span>
+            <div id="termBadgeContainer"></div>
+          </div>
+          <div class="pane-actions" id="rightActions"></div>
+        </div>
+        <div class="pane-body">
+          <div class="summary-grid">
+            <div class="stat-card highlight">
+              <span class="stat-lbl">Your BMI Score</span>
+              <span id="valBmi" class="stat-val">0.0</span>
+            </div>
+            <div class="stat-card highlight">
+              <span class="stat-lbl">Weight Category</span>
+              <span id="valCategory" class="stat-val">-</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-lbl">Ideal Weight Range</span>
+              <span id="valIdeal" class="stat-val">0.0 kg</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-lbl">Ponderal Index</span>
+              <span id="valPonderal" class="stat-val">0.0</span>
+            </div>
+          </div>
+
+          <div class="receipt-sheet" id="printableReceipt">
+            <div class="receipt-head">
+              <span class="receipt-head-title">Health Analysis Report</span>
+              <span class="receipt-head-meta" id="receiptMeta">BMI STUDIO</span>
+            </div>
+            <div class="receipt-body" id="receiptPreview"></div>
+            <div class="receipt-foot" id="receiptFooterNote">WHO International Classification Standards</div>
+          </div>
+        </div>
+        <div class="pane-footer">
+          <span id="rightFooterStats">Body Mass Index Engine</span>
+          <span id="timestampText">2026 Studio</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      unitSystem: 'metric', // 'metric' | 'imperial'
+      heightCm: 175,
+      heightFt: 5,
+      heightIn: 9,
+      weightVal: 70, // kg or lbs
+      age: 28,
+      gender: 'male',
+      receiptPlainText: ''
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function fmt(num, decimals = 1) {
+      const safe = Number.isFinite(num) ? num : 0;
+      return safe.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+
+    function calculateBMI() {
+      let heightM = 0;
+      let weightKg = 0;
+
+      if (state.unitSystem === 'metric') {
+        heightM = Math.max(0.1, parseFloat(state.heightCm) || 0) / 100;
+        weightKg = Math.max(0, parseFloat(state.weightVal) || 0);
+      } else {
+        const totalInches = (Math.max(0, parseFloat(state.heightFt) || 0) * 12) + Math.max(0, parseFloat(state.heightIn) || 0);
+        heightM = totalInches * 0.0254;
+        const weightLbs = Math.max(0, parseFloat(state.weightVal) || 0);
+        weightKg = weightLbs * 0.45359237;
+      }
+
+      const bmi = (heightM > 0) ? weightKg / (heightM * heightM) : 0;
+      const ponderalIndex = (heightM > 0) ? weightKg / (Math.pow(heightM, 3)) : 0;
+
+      // Ideal weight range based on BMI 18.5 - 24.9
+      const idealMinKg = 18.5 * (heightM * heightM);
+      const idealMaxKg = 24.9 * (heightM * heightM);
+
+      let category = 'Normal weight';
+      let variant = 'success';
+      if (bmi < 16.0) { category = 'Severe Thinness'; variant = 'danger'; }
+      else if (bmi < 17.0) { category = 'Moderate Thinness'; variant = 'warning'; }
+      else if (bmi < 18.5) { category = 'Mild Thinness'; variant = 'warning'; }
+      else if (bmi < 25.0) { category = 'Normal Weight'; variant = 'success'; }
+      else if (bmi < 30.0) { category = 'Overweight'; variant = 'warning'; }
+      else if (bmi < 35.0) { category = 'Obese Class I'; variant = 'danger'; }
+      else if (bmi < 40.0) { category = 'Obese Class II'; variant = 'danger'; }
+      else { category = 'Obese Class III'; variant = 'danger'; }
+
+      return {
+        bmi,
+        ponderalIndex,
+        category,
+        variant,
+        heightM,
+        weightKg,
+        idealMinKg,
+        idealMaxKg
+      };
+    }
+
+    function updateStudio() {
+      const res = calculateBMI();
+
+      $('valBmi').textContent = fmt(res.bmi, 1);
+      $('valCategory').textContent = res.category;
+
+      if (state.unitSystem === 'metric') {
+        $('valIdeal').textContent = `${fmt(res.idealMinKg, 0)} - ${fmt(res.idealMaxKg, 0)} kg`;
+      } else {
+        const minLbs = res.idealMinKg / 0.45359237;
+        const maxLbs = res.idealMaxKg / 0.45359237;
+        $('valIdeal').textContent = `${fmt(minLbs, 0)} - ${fmt(maxLbs, 0)} lbs`;
+      }
+
+      $('valPonderal').textContent = fmt(res.ponderalIndex, 1);
+
+      $('calcBadgeContainer').innerHTML = '';
+      UILib.createBadge($('calcBadgeContainer'), { text: state.unitSystem.toUpperCase(), variant: 'secondary' });
+
+      $('termBadgeContainer').innerHTML = '';
+      UILib.createBadge($('termBadgeContainer'), { text: res.category, variant: res.variant });
+
+      $('receiptMeta').textContent = `${state.unitSystem.toUpperCase()} · AGE ${state.age} · ${state.gender.toUpperCase()}`;
+      $('receiptFooterNote').textContent = `Height: ${fmt(res.heightM * 100, 0)} cm · Weight: ${fmt(res.weightKg, 1)} kg`;
+
+      let receiptHtml = `
+        <div class="receipt-row"><span class="receipt-lbl">Calculated BMI Score</span><span class="receipt-num">${fmt(res.bmi, 2)}</span></div>
+        <div class="receipt-row"><span class="receipt-lbl">Health Status Category</span><span class="receipt-num" style="font-weight:700;">${res.category}</span></div>
+        <div class="receipt-row"><span class="receipt-lbl">Ponderal Index</span><span class="receipt-num">${fmt(res.ponderalIndex, 2)} kg/m³</span></div>
+        <div class="receipt-divider"></div>
+        <div style="font-weight:700; font-size:0.78rem; text-transform:uppercase; color:hsl(var(--muted-foreground)); margin-top:0.2rem;">BMI Reference Ranges (WHO):</div>
+        <div class="receipt-row"><span class="receipt-lbl">Underweight</span><span class="receipt-num">&lt; 18.5</span></div>
+        <div class="receipt-row"><span class="receipt-lbl">Normal Weight</span><span class="receipt-num">18.5 – 24.9</span></div>
+        <div class="receipt-row"><span class="receipt-lbl">Overweight</span><span class="receipt-num">25.0 – 29.9</span></div>
+        <div class="receipt-row"><span class="receipt-lbl">Obesity</span><span class="receipt-num">&ge; 30.0</span></div>
+        <div class="receipt-divider"></div>
+        <div class="receipt-row receipt-total"><span class="receipt-lbl">Target Healthy Weight</span><span class="receipt-num">${state.unitSystem === 'metric' ? `${fmt(res.idealMinKg, 1)} - ${fmt(res.idealMaxKg, 1)} kg` : `${fmt(res.idealMinKg / 0.45359237, 1)} - ${fmt(res.idealMaxKg / 0.45359237, 1)} lbs`}</span></div>
+      `;
+
+      $('receiptPreview').innerHTML = receiptHtml;
+
+      state.receiptPlainText = [
+        '=== BMI & HEALTH ASSESSMENT REPORT ===',
+        `Unit System:      ${state.unitSystem.toUpperCase()}`,
+        `Age / Gender:     ${state.age} yrs / ${state.gender.toUpperCase()}`,
+        `Height:           ${fmt(res.heightM * 100, 1)} cm`,
+        `Weight:           ${fmt(res.weightKg, 1)} kg`,
+        '-------------------------------------------',
+        `BMI Score:        ${fmt(res.bmi, 2)}`,
+        `Category:         ${res.category}`,
+        `Ponderal Index:   ${fmt(res.ponderalIndex, 2)}`,
+        `Ideal Range:      ${fmt(res.idealMinKg, 1)} kg - ${fmt(res.idealMaxKg, 1)} kg`,
+        '-------------------------------------------'
+      ].join('\n');
+    }
+
+    function buildUI() {
+      $('unitToggleContainer').innerHTML = '';
+      $('heightInputsContainer').innerHTML = '';
+      $('weightInputsContainer').innerHTML = '';
+      $('demographicsContainer').innerHTML = '';
+      $('leftActions').innerHTML = '';
+      $('rightActions').innerHTML = '';
+      $('modeBadgeContainer').innerHTML = '';
+
+      UILib.createBadge($('modeBadgeContainer'), { text: 'BMI STUDIO', variant: 'primary' });
+
+      UILib.createSelect($('unitToggleContainer'), {
+        label: 'Gender',
+        options: [
+          { label: 'Male', value: 'male' },
+          { label: 'Female', value: 'female' },
+          { label: 'Other', value: 'other' }
+        ],
+        value: state.gender,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          state.gender = val || 'male';
+          updateStudio();
+        }
+      });
+      UILib.createSelect($('unitToggleContainer'), {
+        label: 'Unit System',
+        options: [
+          { label: 'Metric (cm, kg)', value: 'metric' },
+          { label: 'Imperial (ft/in, lbs)', value: 'imperial' }
+        ],
+        value: state.unitSystem,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          state.unitSystem = val || 'metric';
+          if (state.unitSystem === 'metric' && state.weightVal > 300) {
+            state.weightVal = 70;
+            state.heightCm = 175;
+          } else if (state.unitSystem === 'imperial' && state.weightVal < 100) {
+            state.weightVal = 154;
+          }
+          buildUI();
+          updateStudio();
+        }
+      });
+
+      if (state.unitSystem === 'metric') {
+        const hWrap = document.createElement('div');
+        UILib.createInput(hWrap, {
+          label: 'Height (cm)',
+          type: 'number',
+          value: String(state.heightCm),
+          placeholder: '175',
+          onChange: (val) => {
+            state.heightCm = Math.max(10, parseFloat(val) || 0);
+            updateStudio();
+          }
+        });
+        $('heightInputsContainer').appendChild(hWrap);
+
+        const wWrap = document.createElement('div');
+        UILib.createInput(wWrap, {
+          label: 'Weight (kg)',
+          type: 'number',
+          value: String(state.weightVal),
+          placeholder: '70',
+          onChange: (val) => {
+            state.weightVal = Math.max(1, parseFloat(val) || 0);
+            updateStudio();
+          }
+        });
+        $('weightInputsContainer').appendChild(wWrap);
+      } else {
+        const ftWrap = document.createElement('div');
+        UILib.createInput(ftWrap, {
+          label: 'Height (Feet)',
+          type: 'number',
+          value: String(state.heightFt),
+          placeholder: '5',
+          onChange: (val) => {
+            state.heightFt = Math.max(1, parseFloat(val) || 0);
+            updateStudio();
+          }
+        });
+        $('heightInputsContainer').appendChild(ftWrap);
+
+        const inWrap = document.createElement('div');
+        UILib.createInput(inWrap, {
+          label: 'Height (Inches)',
+          type: 'number',
+          value: String(state.heightIn),
+          placeholder: '9',
+          onChange: (val) => {
+            state.heightIn = Math.max(0, parseFloat(val) || 0);
+            updateStudio();
+          }
+        });
+        $('heightInputsContainer').appendChild(inWrap);
+
+        const wLbsWrap = document.createElement('div');
+        UILib.createInput(wLbsWrap, {
+          label: 'Weight (lbs)',
+          type: 'number',
+          value: String(state.weightVal),
+          placeholder: '154',
+          onChange: (val) => {
+            state.weightVal = Math.max(1, parseFloat(val) || 0);
+            updateStudio();
+          }
+        });
+        $('weightInputsContainer').appendChild(wLbsWrap);
+      }
+
+      const ageWrap = document.createElement('div');
+      UILib.createInput(ageWrap, {
+        label: 'Age (Years)',
+        type: 'number',
+        value: String(state.age),
+        placeholder: '28',
+        onChange: (val) => {
+          state.age = Math.max(1, parseInt(val) || 25);
+          updateStudio();
+        }
+      });
+      $('demographicsContainer').appendChild(ageWrap);
+
+      UILib.createButton($('rightActions'), {
+        label: 'Copy',
+        variant: 'outline',
+        onClick: async () => {
+          await navigator.clipboard.writeText(state.receiptPlainText);
+          UILib.toast({ title: 'Copied', message: 'Assessment report copied to clipboard.', type: 'success', duration: 1600 });
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Print',
+        variant: 'outline',
+        onClick: () => {
+          window.print();
+        }
+      });
+
+      UILib.createButton($('rightActions'), {
+        label: 'Download',
+        variant: 'primary',
+        onClick: () => {
+          UILib.promptDownload({
+            title: 'Download BMI Report',
+            defaultName: 'bmi-health-report.txt',
+            onConfirm: (fileName) => {
+              const blob = new Blob([state.receiptPlainText], { type: 'text/plain;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName || 'bmi-health-report.txt';
+              a.click();
+              URL.revokeObjectURL(url);
+              UILib.toast({ title: 'Saved', message: `Downloaded ${a.download}`, type: 'success', duration: 1800 });
+            }
+          });
+        }
+      });
+      UILib.createButton($('rightActions'), {
+        label: 'Reset',
+        variant: 'secondary',
+        onClick: () => {
+          state.unitSystem = 'metric';
+          state.heightCm = 175;
+          state.heightFt = 5;
+          state.heightIn = 9;
+          state.weightVal = 70;
+          state.age = 28;
+          state.gender = 'male';
+          buildUI();
+          updateStudio();
+        }
+      });
+    }
+
+    buildUI();
+    updateStudio();
+  </script>
+</body>
+</html>

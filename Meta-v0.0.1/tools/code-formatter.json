@@ -1,0 +1,12 @@
+{
+  "title": "Code Formatter & Minifier",
+  "description": "Beautify source code with consistent indentation, spacing, and readable line breaks for web development workflows.",
+  "keywords": [
+    "code formatter",
+    "code formatter online",
+    "code utility",
+    "bundle: code-formatter,code-minifier,json-formatter,json-minifier,xml-formatter,xml-minifier,css-formatter,css-minifier",
+    "yaml support"
+  ],
+  "emoji_icon": "🛠️"
+}

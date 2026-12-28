@@ -1,0 +1,12 @@
+{
+  "title": "Text Cleaner Studio",
+  "description": "Trim whitespace, collapse blank lines, deduplicate rows, and normalize messy pasted text.",
+  "keywords": [
+    "text cleaner",
+    "text cleaner online",
+    "text utility",
+    "bundle: text-cleaner",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

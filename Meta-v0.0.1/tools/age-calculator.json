@@ -1,0 +1,12 @@
+{
+  "title": "Age Calculator",
+  "description": "Calculate exact age in years, months, and days from a birth date, plus total days lived and next birthday countdown.",
+  "keywords": [
+    "age calculator",
+    "age calculator online",
+    "age utility",
+    "bundle: age-calculator",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🎂"
+}

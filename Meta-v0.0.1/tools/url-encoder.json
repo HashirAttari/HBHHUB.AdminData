@@ -1,0 +1,12 @@
+{
+  "title": "URL Encoder & Decoder Studio",
+  "description": "Percent-encode reserved characters, spaces, and UTF-8 strings for safe URLs and query values.",
+  "keywords": [
+    "url encoder",
+    "url encoder online",
+    "url utility",
+    "bundle: url-encoder,url-decoder",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

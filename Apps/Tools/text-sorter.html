@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Sorter</title>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.15rem 1.35rem;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+    }
+    .brand-group { display: flex; align-items: center; gap: 0.85rem; }
+    .brand-title { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { margin: 0.2rem 0 0; font-size: 0.875rem; color: hsl(var(--muted-foreground)); }
+    .header-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .header-actions > div { flex: 0 0 auto; flex-shrink: 0; }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 920px) { .main-grid { grid-template-columns: minmax(0, 1fr); } }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      min-width: 0;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .box-card {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .section-label { font-size: 0.875rem; font-weight: 600; margin: 0; }
+    .native-textarea {
+      width: 100%;
+      min-height: 7.5rem;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    .native-textarea:focus {
+      outline: 2px solid hsl(var(--primary) / 0.35);
+      border-color: hsl(var(--primary));
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+      align-items: start;
+    }
+    .row-2 > div { min-width: 0; }
+    @media (max-width: 600px) { .row-2 { grid-template-columns: minmax(0, 1fr); } }
+    .output-box {
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      min-height: 12rem;
+      max-height: 28rem;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: hsl(var(--foreground));
+    }
+    .stats-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .action-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+      overflow-x: auto;
+    }
+    .action-row > div { flex: 0 0 auto; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <div id="brandAvatar"></div>
+        <div>
+          <h1 class="brand-title">🔤 Text Sorter</h1>
+          <p class="brand-sub">Sort tags or multiline text alphabetically, naturally, numerically, or by length.</p>
+        </div>
+      </div>
+      <div class="header-actions" id="headerActions"></div>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel" aria-label="Text Input and Sort Options">
+        <h2 class="panel-title"><span>⚙️ Input &amp; Sort Options</span></h2>
+        <div id="controlsRoot"></div>
+      </section>
+
+      <aside class="panel" aria-label="Sorted Output">
+        <h2 class="panel-title">
+          <span>📋 Sorted Output</span>
+          <span id="statusBadgeSlot"></span>
+        </h2>
+        <div class="stats-row" id="statsSlot"></div>
+        <div class="output-box" id="outputBox"></div>
+        <div class="action-row" id="resultActions"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const SORT_MODES = [
+      { label: 'Alphabetical (A → Z)', value: 'az' },
+      { label: 'Reverse Alphabetical (Z → A)', value: 'za' },
+      { label: 'Natural Sort (1, 2, 10)', value: 'natural' },
+      { label: 'Numeric (Ascending)', value: 'num_asc' },
+      { label: 'Numeric (Descending)', value: 'num_desc' },
+      { label: 'Line Length (Short → Long)', value: 'len_asc' },
+      { label: 'Line Length (Long → Short)', value: 'len_desc' },
+      { label: 'Reverse Order', value: 'reverse' },
+      { label: 'Random Shuffle', value: 'shuffle' }
+    ];
+
+    const PRESETS = {
+      fruits: {
+        items: ['banana', 'Apple', 'cherry', 'apple', 'Date', 'elderberry'],
+        sortMode: 'az',
+        trimLines: true,
+        removeEmpty: true,
+        removeDuplicates: false,
+        caseSensitive: false,
+        shuffleNonce: 0
+      },
+      versions: {
+        items: ['v1.10.0', 'v1.2.0', 'v1.1.0', 'v2.0.0', 'v1.20.0'],
+        sortMode: 'natural',
+        trimLines: true,
+        removeEmpty: true,
+        removeDuplicates: false,
+        caseSensitive: false,
+        shuffleNonce: 0
+      },
+      scores: {
+        items: ['95', '100', '8', '42', '-5', '42', '19'],
+        sortMode: 'num_desc',
+        trimLines: true,
+        removeEmpty: true,
+        removeDuplicates: true,
+        caseSensitive: false,
+        shuffleNonce: 0
+      }
+    };
+
+    let state = structuredClone(PRESETS.fruits);
+    let taRef = null;
+    let tagSlotRef = null;
+
+    const $ = id => document.getElementById(id);
+    const el = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+
+    function splitLines(text) {
+      return String(text ?? '').split(/\r?\n/);
+    }
+
+    function syncTextareaFromState() {
+      if (taRef) taRef.value = state.items.join('\n');
+    }
+
+    function renderTagInputOnly() {
+      if (!tagSlotRef) return;
+      tagSlotRef.innerHTML = '';
+      UILib.createTagInput(tagSlotRef, {
+        label: 'List Items (Tags)',
+        tags: [...state.items],
+        placeholder: 'Type item & press Enter...',
+        onChange: tags => {
+          state.items = Array.isArray(tags) ? [...tags] : [];
+          syncTextareaFromState();
+          updateOutput();
+        }
+      });
+    }
+
+    function bindCheckbox(container, label, key) {
+      UILib.createCheckbox(container, {
+        label,
+        checked: Boolean(state[key]),
+        onChange: chk => {
+          state[key] = chk;
+          updateOutput();
+        }
+      });
+    }
+
+    function extractNumeric(line) {
+      const match = /[-+]?\d*\.?\d+/.exec(String(line).replace(/,/g, ''));
+      return match ? Number(match[0]) : NaN;
+    }
+
+    function compareLines(a, b, sensitive) {
+      if (sensitive) return a < b ? -1 : a > b ? 1 : 0;
+      return a.localeCompare(b, undefined, { sensitivity: 'base' });
+    }
+
+    function computeSorted() {
+      let lines = state.trimLines ? state.items.map(l => String(l).trim()) : state.items.map(l => String(l));
+      if (state.removeEmpty) lines = lines.filter(l => l.length > 0);
+
+      const beforeDedupe = lines.length;
+      if (state.removeDuplicates) {
+        const seen = new Set();
+        lines = lines.filter(l => {
+          const key = state.caseSensitive ? l : l.toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      }
+
+      const dupesRemoved = beforeDedupe - lines.length;
+      const out = [...lines];
+
+      switch (state.sortMode) {
+        case 'za':
+          out.sort((a, b) => compareLines(b, a, state.caseSensitive));
+          break;
+        case 'natural':
+          out.sort((a, b) => a.localeCompare(b, undefined, {
+            numeric: true,
+            sensitivity: state.caseSensitive ? 'case' : 'base'
+          }));
+          break;
+        case 'num_asc':
+        case 'num_desc': {
+          const dir = state.sortMode === 'num_asc' ? 1 : -1;
+          out.sort((a, b) => {
+            const na = extractNumeric(a);
+            const nb = extractNumeric(b);
+            if (Number.isNaN(na) && Number.isNaN(nb)) return compareLines(a, b, state.caseSensitive);
+            if (Number.isNaN(na)) return 1;
+            if (Number.isNaN(nb)) return -1;
+            return (na - nb) * dir || compareLines(a, b, state.caseSensitive);
+          });
+          break;
+        }
+        case 'len_asc':
+        case 'len_desc': {
+          const dir = state.sortMode === 'len_asc' ? 1 : -1;
+          out.sort((a, b) => (a.length - b.length) * dir || compareLines(a, b, state.caseSensitive));
+          break;
+        }
+        case 'reverse':
+          out.reverse();
+          break;
+        case 'shuffle':
+          for (let i = out.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [out[i], out[j]] = [out[j], out[i]];
+          }
+          break;
+        case 'az':
+        default:
+          out.sort((a, b) => compareLines(a, b, state.caseSensitive));
+          break;
+      }
+
+      return {
+        text: out.join('\n'),
+        itemCount: out.length,
+        dupesRemoved
+      };
+    }
+
+    function updateOutput() {
+      const res = computeSorted();
+      $('statusBadgeSlot').innerHTML = '';
+      $('statsSlot').innerHTML = '';
+
+      UILib.createBadge($('statusBadgeSlot'), {
+        text: res.itemCount ? 'Sorted' : 'Empty',
+        variant: res.itemCount ? 'success' : 'danger'
+      });
+
+      const badges = [
+        { text: `Items: ${res.itemCount}`, variant: 'primary' },
+        { text: `Chars: ${res.text.length}`, variant: 'success' }
+      ];
+      if (res.dupesRemoved > 0) {
+        badges.push({ text: `Dupes Removed: ${res.dupesRemoved}`, variant: 'warning' });
+      }
+      badges.forEach(b => UILib.createBadge($('statsSlot'), b));
+
+      $('outputBox').textContent = res.text || 'Add tags above or paste lines in the textarea.';
+    }
+
+    function buildControls() {
+      const root = $('controlsRoot');
+      root.innerHTML = '';
+
+      const card = el('div', 'box-card');
+      card.appendChild(el('span', 'section-label', '📝 List & Text Input'));
+
+      tagSlotRef = el('div');
+
+      const taWrap = el('div');
+      const taLabel = el('label', 'section-label', 'Multiline Textarea (One item per line)');
+      taLabel.htmlFor = 'nativeLinesTextarea';
+      const ta = el('textarea', 'native-textarea');
+      ta.id = 'nativeLinesTextarea';
+      ta.placeholder = 'Enter or paste lines here...';
+      ta.value = state.items.join('\n');
+      ta.addEventListener('input', () => {
+        state.items = splitLines(ta.value);
+        updateOutput();
+      });
+      ta.addEventListener('change', () => {
+        state.items = splitLines(ta.value);
+        renderTagInputOnly();
+        updateOutput();
+      });
+      taRef = ta;
+      taWrap.append(taLabel, ta);
+
+      const modeSlot = el('div');
+      const row1 = el('div', 'row-2');
+      const [trimCol, emptyCol] = [el('div'), el('div')];
+      row1.append(trimCol, emptyCol);
+
+      const row2 = el('div', 'row-2');
+      const [dupeCol, caseCol] = [el('div'), el('div')];
+      row2.append(dupeCol, caseCol);
+
+      card.append(tagSlotRef, taWrap, modeSlot, row1, row2);
+      root.appendChild(card);
+
+      renderTagInputOnly();
+
+      UILib.createSelect(modeSlot, {
+        label: 'Sort Order',
+        options: SORT_MODES,
+        value: state.sortMode,
+        searchable: false,
+        showClear: false,
+        onChange: val => {
+          state.sortMode = val || 'az';
+          updateOutput();
+        }
+      });
+
+      bindCheckbox(trimCol, 'Trim leading & trailing spaces', 'trimLines');
+      bindCheckbox(emptyCol, 'Remove empty items', 'removeEmpty');
+      bindCheckbox(dupeCol, 'Remove duplicate items', 'removeDuplicates');
+      bindCheckbox(caseCol, 'Case-sensitive comparison', 'caseSensitive');
+    }
+
+    function buildHeaderAndActions() {
+      $('brandAvatar').innerHTML = '';
+      UILib.createAvatar($('brandAvatar'), { name: 'Sort', size: '2.5rem' });
+
+      const headerActions = $('headerActions');
+      headerActions.innerHTML = '';
+      const [presetWrap, resetWrap] = [el('div'), el('div')];
+      headerActions.append(presetWrap, resetWrap);
+
+      UILib.createSelect(presetWrap, {
+        label: '',
+        options: [
+          { label: 'Examples…', value: '' },
+          { label: '🍎 Fruits (A → Z)', value: 'fruits' },
+          { label: '🔢 Versions (Natural)', value: 'versions' },
+          { label: '🏆 Scores (Numeric Desc)', value: 'scores' }
+        ],
+        value: '',
+        searchable: false,
+        showClear: false,
+        onChange: val => {
+          if (!val || !PRESETS[val]) return;
+          state = structuredClone(PRESETS[val]);
+          buildControls();
+          updateOutput();
+          UILib.toast({ title: 'Example Loaded', message: `Loaded ${val} dataset.`, type: 'info', duration: 2000 });
+          buildHeaderAndActions();
+        }
+      });
+
+      UILib.createButton(resetWrap, {
+        label: 'Reset',
+        variant: 'outline',
+        onClick: () => {
+          state = structuredClone(PRESETS.fruits);
+          buildControls();
+          updateOutput();
+          UILib.toast({ title: 'Reset Complete', message: 'Text Sorter restored to defaults.', type: 'success', duration: 2000 });
+        }
+      });
+
+      const resultActions = $('resultActions');
+      resultActions.innerHTML = '';
+      const [copyWrap, shuffleWrap, clearWrap] = [el('div'), el('div'), el('div')];
+      resultActions.append(copyWrap, shuffleWrap, clearWrap);
+
+      UILib.createButton(copyWrap, {
+        label: '📋 Copy',
+        variant: 'primary',
+        onClick: async () => {
+          const res = computeSorted();
+          if (!res.text) {
+            UILib.toast({ title: 'Nothing to Copy', message: 'Sorted output is empty.', type: 'error', duration: 2200 });
+            return;
+          }
+          try {
+            await navigator.clipboard.writeText(res.text);
+            UILib.toast({ title: 'Copied', message: 'Sorted items copied to clipboard.', type: 'success', duration: 2200 });
+          } catch (_) {
+            UILib.toast({ title: 'Copy Failed', message: 'Select and copy manually from output.', type: 'error', duration: 2500 });
+          }
+        }
+      });
+
+      UILib.createButton(shuffleWrap, {
+        label: '🔀 Shuffle',
+        variant: 'secondary',
+        onClick: () => {
+          state.sortMode = 'shuffle';
+          state.shuffleNonce += 1;
+          buildControls();
+          updateOutput();
+        }
+      });
+
+      UILib.createButton(clearWrap, {
+        label: '🧹 Clear',
+        variant: 'outline',
+        onClick: () => {
+          state.items = [];
+          buildControls();
+          updateOutput();
+        }
+      });
+    }
+
+    buildHeaderAndActions();
+    buildControls();
+    updateOutput();
+  </script>
+</body>
+</html>
+

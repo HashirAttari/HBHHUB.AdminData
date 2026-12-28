@@ -1,476 +1,944 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Markdown Previewer</title>
-<style>
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:hsl(var(--background));color:hsl(var(--foreground))}
-body{min-height:100vh;padding:clamp(10px,3vw,32px)}
-button,textarea{font:inherit}
-button{cursor:pointer}
-.app{width:min(100%,1200px);margin:auto}
-.card{background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));border-radius:var(--radius);overflow:hidden}
-.header{padding:clamp(20px,4vw,30px);border-bottom:1px solid hsl(var(--border))}
-.eyebrow{margin:0 0 6px;color:hsl(var(--muted-foreground));font-size:.72rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
-h1{margin:0;font-size:clamp(1.45rem,4vw,2rem);line-height:1.2}
-.subtitle{margin:8px 0 0;color:hsl(var(--muted-foreground));font-size:.9rem;line-height:1.5}
-.content{padding:clamp(14px,3vw,26px)}
-.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-.btn{min-height:40px;padding:8px 14px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));font-weight:650;transition:.15s}
-.btn:hover{background:hsl(var(--muted))}
-.btn.primary{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground))}
-.btn.primary:hover{background:hsl(var(--primary)/.88)}
-.btn:focus-visible,textarea:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
-.panel{min-width:0;border:1px solid hsl(var(--border));border-radius:var(--radius);overflow:hidden;background:hsl(var(--background))}
-.panel-head{height:46px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid hsl(var(--border));background:hsl(var(--muted))}
-.panel-title{font-size:.8rem;font-weight:750}
-.meta{color:hsl(var(--muted-foreground));font-size:.72rem}
-.editor{display:block;width:100%;height:520px;padding:16px;border:0;outline:0;resize:none;overflow-y:auto;overflow-x:hidden;background:hsl(var(--background));color:hsl(var(--foreground));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.84rem;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-.preview{height:520px;padding:20px;overflow-y:auto;overflow-x:auto;line-height:1.7;overflow-wrap:anywhere}
-.preview h1,.preview h2,.preview h3,.preview h4,.preview h5,.preview h6{line-height:1.25;margin:0 0 .65em}
-.preview h1{font-size:2em}
-.preview h2{font-size:1.55em;border-bottom:1px solid hsl(var(--border));padding-bottom:.3em}
-.preview h3{font-size:1.25em}
-.preview p{margin:.75em 0}
-.preview a{color:hsl(var(--primary));text-decoration:underline}
-.preview strong{font-weight:750}
-.preview em{font-style:italic}
-.preview del{text-decoration:line-through}
-.preview blockquote{margin:1em 0;padding:.6em 1em;border-left:3px solid hsl(var(--primary));background:hsl(var(--muted));color:hsl(var(--muted-foreground))}
-.preview ul,.preview ol{padding-left:1.6em}
-.preview li{margin:.25em 0}
-.preview hr{border:0;border-top:1px solid hsl(var(--border));margin:1.25em 0}
-.preview code{padding:.15em .35em;border-radius:5px;background:hsl(var(--muted));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
-.preview pre{padding:14px;overflow:auto;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--muted));white-space:pre}
-.preview pre code{padding:0;background:transparent}
-.preview table{width:100%;border-collapse:collapse;margin:1em 0;min-width:420px}
-.preview th,.preview td{padding:8px 10px;border:1px solid hsl(var(--border));text-align:left}
-.preview th{background:hsl(var(--muted));font-weight:700}
-.preview img{max-width:100%;height:auto;border-radius:var(--radius)}
-.empty{height:100%;min-height:460px;display:flex;align-items:center;justify-content:center;text-align:center;color:hsl(var(--muted-foreground));font-size:.85rem}
-.footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;color:hsl(var(--muted-foreground));font-size:.72rem}
-@media(max-width:760px){
-body{padding:8px}
-.content{padding:12px}
-.layout{grid-template-columns:1fr}
-.editor,.preview{height:420px}
-.empty{min-height:360px}
-}
-@media(max-width:420px){
-.editor,.preview{height:360px}
-.actions{width:100%}
-.actions .btn{flex:1}
-}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarkFlow — Live Markdown Editor &amp; Previewer</title>
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./dist/uilib.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: hsl(var(--card) / 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid hsl(var(--border));
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .brand-mark {
+      width: 2.2rem; height: 2.2rem;
+      border-radius: var(--radius);
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground, var(--background)));
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 0.85rem;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      flex-shrink: 0;
+    }
+    .brand-title { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { margin: 0; font-size: 0.74rem; color: hsl(var(--muted-foreground, var(--foreground) / 0.65)); }
+    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 2.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    @media (max-width: 768px) {
+      .app-shell { padding: 0.85rem 0.9rem 2rem; }
+    }
+
+    .toolbar-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+    .btn-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .control-slot { width: 100%; min-width: 0; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 1rem;
+      align-items: stretch;
+    }
+    .workspace.mode-editor { grid-template-columns: 1fr; }
+    .workspace.mode-editor .preview-pane { display: none; }
+    .workspace.mode-preview { grid-template-columns: 1fr; }
+    .workspace.mode-preview .editor-pane { display: none; }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .pane {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 540px;
+      overflow: hidden;
+    }
+    .pane-head {
+      padding: 0.65rem 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / 0.25);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .pane-title {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .editor-surface {
+      flex: 1;
+      padding: 1rem;
+      outline: none;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-y: auto;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      min-height: 460px;
+    }
+    .editor-surface:empty::before {
+      content: attr(data-placeholder);
+      color: hsl(var(--muted-foreground, var(--foreground) / 0.45));
+      pointer-events: none;
+    }
+
+    .preview-surface {
+      flex: 1;
+      padding: 1.15rem 1.35rem;
+      overflow-y: auto;
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      font-size: 15px;
+      line-height: 1.7;
+      word-break: break-word;
+    }
+    .preview-surface h1, .preview-surface h2, .preview-surface h3, .preview-surface h4 {
+      margin: 1.1em 0 0.45em;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    .preview-surface h1:first-child, .preview-surface h2:first-child, .preview-surface p:first-child { margin-top: 0; }
+    .preview-surface h1 { font-size: 1.75em; padding-bottom: 0.3em; border-bottom: 1px solid hsl(var(--border)); }
+    .preview-surface h2 { font-size: 1.38em; padding-bottom: 0.25em; border-bottom: 1px solid hsl(var(--border)); }
+    .preview-surface h3 { font-size: 1.15em; }
+    .preview-surface p { margin: 0.65em 0; }
+    .preview-surface a { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 3px; }
+    .preview-surface blockquote {
+      margin: 0.85em 0;
+      padding: 0.55rem 0.95rem;
+      border-left: 3px solid hsl(var(--primary));
+      background: hsl(var(--primary) / 0.08);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      color: hsl(var(--foreground) / 0.9);
+    }
+    .preview-surface code {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.86em;
+      padding: 0.15em 0.38em;
+      border-radius: calc(var(--radius) * 0.6);
+      background: hsl(var(--muted));
+      border: 1px solid hsl(var(--border));
+    }
+    .preview-surface pre {
+      margin: 0.85em 0;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius);
+      background: hsl(var(--muted) / 0.55);
+      border: 1px solid hsl(var(--border));
+      overflow-x: auto;
+    }
+    .preview-surface pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-size: 0.84em;
+      line-height: 1.55;
+    }
+    .preview-surface ul, .preview-surface ol { margin: 0.65em 0; padding-left: 1.5em; }
+    .preview-surface li { margin: 0.25em 0; }
+    .preview-surface hr { border: none; border-top: 1px solid hsl(var(--border)); margin: 1.2em 0; }
+    .preview-surface table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.85em 0;
+      font-size: 0.9em;
+    }
+    .preview-surface th, .preview-surface td {
+      border: 1px solid hsl(var(--border));
+      padding: 0.45rem 0.7rem;
+      text-align: left;
+    }
+    .preview-surface th { background: hsl(var(--muted) / 0.45); font-weight: 700; }
+    .task-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1em;
+      height: 1em;
+      margin-right: 0.4em;
+      border-radius: 3px;
+      border: 1px solid hsl(var(--primary));
+      font-size: 0.78em;
+      font-weight: 800;
+      vertical-align: middle;
+    }
+    .task-box.done {
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground, var(--background)));
+    }
+
+    .html-code-box {
+      margin: 0;
+      padding: 1rem;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.8rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-all;
+      background: hsl(var(--background));
+      overflow-y: auto;
+      flex: 1;
+    }
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.76rem;
+      color: hsl(var(--muted-foreground, var(--foreground) / 0.7));
+    }
+  </style>
 </head>
 <body>
-<main class="app">
-<section class="card">
-<header class="header">
-<p class="eyebrow">Markdown Utility</p>
-<h1>Markdown Previewer</h1>
-<p class="subtitle">Write Markdown on the left and see a clean rendered preview instantly.</p>
-</header>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">M↓</div>
+      <div>
+        <h1 class="brand-title">MarkFlow</h1>
+        <p class="brand-sub">Live Markdown Editor, GFM Renderer &amp; HTML Exporter</p>
+      </div>
+    </div>
+    <div id="topbar-actions" class="topbar-actions"></div>
+  </header>
 
-<div class="content">
-<div class="toolbar">
-<div class="actions">
-<button id="sample" class="btn" type="button">Load Sample</button>
-<button id="clear" class="btn" type="button">Clear</button>
+  <main class="app-shell">
+    <div id="alert-slot"></div>
+
+    <section class="toolbar-card">
+      <div class="toolbar-row">
+        <div id="format-buttons" class="btn-cluster"></div>
+        <div id="stats-badges" class="btn-cluster"></div>
+      </div>
+      <div id="settings-drawer"></div>
+    </section>
+
+    <section id="workspace" class="workspace">
+      <div class="pane editor-pane">
+        <div class="pane-head">
+  <h2 class="pane-title">Markdown Source</h2>
+  <div style="display:flex;align-items:center;gap:0.75rem;">
+    <span class="meta-strip" id="cursor-meta">UTF-8 • GFM</span>
+    <div id="editor-actions-slot" class="btn-cluster"></div>
+  </div>
 </div>
 
-<div class="actions">
-<button id="copyMarkdown" class="btn" type="button">Copy Markdown</button>
-<button id="copyHtml" class="btn primary" type="button">Copy HTML</button>
-</div>
-</div>
-
-<div class="layout">
-<section class="panel">
-<div class="panel-head">
-<span class="panel-title">Markdown</span>
-<span id="count" class="meta">0 characters</span>
-</div>
-<textarea id="editor" class="editor" spellcheck="false" placeholder="# Start writing...
-
-Type Markdown here to see the preview."></textarea>
-</section>
-
-<section class="panel">
-<div class="panel-head">
-<span class="panel-title">Preview</span>
-<span class="meta">Live</span>
-</div>
-<div id="preview" class="preview">
-<div class="empty">Your rendered Markdown will appear here.</div>
-</div>
-</section>
-</div>
-
-<div class="footer">
-<span>Supports headings, lists, links, images, code, quotes, tables and more.</span>
-<span id="words">0 words</span>
-</div>
-</div>
-</section>
-</main>
-
-<script>
-(function(){
-"use strict";
-
-const editor=document.getElementById("editor");
-const preview=document.getElementById("preview");
-const sample=document.getElementById("sample");
-const clear=document.getElementById("clear");
-const copyMarkdown=document.getElementById("copyMarkdown");
-const copyHtml=document.getElementById("copyHtml");
-const count=document.getElementById("count");
-const words=document.getElementById("words");
-
-function escapeHtml(value){
-return String(value)
-.replace(/&/g,"&amp;")
-.replace(/</g,"&lt;")
-.replace(/>/g,"&gt;")
-.replace(/"/g,"&quot;")
-.replace(/'/g,"&#39;");
-}
-
-function inlineMarkdown(value){
-let s=escapeHtml(value);
-const stash=[];
-
-function save(html){
-const key="@@MD"+stash.length+"@@";
-stash.push(html);
-return key;
-}
-
-s=s.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)(?:\s+"([^"]*)")?\)/g,function(_,alt,url,title){
-return save("<img src=\""+escapeHtml(url)+"\" alt=\""+escapeHtml(alt)+"\""+(title?" title=\""+escapeHtml(title)+"\"":"")+">");
-});
-
-s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)(?:\s+"([^"]*)")?\)/g,function(_,text,url,title){
-return save("<a href=\""+escapeHtml(url)+"\" target=\"_blank\" rel=\"noopener noreferrer\""+(title?" title=\""+escapeHtml(title)+"\"":"")+">"+text+"</a>");
-});
-
-s=s.replace(/`([^`\n]+)`/g,"<code>$1</code>");
-s=s.replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>");
-s=s.replace(/__([^_\n]+)__/g,"<strong>$1</strong>");
-s=s.replace(/~~([^~\n]+)~~/g,"<del>$1</del>");
-s=s.replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g,"<em>$1</em>");
-s=s.replace(/(?<!_)_([^_\n]+)_(?!_)/g,"<em>$1</em>");
-
-stash.forEach(function(html,i){
-s=s.replace("@@MD"+i+"@@",html);
-});
-
-return s;
-}
-
-function parseMarkdown(md){
-if(!md.trim()){
-return'<div class="empty">Your rendered Markdown will appear here.</div>';
-}
-
-const lines=md.replace(/\r/g,"").split("\n");
-let html="";
-let i=0;
-let paragraph=[];
-
-function flushParagraph(){
-if(!paragraph.length)return;
-
-const text=paragraph.join("\n").trim();
-
-if(text){
-html+="<p>"+inlineMarkdown(text).replace(/\n/g,"<br>")+"</p>";
-}
-
-paragraph=[];
-}
-
-while(i<lines.length){
-const line=lines[i];
-
-if(/^```/.test(line)){
-flushParagraph();
-
-const lang=line.slice(3).trim();
-const code=[];
-
-i++;
-
-while(i<lines.length&&!/^```/.test(lines[i])){
-code.push(lines[i]);
-i++;
-}
-
-if(i<lines.length)i++;
-
-html+="<pre><code"+(lang?" data-language=\""+escapeHtml(lang)+"\"":"")+">"+escapeHtml(code.join("\n"))+"</code></pre>";
-continue;
-}
-
-if(/^ {0,3}#{1,6}\s+/.test(line)){
-flushParagraph();
-
-const match=line.match(/^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
-const level=match[1].length;
-
-html+="<h"+level+">"+inlineMarkdown(match[2])+"</h"+level+">";
-
-i++;
-continue;
-}
-
-if(/^ {0,3}>\s?/.test(line)){
-flushParagraph();
-
-const quote=[];
-
-while(i<lines.length&&/^ {0,3}>\s?/.test(lines[i])){
-quote.push(lines[i].replace(/^ {0,3}>\s?/,""));
-i++;
-}
-
-html+="<blockquote>"+inlineMarkdown(quote.join("\n")).replace(/\n/g,"<br>")+"</blockquote>";
-continue;
-}
-
-if(/^ {0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)){
-flushParagraph();
-html+="<hr>";
-i++;
-continue;
-}
-
-if(/^ {0,3}[-*+]\s+/.test(line)){
-flushParagraph();
-
-const items=[];
-
-while(i<lines.length&&/^ {0,3}[-*+]\s+/.test(lines[i])){
-items.push(lines[i].replace(/^ {0,3}[-*+]\s+/,""));
-i++;
-}
-
-html+="<ul>"+items.map(function(x){
-return"<li>"+inlineMarkdown(x)+"</li>";
-}).join("")+"</ul>";
-
-continue;
-}
-
-if(/^ {0,3}\d+[.)]\s+/.test(line)){
-flushParagraph();
-
-const items=[];
-
-while(i<lines.length&&/^ {0,3}\d+[.)]\s+/.test(lines[i])){
-items.push(lines[i].replace(/^ {0,3}\d+[.)]\s+/,""));
-i++;
-}
-
-html+="<ol>"+items.map(function(x){
-return"<li>"+inlineMarkdown(x)+"</li>";
-}).join("")+"</ol>";
-
-continue;
-}
-
-if(i+1<lines.length&&/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i+1])&&line.includes("|")){
-flushParagraph();
-
-function splitRow(row){
-let clean=row.trim();
-
-if(clean.startsWith("|"))clean=clean.slice(1);
-if(clean.endsWith("|"))clean=clean.slice(0,-1);
-
-return clean.split("|").map(function(x){
-return x.trim();
-});
-}
-
-const headers=splitRow(line);
-
-i+=2;
-
-let table="<table><thead><tr>";
-
-headers.forEach(function(cell){
-table+="<th>"+inlineMarkdown(cell)+"</th>";
-});
-
-table+="</tr></thead>";
-
-const body=[];
-
-while(i<lines.length&&lines[i].includes("|")&&lines[i].trim()!==""){
-body.push(splitRow(lines[i]));
-i++;
-}
-
-if(body.length){
-table+="<tbody>";
-
-body.forEach(function(row){
-table+="<tr>";
-
-for(let c=0;c<headers.length;c++){
-table+="<td>"+inlineMarkdown(row[c]||"")+"</td>";
-}
-
-table+="</tr>";
-});
-
-table+="</tbody>";
-}
-
-table+="</table>";
-html+=table;
-continue;
-}
-
-if(!line.trim()){
-flushParagraph();
-i++;
-continue;
-}
-
-paragraph.push(line);
-i++;
-}
-
-flushParagraph();
-
-return html;
-}
-
-function render(){
-const value=editor.value;
-
-preview.innerHTML=parseMarkdown(value);
-
-const chars=value.length;
-count.textContent=chars.toLocaleString()+" character"+(chars===1?"":"s");
-
-const trimmed=value.trim();
-const wordCount=trimmed?trimmed.split(/\s+/).length:0;
-
-words.textContent=wordCount.toLocaleString()+" word"+(wordCount===1?"":"s");
-}
-
-const sampleText=`# Markdown Previewer
-
-## Welcome
-
-This is a **Markdown previewer** with support for common Markdown syntax.
-
-### Features
-
-- **Bold** and *italic* text
-- [Links](https://example.com)
-- Inline \`code\`
-- Ordered and unordered lists
-- Blockquotes
-- Fenced code blocks
-- Tables
-- Images
-
-> Write your Markdown on the left and see the result here instantly.
-
-### Example Table
-
-| Name | Role | Status |
-| --- | --- | --- |
-| Ayesha | Designer | Active |
-| Hamza | Developer | Active |
-| Sara | Manager | Pending |
-
-### Code
+        <div
+          id="md-editor"
+          class="editor-surface"
+          contenteditable="true"
+          spellcheck="false"
+          data-placeholder="Write or paste Markdown here..."
+        ></div>
+      </div>
+
+      <div class="pane preview-pane">
+        <div class="pane-head">
+          <h2 class="pane-title">Live Output</h2>
+          <div id="preview-mode-slot" class="btn-cluster"></div>
+        </div>
+        <div id="md-preview" class="preview-surface"></div>
+        <pre id="html-output" class="html-code-box" style="display:none;"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLES = {
+      hello:"# Hello User", 
+      readme: `# MarkFlow Live Markdown
+
+Write **GitHub-Flavored Markdown** on the left and inspect the *live rendered output* on the right.
+
+## Key Capabilities
+- Real-time parsing for headings, lists, blockquotes, tables, and fenced code
+- One-click formatting snippets and document templates
+- Export directly as \`.md\` or standalone \`.html\`
+
+### Task Checklist
+- [x] Instant split-pane live preview
+- [x] Zero-dependency GFM parser
+- [ ] Export compiled HTML document
+
+> "Simplicity is about subtracting the obvious and adding the meaningful."
 
 \`\`\`javascript
-const message = "Hello Markdown!";
-console.log(message);
+function greet(name) {
+  return \`Hello, \${name}! Ready to ship.\`;
+}
 \`\`\`
+
+| Feature | Shortcut / Action | Status |
+| :--- | :--- | :--- |
+| Bold & Italic | Toolbar Buttons | Active |
+| Fenced Code | \`\`\`lang | Active |
+| HTML Export | Topbar Export | Ready |
+`,
+      notes: `# Sprint Architecture Notes
+
+**Date:** November 19, 2026  
+**Owner:** Frontend Platform Team
+
+## Decisions
+1. Keep components modular with strict theme variable bindings.
+2. Validate all user file imports before rendering into the editor buffer.
+3. Support clean \`HTML\` and \`Markdown\` downloads.
 
 ---
 
-Start editing this example to create your own Markdown.`;
+### Quick Snippet
+\`const ratio = (words / 200).toFixed(1);\`
+`,
+      api: `# REST API Endpoint Spec
 
-function flashButton(button,text,original){
-button.textContent=text;
+## \`POST /v1/tokens/verify\`
 
-setTimeout(function(){
-button.textContent=original;
-},1200);
+Validates an incoming bearer token and returns decoded claims.
+
+### Request Headers
+| Header | Required | Description |
+| :--- | :--- | :--- |
+| \`Authorization\` | Yes | \`Bearer <jwt_token>\` |
+| \`Content-Type\` | Yes | \`application/json\` |
+
+### Sample Response
+\`\`\`json
+{
+  "valid": true,
+  "subject": "usr_48291",
+  "expiresIn": 3600
 }
+\`\`\`
+`
+    };
 
-async function copyText(value,button,original){
-if(!value)return;
+    const state = {
+      markdown: SAMPLES.readme,
+      docTitle: 'document',
+      viewLayout: 'split', // 'split' | 'editor' | 'preview'
+      outputTab: 'rendered', // 'rendered' | 'html'
+      selectedSample: 'readme',
+      fontSize: 14,
+      lineNumbersHint: false,
+      sanitizeHtml: true,
+      tags: ['docs', 'markdown']
+    };
 
-try{
-await navigator.clipboard.writeText(value);
-flashButton(button,"Copied",original);
-}catch(error){
-const temp=document.createElement("textarea");
-temp.value=value;
-temp.style.position="fixed";
-temp.style.opacity="0";
-document.body.appendChild(temp);
-temp.select();
+    const editorEl = document.getElementById('md-editor');
+    const previewEl = document.getElementById('md-preview');
+    const htmlOutEl = document.getElementById('html-output');
+    const workspaceEl = document.getElementById('workspace');
 
-try{
-document.execCommand("copy");
-flashButton(button,"Copied",original);
-}catch(e){
-flashButton(button,"Copy failed",original);
-}
+    function showAlert(title, message, type = 'info') {
+      const slot = document.getElementById('alert-slot');
+      slot.innerHTML = '';
+      if (!message) return;
+      UILib.createAlert(slot, { title, message, type });
+    }
 
-temp.remove();
-}
-}
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
-editor.addEventListener("input",render);
+    function parseInline(raw) {
+      let text = state.sanitizeHtml ? escapeHtml(raw) : raw;
+      const codeSpans = [];
+      text = text.replace(/`([^`]+)`/g, (_, code) => {
+        const id = codeSpans.length;
+        codeSpans.push(`<code>${code}</code>`);
+        return `\u0000CODE${id}\u0000`;
+      });
 
-sample.addEventListener("click",function(){
-editor.value=sampleText;
-render();
-editor.focus();
-});
+      text = text
+        .replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (_, alt, src, title) => {
+          const safeSrc = /^(https?:|data:image\/|\.\/|\.\.\/|\/)/i.test(src) ? src : '#';
+          const tAttr = title ? ` title="${title}"` : '';
+          return `<img src="${safeSrc}" alt="${alt}"${tAttr} style="max-width:100%;border-radius:var(--radius);" />`;
+        })
+        .replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (_, label, href, title) => {
+          const safeHref = /^(https?:|mailto:|#|\/|\.)/i.test(href) ? href : '#';
+          const tAttr = title ? ` title="${title}"` : '';
+          return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer"${tAttr}>${label}</a>`;
+        })
+        .replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(/_([^_]+)_/g, '<em>$1</em>')
+        .replace(/~~([^~]+)~~/g, '<del>$1</del>');
 
-clear.addEventListener("click",function(){
-editor.value="";
-render();
-editor.focus();
-});
+      text = text.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSpans[Number(idx)] || '');
+      return text;
+    }
 
-copyMarkdown.addEventListener("click",function(){
-copyText(editor.value,copyMarkdown,"Copy Markdown");
-});
+    function renderMarkdownToHtml(md) {
+      const normalized = String(md || '').replace(/\r\n/g, '\n');
+      const lines = normalized.split('\n');
+      const out = [];
+      let i = 0;
 
-copyHtml.addEventListener("click",function(){
-const html=parseMarkdown(editor.value);
-copyText(html,copyHtml,"Copy HTML");
-});
+      while (i < lines.length) {
+        const line = lines[i];
 
-document.addEventListener("keydown",function(event){
-if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){
-event.preventDefault();
-render();
-}
-});
+        // Fenced code block
+        const fenceMatch = line.match(/^```([a-zA-Z0-9_-]*)\s*$/);
+        if (fenceMatch) {
+          const lang = fenceMatch[1] || 'text';
+          const codeLines = [];
+          i++;
+          while (i < lines.length && !/^```\s*$/.test(lines[i])) {
+            codeLines.push(lines[i]);
+            i++;
+          }
+          i++;
+          out.push(`<pre><code data-lang="${escapeHtml(lang)}">${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+          continue;
+        }
 
-render();
+        // Blank line
+        if (!line.trim()) {
+          i++;
+          continue;
+        }
 
-})();
-</script>
+        // Horizontal rule
+        if (/^(\*\s*\*\s*\*|-\s*-\s*-|_\s*_\s*_)\s*$/.test(line.trim())) {
+          out.push('<hr />');
+          i++;
+          continue;
+        }
+
+        // Headings
+        const hMatch = line.match(/^(#{1,6})\s+(.+)$/);
+        if (hMatch) {
+          const level = hMatch[1].length;
+          out.push(`<h${level}>${parseInline(hMatch[2].trim())}</h${level}>`);
+          i++;
+          continue;
+        }
+
+        // Blockquote
+        if (/^>\s?/.test(line)) {
+          const quoteLines = [];
+          while (i < lines.length && /^>\s?/.test(lines[i])) {
+            quoteLines.push(lines[i].replace(/^>\s?/, ''));
+            i++;
+          }
+          out.push(`<blockquote>${renderMarkdownToHtml(quoteLines.join('\n'))}</blockquote>`);
+          continue;
+        }
+
+        // GFM Table
+        if (
+          line.includes('|') &&
+          i + 1 < lines.length &&
+          /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])
+        ) {
+          const parseRow = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+          const headers = parseRow(line);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+            rows.push(parseRow(lines[i]));
+            i++;
+          }
+          const thead = `<thead><tr>${headers.map(h => `<th>${parseInline(h)}</th>`).join('')}</tr></thead>`;
+          const tbody = rows.length
+            ? `<tbody>${rows.map(r => `<tr>${headers.map((_, idx) => `<td>${parseInline(r[idx] || '')}</td>`).join('')}</tr>`).join('')}</tbody>`
+            : '';
+          out.push(`<table>${thead}${tbody}</table>`);
+          continue;
+        }
+
+        // Unordered / Task List
+        if (/^\s*[-*+]\s+/.test(line)) {
+          const items = [];
+          while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+            const rawItem = lines[i].replace(/^\s*[-*+]\s+/, '');
+            const taskMatch = rawItem.match(/^\[( \vert{}x\vert{}X)\]\s+(.*)$/);
+            if (taskMatch) {
+              const checked = taskMatch[1].toLowerCase() === 'x';
+              items.push(`<li style="list-style:none;margin-left:-1.2em;"><span class="task-box ${checked ? 'done' : ''}">${checked ? '✓' : ''}</span>${parseInline(taskMatch[2])}</li>`);
+            } else {
+              items.push(`<li>${parseInline(rawItem)}</li>`);
+            }
+            i++;
+          }
+          out.push(`<ul>${items.join('')}</ul>`);
+          continue;
+        }
+
+        // Ordered List
+        if (/^\s*\d+\.\s+/.test(line)) {
+          const items = [];
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+            const rawItem = lines[i].replace(/^\s*\d+\.\s+/, '');
+            items.push(`<li>${parseInline(rawItem)}</li>`);
+            i++;
+          }
+          out.push(`<ol>${items.join('')}</ol>`);
+          continue;
+        }
+
+        // Paragraph
+        const paraLines = [];
+        while (
+          i < lines.length &&
+          lines[i].trim() &&
+          !/^(#{1,6}\s+|```|>\s?|\s*[-*+]\s+|\s*\d+\.\s+|(\*\s*\*\s*\*|-\s*-\s*-|_\s*_\s*_)\s*$)/.test(lines[i])
+        ) {
+          paraLines.push(lines[i]);
+          i++;
+        }
+        out.push(`<p>${paraLines.map(l => parseInline(l)).join('<br />')}</p>`);
+      }
+
+      return out.join('\n');
+    }
+
+    function updateStatsAndRender() {
+      const html = renderMarkdownToHtml(state.markdown);
+      previewEl.innerHTML = html || '<p style="opacity:0.55;">Nothing to preview yet. Start typing Markdown on the left.</p>';
+      htmlOutEl.textContent = html;
+
+      if (state.outputTab === 'html') {
+        previewEl.style.display = 'none';
+        htmlOutEl.style.display = 'block';
+      } else {
+        previewEl.style.display = 'block';
+        htmlOutEl.style.display = 'none';
+      }
+
+      workspaceEl.className = `workspace mode-${state.viewLayout}`;
+      editorEl.style.fontSize = `${state.fontSize}px`;
+      previewEl.style.fontSize = `${Math.max(13, state.fontSize + 1)}px`;
+
+      const trimmed = state.markdown.trim();
+      const words = trimmed ? trimmed.split(/\s+/).length : 0;
+      const chars = state.markdown.length;
+      const lines = state.markdown ? state.markdown.split('\n').length : 0;
+      const readMin = Math.max(1, Math.ceil(words / 200));
+
+      const statsSlot = document.getElementById('stats-badges');
+      statsSlot.innerHTML = '';
+      UILib.createBadge(statsSlot, { text: `${words} Words`, variant: 'primary' });
+      UILib.createBadge(statsSlot, { text: `${chars} Chars`, variant: 'success' });
+      UILib.createBadge(statsSlot, { text: `${lines} Lines • ~${readMin}m read`, variant: 'primary' });
+    }
+
+    function insertSnippet(snippet) {
+      editorEl.focus();
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && editorEl.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        const selectedText = range.toString();
+        range.deleteContents();
+        const filled = snippet.includes('{{sel}}')
+          ? snippet.replace('{{sel}}', selectedText || 'text')
+          : snippet;
+        const node = document.createTextNode(filled);
+        range.insertNode(node);
+        range.setStartAfter(node);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        state.markdown = editorEl.innerText;
+      } else {
+        const filled = snippet.replace('{{sel}}', 'text');
+        state.markdown = (state.markdown ? state.markdown + '\n' : '') + filled;
+        editorEl.innerText = state.markdown;
+      }
+      updateStatsAndRender();
+    }
+
+    function downloadTextFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = URL.createObjectURL(blob);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    function buildTopbar() {
+      const topSlot = document.getElementById('topbar-actions');
+      topSlot.innerHTML = '';
+
+      UILib.createButton(topSlot, {
+        label: 'Copy HTML',
+        variant: 'outline',
+        onClick: async () => {
+          const html = renderMarkdownToHtml(state.markdown);
+          try {
+            await navigator.clipboard.writeText(html);
+            UILib.toast({ title: 'HTML Copied', message: 'Compiled HTML copied to clipboard.', type: 'success' });
+          } catch {
+            UILib.toast({ title: 'Copy Blocked', message: 'Use Export HTML to download file.', type: 'info' });
+          }
+        }
+      });
+      function triggerExport(fmt) {
+        if (!state.markdown.trim()) {
+          showAlert('Empty Document', 'Write some Markdown content before exporting.', 'warning');
+          return;
+        }
+        const base = (state.docTitle || 'document').trim().replace(/[^a-z0-9-_]+/gi, '-').toLowerCase() || 'document';
+        if (fmt === 'md') {
+          UILib.promptDownload({
+            title: 'Download Markdown File',
+            defaultName: `${base}.md`,
+            onConfirm: (fileName) => {
+              const clean = (fileName || `${base}.md`).trim();
+              const finalName = clean.endsWith('.md') ? clean : `${clean}.md`;
+              downloadTextFile(state.markdown, finalName, 'text/markdown;charset=utf-8');
+              showAlert('', '');
+              UILib.toast({ title: 'Exported', message: `Saved ${finalName}`, type: 'success' });
+            }
+          });
+        } else if (fmt === 'html') {
+          UILib.promptDownload({
+            title: 'Download Standalone HTML',
+            defaultName: `${base}.html`,
+            onConfirm: (fileName) => {
+              const clean = (fileName || `${base}.html`).trim();
+              const finalName = clean.endsWith('.html') ? clean : `${clean}.html`;
+              const bodyHtml = renderMarkdownToHtml(state.markdown);
+              const fullDoc = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8" />\n<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n<title>${escapeHtml(state.docTitle || 'Markdown Document')}</title>\n<style>body{max-width:820px;margin:2rem auto;padding:0 1.25rem;font-family:system-ui,-apple-system,sans-serif;line-height:1.65;color:#111}pre,code{background:#f4f4f5;border-radius:6px}pre{padding:1rem;overflow-x:auto}code{padding:0.15em 0.35em}blockquote{border-left:3px solid #2563eb;margin:1rem 0;padding:0.4rem 1rem;background:#eff6ff}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d4d4d8;padding:0.5rem 0.75rem;text-align:left}</style>\n</head>\n<body>\n${bodyHtml}\n</body>\n</html>`;
+              downloadTextFile(fullDoc, finalName, 'text/html;charset=utf-8');
+              showAlert('', '');
+              UILib.toast({ title: 'Exported', message: `Saved ${finalName}`, type: 'success' });
+            }
+          });
+        }
+      }
+
+      const exportSelectWrap = document.createElement('span');
+      topSlot.appendChild(exportSelectWrap);
+      UILib.createSelect(exportSelectWrap, {
+        label: '',
+        options: [
+          { label: 'Export .md', value: 'md' },
+          { label: 'Export .html', value: 'html' }
+        ],
+        value: '',
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (!val) return;
+          triggerExport(val);
+          exportSelectWrap.innerHTML = '';
+          UILib.createSelect(exportSelectWrap, {
+            label: '',
+            options: [
+              { label: 'Export .md', value: 'md' },
+              { label: 'Export .html', value: 'html' }
+            ],
+            value: '',
+            searchable: false,
+            showClear: false,
+            onChange: (nextVal) => {
+              if (!nextVal) return;
+              triggerExport(nextVal);
+            }
+          });
+        }
+      });
+      UILib.createButton(topSlot, {
+        label: 'Reset',
+        variant: 'outline',
+        onClick: () => {
+          UILib.modal({
+            title: 'Reset Editor?',
+            message: 'Restore default sample Markdown and editor preferences.',
+            confirmText: 'Reset',
+            cancelText: 'Cancel',
+            onConfirm: () => {
+              state.selectedSample = 'readme';
+              state.markdown = SAMPLES.readme;
+              state.docTitle = 'document';
+              state.viewLayout = 'split';
+              state.outputTab = 'rendered';
+              state.fontSize = 14;
+              state.sanitizeHtml = true;
+              editorEl.innerText = state.markdown;
+              showAlert('', '');
+              buildTopbar();
+              buildControls();
+              updateStatsAndRender();
+              UILib.toast({ title: 'Reset Complete', message: 'Editor restored to default template.', type: 'success' });
+            }
+          });
+        }
+      });
+    }
+
+    function buildControls() {
+      const fmtSlot = document.getElementById('format-buttons');
+      fmtSlot.innerHTML = '';
+
+      const snippets = [
+        { label: 'H1', code: '# {{sel}}', tip: 'Heading 1' },
+        { label: 'H2', code: '## {{sel}}', tip: 'Heading 2' },
+        { label: 'Bold', code: '**{{sel}}**', tip: 'Bold text' },
+        { label: 'Italic', code: '*{{sel}}*', tip: 'Italic text' },
+        { label: 'Code', code: '`{{sel}}`', tip: 'Inline code' },
+        { label: 'Code Block', code: '```js\n{{sel}}\n```', tip: 'Fenced code block' },
+        { label: 'Quote', code: '> {{sel}}', tip: 'Blockquote' },
+        { label: 'Task', code: '- [ ] {{sel}}', tip: 'Task list item' },
+        { label: 'Table', code: '| Column 1 | Column 2 |\n| :--- | :--- |\n| Value A | Value B |', tip: 'GFM Table' },
+        { label: 'Link', code: '[{{sel}}](https://example.com)', tip: 'Hyperlink' }
+      ];
+
+      snippets.forEach(item => {
+        const wrap = document.createElement('span');
+        fmtSlot.appendChild(wrap);
+        UILib.createButton(wrap, {
+          label: item.label,
+          variant: 'outline',
+          onClick: () => insertSnippet(item.code)
+        });
+        const btn = wrap.querySelector('button');
+        if (btn) UILib.addTooltip(btn, item.tip);
+      });
+
+      const outModeSlot = document.getElementById('preview-mode-slot');
+      outModeSlot.innerHTML = '';
+      UILib.createSelect(outModeSlot, {
+        label:"" /* state.outputTab === "rendered"? 'Show Code':"Show Preview"*/,
+        options: [
+          { label: 'Preview', value: 'rendered' },
+          { label: 'HTML Code', value: 'html' }
+        ],
+        value: state.outputTab,
+        onChange: (val) => {
+          if (!val) return;
+          state.outputTab = val;
+          updateStatsAndRender();
+        }
+      });
+      const edClearSlot = document.getElementById('editor-actions-slot');
+      edClearSlot.innerHTML = '';
+      UILib.createButton(edClearSlot, {
+        label: 'Clear',
+        variant: 'outline',
+        onClick: () => {
+          state.markdown = '';
+          editorEl.innerText = '';
+          editorEl.focus();
+          updateStatsAndRender();
+        }
+      });
+
+      const drawer = document.getElementById('settings-drawer');
+      drawer.innerHTML = '';
+
+      const settingsBody = document.createElement('div');
+      settingsBody.style.display = 'flex';
+      settingsBody.style.flexDirection = 'column';
+      settingsBody.style.gap = '0.75rem';
+      settingsBody.style.paddingTop = '0.5rem';
+
+      const rSample = document.createElement('div'); rSample.className = 'control-slot';
+      const rLayout = document.createElement('div'); rLayout.className = 'control-slot';
+      const rTitle = document.createElement('div'); rTitle.className = 'control-slot';
+      const rFont = document.createElement('div'); rFont.className = 'control-slot';
+      const rSafe = document.createElement('div'); rSafe.className = 'control-slot';
+      const rImport = document.createElement('div'); rImport.className = 'control-slot';
+      const rTags = document.createElement('div'); rTags.className = 'control-slot';
+      settingsBody.append(rSample, rLayout, /*rTitle, */ rFont, rSafe, rImport, rTags);
+
+      UILib.createSelect(rSample, {
+        label: 'Load Starter Template',
+        options: [
+          { label: 'Hello Readme', value: 'hello' },
+          { label: 'README & GFM Showcase', value: 'readme' },
+          { label: 'Architecture Meeting Notes', value: 'notes' },
+          { label: 'REST API Specification', value: 'api' }
+        ],
+        value: state.selectedSample,
+        searchable: false,
+        showClear: false,
+        onChange: (val) => {
+          if (!val || !SAMPLES[val]) return;
+          state.selectedSample = val;
+          state.markdown = SAMPLES[val];
+          editorEl.innerText = state.markdown;
+          updateStatsAndRender();
+          UILib.toast({ title: 'Template Loaded', message: `Loaded ${val} sample.`, type: 'info' });
+        }
+      });
+
+      UILib.createSelect(rLayout, {
+        label: 'Workspace Layout',
+        options: [
+          { label: 'Split View', value: 'split' },
+          { label: 'Editor Only', value: 'editor' },
+          { label: 'Preview Only', value: 'preview' }
+        ],
+        value: state.viewLayout,
+        onChange: (val) => {
+          if (!val) return;
+          state.viewLayout = val;
+          updateStatsAndRender();
+        }
+      });
+
+      /*UILib.createInput(rTitle, {
+        label: 'Export Filename / Document Title',
+        type: 'text',
+        placeholder: 'document',
+        value: state.docTitle,
+        onChange: (val) => {
+          state.docTitle = val;
+        }
+      });*/
+
+      UILib.createSlider(rFont, {
+        label: 'Editor Font Size',
+        min: 12,
+        max: 20,
+        step: 1,
+        value: state.fontSize,
+        suffix: 'px',
+        onChange: (val) => {
+          state.fontSize = Number(val);
+          updateStatsAndRender();
+        }
+      });
+
+      UILib.createSwitch(rSafe, {
+        label: 'Escape Raw HTML Tags (Safe Mode)',
+        checked: state.sanitizeHtml,
+        onChange: (checked) => {
+          state.sanitizeHtml = Boolean(checked);
+          updateStatsAndRender();
+        }
+      });
+
+      UILib.createFileDropzone(rImport, {
+        label: 'Import .md or .txt File',
+        accept: '.md,.markdown,.txt,text/markdown,text/plain',
+        placeholder: 'Drop a Markdown (.md) or text file here',
+        onChange: (file) => {
+          if (!file) return;
+          if (file.size > 1024 * 1024) {
+            showAlert('File Too Large', 'Please choose a Markdown file under 1 MB.', 'danger');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            state.markdown = String(ev.target.result || '');
+            state.docTitle = file.name.replace(/\.[^.]+$/, '') || 'document';
+            editorEl.innerText = state.markdown;
+            showAlert('', '');
+            buildControls();
+            updateStatsAndRender();
+            UILib.toast({ title: 'File Imported', message: file.name, type: 'success' });
+          };
+          reader.onerror = () => {
+            showAlert('Read Error', 'Could not read the selected file.', 'danger');
+          };
+          reader.readAsText(file);
+        }
+      });
+
+      UILib.createTagInput(rTags, {
+        label: 'Document Metadata Tags',
+        tags: state.tags.slice(),
+        placeholder: 'Add tag & press Enter...',
+        onChange: (tags) => {
+          state.tags = Array.isArray(tags) ? tags : [];
+        }
+      });
+
+      UILib.createAccordion(drawer, [
+        {
+          title: 'Workspace Options, Templates & File Import',
+          content: settingsBody
+        }
+      ]);
+    }
+
+    editorEl.addEventListener('input', () => {
+      state.markdown = editorEl.innerText;
+      updateStatsAndRender();
+    });
+
+    editorEl.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const plain = (e.clipboardData || window.clipboardData).getData('text/plain');
+      insertSnippet(plain);
+    });
+
+    editorEl.innerText = state.markdown;
+    buildTopbar();
+    buildControls();
+    updateStatsAndRender();
+  </script>
 </body>
 </html>

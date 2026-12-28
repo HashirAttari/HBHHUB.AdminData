@@ -1,0 +1,1320 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QR Code Generator &amp; Scanner</title>
+  <link rel="stylesheet" href="./theme.css">
+  <style>
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font: 15px/1.5 system-ui, -apple-system, sans-serif
+    }
+
+    .app {
+      width: min(100% - 32px, 1180px);
+      margin: auto;
+      padding: clamp(20px, 4vw, 48px) 0
+    }
+
+    .head {
+      max-width: 850px;
+      margin: 0 auto 24px
+    }
+
+    .eyebrow {
+      color: hsl(var(--primary));
+      font-size: .76rem;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase
+    }
+
+    .head h1 {
+      font-size: clamp(1.7rem, 4vw, 2.45rem);
+      line-height: 1.15;
+      margin: 7px 0
+    }
+
+    .head p {
+      color: hsl(var(--muted-foreground));
+      margin: 8px 0 0
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+      gap: clamp(12px, 2.2vw, 22px);
+      align-items: start;
+    }
+
+    .scan-output {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: .82rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius)*.75);
+      padding: 12px;
+    }
+
+    .card {
+      min-width: 0;
+      background: hsl(var(--card));
+      color: hsl(var(--card-foreground));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: clamp(14px, 2.5vw, 24px);
+      box-shadow: 0 6px 24px hsl(var(--foreground)/.035)
+    }
+
+    .card h2 {
+      font-size: 1.04rem;
+      margin: 0 0 16px
+    }
+
+    .field {
+      min-width: 0;
+      margin: 0 0 14px
+    }
+
+    .hint {
+      font-size: .77rem;
+      color: hsl(var(--muted-foreground));
+      margin-top: 5px
+    }
+
+    .color-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px
+    }
+
+    .ta-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%
+    }
+
+    .ta-lbl {
+      font-size: .82rem;
+      font-weight: 600;
+      color: hsl(var(--foreground))
+    }
+
+    .ta-box {
+      width: 100%;
+      min-height: 86px;
+      resize: vertical;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      padding: 8px 11px;
+      font: inherit;
+      outline: none
+    }
+
+    .ta-box:focus {
+      border-color: hsl(var(--primary))
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+      width: 100%
+    }
+
+    .actions .ui-btn {
+      flex: 1;
+      justify-content: center
+    }
+
+    .status {
+      min-height: 20px;
+      margin-top: 10px;
+      color: hsl(var(--muted-foreground));
+      font-size: .82rem;
+      overflow-wrap: anywhere
+    }
+
+    .status.error {
+      color: hsl(var(--destructive, 0 84% 60%))
+    }
+
+    .status.ok {
+      color: hsl(var(--primary))
+    }
+
+    .preview {
+      width: 100%;
+      min-width: 0;
+      border: 1px dashed hsl(var(--border));
+      border-radius: calc(var(--radius)*.75);
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: hsl(var(--background));
+      overflow: hidden
+    }
+
+    .preview-inner {
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+      z-index: 1
+    }
+
+    .preview-inner canvas,
+    .preview-inner img {
+      display: block !important;
+      max-width: 100% !important;
+      height: auto !important;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .placeholder {
+      text-align: center;
+      color: hsl(var(--muted-foreground));
+      font-size: .87rem
+    }
+
+    .preview-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      color: hsl(var(--muted-foreground));
+      font-size: .78rem;
+      overflow-wrap: anywhere
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: hsl(var(--muted));
+      color: hsl(var(--muted-foreground));
+      font-size: .72rem;
+      font-weight: 700;
+      white-space: nowrap
+    }
+
+    .batch {
+      display: grid;
+      gap: 8px;
+      max-height: 390px;
+      overflow: auto;
+      overscroll-behavior: contain
+    }
+
+    .batchitem {
+      min-width: 0;
+      border: 1px solid hsl(var(--border));
+      border-radius: calc(var(--radius)*.65);
+      padding: 9px 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center
+    }
+
+    .batchitem.active {
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary)/.06)
+    }
+
+    .batchselect {
+      min-width: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+      overflow-wrap: anywhere
+    }
+
+    .batchselect strong {
+      display: block;
+      font-size: .81rem
+    }
+
+    .batchselect small {
+      display: block;
+      color: hsl(var(--muted-foreground));
+      font-size: .72rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .batchactions {
+      display: flex;
+      gap: 5px
+    }
+
+    .download-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+
+    .download-actions .ui-btn {
+      width: 100%;
+      justify-content: center;
+    }
+
+    .download-actions .ui-btn:nth-child(odd):last-child {
+      grid-column: span 2;
+    }
+
+    .video-box {
+      width: 100%;
+      aspect-ratio: 4/3;
+      max-height: 320px;
+      border-radius: calc(var(--radius)*.75);
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block
+    }
+
+
+    #printSheet {
+      display: none
+    }
+
+    @media(max-width:760px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .head,
+      .layout {
+        max-width: 620px;
+        margin-left: auto;
+        margin-right: auto
+      }
+
+      .download-actions {
+        grid-template-columns: 1fr;
+      }
+
+      .download-actions .ui-btn:nth-child(odd):last-child {
+        grid-column: span 1;
+      }
+    }
+
+    @media print {
+      @page {
+        margin: 12mm
+      }
+
+      html,
+      body {
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        color: #000 !important
+      }
+
+      .app {
+        display: none !important
+      }
+
+      #printSheet {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        color: #000 !important
+      }
+
+      .print-item {
+        width: 100%;
+        text-align: center;
+        padding: 5mm 0;
+        border-bottom: 1px solid #ddd;
+        break-inside: avoid;
+        page-break-inside: avoid
+      }
+
+      .print-item:last-child {
+        border-bottom: 0
+      }
+
+      .print-item img,
+      .print-item canvas {
+        display: block;
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: 70mm;
+        margin: 0 auto
+      }
+
+      .print-label {
+        font: 10pt Arial, sans-serif;
+        margin-top: 2.5mm;
+        overflow-wrap: anywhere
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <header class="head">
+      <div class="eyebrow">Quick utility</div>
+      <h1>QR Code Generator &amp; Scanner</h1>
+      <p>Create QR codes for websites, text, Wi-Fi, email, phone numbers, and contacts — or scan QR codes from camera
+        and images.</p>
+    </header>
+
+    <div id="mainTabsMount"></div>
+  </main>
+
+  <div id="printSheet" aria-hidden="true"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="./dist/uilib.js"></script>
+  <script>
+    const ROUTE_CONFIG = {
+      'qr-code-generator': {
+        coreType: "generator",
+        removeTab: true,
+        tabIndex: 0,
+        type: 'website',
+        title: 'QR Code Generator',
+        eyebrow: 'Generator',
+        subtitle: 'Create QR codes for websites, text, Wi-Fi, email, phone numbers, and contacts with batch export.'
+      },
+      'qr-code-scanner': {
+        coreType: "scanner",
+        removeTab: true,
+        tabIndex: 1,
+        type: null,
+        title: 'QR Code Scanner',
+        eyebrow: 'Scanner',
+        subtitle: 'Scan QR codes live from your camera or upload an image file.'
+      }
+    };
+
+    const requestedSlug = '{{params._slug}}';
+    const activeRoute = ROUTE_CONFIG[requestedSlug] || null;
+    const initialTabIndex = activeRoute?.tabIndex ?? 0;
+
+    UILib.init();
+
+    const printSheet = document.getElementById('printSheet');
+
+    const formState = {
+      value: '',
+      ssid: '',
+      password: '',
+      security: 'WPA',
+      subject: '',
+      body: '',
+      firstName: '',
+      lastName: '',
+      phone: '',
+      email: '',
+      organization: ''
+    };
+
+    let items = [];
+    let selected = -1;
+    let currentType = activeRoute?.type || 'website';
+    let scanResultText = '';
+    let scanHistory = [];
+    let previewRenderSeq = 0;
+
+    // Scanner camera state
+    let camStream = null;
+    let camRafId = null;
+    const scanVideo = document.createElement('video');
+    scanVideo.muted = true;
+    scanVideo.playsInline = true;
+
+    // Mounted UI references
+    let fieldsMount = null;
+    let sizeSlider = null;
+    let marginSelect = null;
+    let qrColorPicker = null;
+    let bgColorPicker = null;
+    let includeLabelChk = null;
+    let preview = null;
+    let status = null;
+    let previewLabel = null;
+    let count = null;
+    let batchContainer = null;
+    let pngBtnUi = null;
+    let svgBtnUi = null;
+    let allPngUi = null;
+    let allSvgUi = null;
+    let printAllUi = null;
+    let scanVideoBox = null;
+    let scanOutputEl = null;
+    let scanHistoryMount = null;
+
+    function makeNativeTextarea(labelText, key, placeholderText, hintText, minHeight = 86) {
+      const field = document.createElement('div');
+      field.className = 'field';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'ta-wrap';
+
+      const lbl = document.createElement('label');
+      lbl.className = 'ta-lbl';
+      lbl.textContent = labelText;
+
+      const ta = document.createElement('textarea');
+      ta.className = 'ta-box';
+      ta.style.minHeight = minHeight + 'px';
+      ta.placeholder = placeholderText;
+      ta.value = formState[key] || '';
+      ta.addEventListener('input', () => {
+        formState[key] = ta.value;
+        generate(true);
+      });
+
+      wrap.append(lbl, ta);
+      field.append(wrap);
+
+      if (hintText) {
+        const hint = document.createElement('div');
+        hint.className = 'hint';
+        hint.textContent = hintText;
+        field.append(hint);
+      }
+      return field;
+    }
+
+    function makeUiField(labelText, key, type = 'text', placeholderText = '') {
+      const field = document.createElement('div');
+      field.className = 'field';
+      UILib.createInput(field, {
+        label: labelText,
+        type,
+        placeholder: placeholderText,
+        value: formState[key] || '',
+        onChange: (val) => {
+          formState[key] = val ?? '';
+          generate(true);
+        }
+      });
+      return field;
+    }
+
+    function renderFields() {
+      if (!fieldsMount) return;
+      fieldsMount.innerHTML = '';
+
+      if (currentType === 'website') {
+        fieldsMount.append(
+          makeNativeTextarea('Website address', 'value', 'https://example.com\nhttps://example.org', 'Enter one URL per line.', 90)
+        );
+      } else if (currentType === 'text') {
+        fieldsMount.append(
+          makeNativeTextarea('Text', 'value', 'Enter text, one item per line…', 'Enter one message per line.', 90)
+        );
+      } else if (currentType === 'wifi') {
+        fieldsMount.append(
+          makeUiField('Wi-Fi network name (SSID)', 'ssid', 'text', 'Your Wi-Fi name'),
+          makeUiField('Wi-Fi password', 'password', 'password', 'Password')
+        );
+        const secField = document.createElement('div');
+        secField.className = 'field';
+        UILib.createSelect(secField, {
+          label: 'Security',
+          value: formState.security,
+          options: [
+            { label: 'WPA / WPA2 / WPA3', value: 'WPA' },
+            { label: 'WEP', value: 'WEP' },
+            { label: 'No password', value: 'nopass' }
+          ],
+          onChange: (val) => {
+            if (val) {
+              formState.security = val;
+              generate(true);
+            }
+          }
+        });
+        fieldsMount.append(
+          secField,
+          makeNativeTextarea('Network names (optional batch)', 'value', 'One SSID per line', 'Batch mode uses the password and security above for each SSID.', 70)
+        );
+      } else if (currentType === 'email') {
+        fieldsMount.append(
+          makeNativeTextarea('Email address', 'value', 'hello@example.com\nteam@example.com', 'Enter one email address per line.', 80),
+          makeUiField('Subject (optional)', 'subject', 'text', 'Email subject'),
+          makeNativeTextarea('Message (optional)', 'body', 'Email message', '', 70)
+        );
+      } else if (currentType === 'phone') {
+        fieldsMount.append(
+          makeNativeTextarea('Phone number', 'value', '+1 555 123 4567\n+1 555 987 6543', 'Enter one phone number per line.', 80)
+        );
+      } else if (currentType === 'contact') {
+        fieldsMount.append(
+          makeUiField('First name', 'firstName', 'text', 'First name'),
+          makeUiField('Last name', 'lastName', 'text', 'Last name'),
+          makeUiField('Phone (optional)', 'phone', 'text', '+1 555 123 4567'),
+          makeUiField('Email (optional)', 'email', 'text', 'hello@example.com'),
+          makeUiField('Organization (optional)', 'organization', 'text', 'Company or organization'),
+          makeNativeTextarea('Contact names (optional batch)', 'value', 'One contact name per line', 'Batch mode uses the entered details for each contact name.', 70)
+        );
+      }
+
+      generate(true);
+    }
+
+    function setStatus(message, kind = "") {
+      if (!status) return;
+      status.textContent = message;
+      status.className = "status " + kind;
+    }
+
+    function escapeXml(value) {
+      return String(value).replace(/[<>&'"]/g, char => ({
+        "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;"
+      }[char]));
+    }
+
+    function wifiEscape(value) {
+      return String(value).replace(/([\\;,:"])/g, "\\$1");
+    }
+
+    function buildPayload(kind, value) {
+      if (kind === "website") {
+        const url = value.trim();
+        return /^https?:\/\//i.test(url) ? url : "https://" + url;
+      }
+      if (kind === "text") return value;
+      if (kind === "wifi") {
+        const ssid = value.trim() || (formState.ssid.trim() || "");
+        if (!ssid) throw Error("Enter a Wi-Fi network name.");
+        const security = formState.security || "WPA";
+        const password = formState.password || "";
+        if (security !== "nopass" && !password) {
+          throw Error("Enter a Wi-Fi password, or choose No password.");
+        }
+        return "WIFI:T:" + security + ";S:" + wifiEscape(ssid) + ";P:" + wifiEscape(password) + ";;";
+      }
+      if (kind === "email") {
+        const address = value.trim();
+        if (!address) throw Error("Enter an email address.");
+        const params = [];
+        const subject = formState.subject || "";
+        const body = formState.body || "";
+        if (subject) params.push("subject=" + encodeURIComponent(subject));
+        if (body) params.push("body=" + encodeURIComponent(body));
+        return "mailto:" + address + (params.length ? "?" + params.join("&") : "");
+      }
+      if (kind === "phone") {
+        const phone = value.trim();
+        if (!phone) throw Error("Enter a phone number.");
+        return "tel:" + phone;
+      }
+      if (kind === "contact") {
+        const first = value.trim() || (formState.firstName.trim() || "");
+        const last = value.trim() ? "" : (formState.lastName.trim() || "");
+        if (!first && !last) throw Error("Enter a contact name.");
+        const full = [first, last].filter(Boolean).join(" ");
+        const phone = formState.phone.trim() || "";
+        const email = formState.email.trim() || "";
+        const org = formState.organization.trim() || "";
+        return [
+          "BEGIN:VCARD", "VERSION:3.0",
+          "N:" + last + ";" + first + ";;;", "FN:" + full,
+          phone ? "TEL;TYPE=CELL:" + phone : "",
+          email ? "EMAIL:" + email : "",
+          org ? "ORG:" + org : "",
+          "END:VCARD"
+        ].filter(Boolean).join("\r\n");
+      }
+      throw Error("Choose a QR code type.");
+    }
+
+    function getQrEngineData(payload) {
+      if (!window.QRCode) throw Error("QR library could not load. Check your internet connection and refresh.");
+      const px = Number(sizeSlider.getValue()) || 300;
+      const holder = document.createElement("div");
+      const qr = new QRCode(holder, {
+        text: payload,
+        width: px,
+        height: px,
+        colorDark: qrColorPicker.getValue(),
+        colorLight: bgColorPicker.getValue(),
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      const modules = qr?._oQRCode?.modules || null;
+      let rawUrl = "";
+      const c = holder.querySelector("canvas");
+      if (c) {
+        rawUrl = c.toDataURL("image/png");
+      } else {
+        const img = holder.querySelector("img");
+        if (img && img.src) rawUrl = img.src;
+      }
+      if (!rawUrl && !modules) throw Error("QR generation failed. Try shorter text.");
+      return { rawUrl, modules };
+    }
+
+    function buildComposedDataUrl(item, cb) {
+      const { rawUrl } = getQrEngineData(item.payload);
+      const img = new Image();
+      img.onload = () => {
+        const px = Number(sizeSlider.getValue()) || 300;
+        const pad = (Number(marginSelect.getValue()) || 4) * 8;
+        const lblH = includeLabelChk.getValue() ? 28 : 0;
+        const out = document.createElement("canvas");
+        out.width = px + pad * 2;
+        out.height = px + pad * 2 + lblH;
+        const ctx = out.getContext("2d");
+        ctx.fillStyle = bgColorPicker.getValue();
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(img, pad, pad, px, px);
+        if (includeLabelChk.getValue()) {
+          ctx.fillStyle = qrColorPicker.getValue();
+          ctx.font = "13px system-ui,-apple-system,sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(String(item.label).slice(0, 60), out.width / 2, px + pad * 2 + 16);
+        }
+        cb(out.toDataURL("image/png"));
+      };
+      img.src = rawUrl;
+    }
+
+    function buildSvgString(item) {
+      const { rawUrl, modules } = getQrEngineData(item.payload);
+      const px = Number(sizeSlider.getValue()) || 300;
+      const pad = (Number(marginSelect.getValue()) || 4) * 8;
+      const lblH = includeLabelChk.getValue() ? 26 : 0;
+      const tot = px + pad * 2;
+      const fg = escapeXml(qrColorPicker.getValue());
+      const bg = escapeXml(bgColorPicker.getValue());
+
+      let inner = "";
+      if (modules && modules.length) {
+        const n = modules.length;
+        const cell = px / n;
+        const rects = [];
+        for (let r = 0; r < n; r++) {
+          for (let c = 0; c < n; c++) {
+            if (modules[r][c]) {
+              rects.push(`<rect x="${(pad + c * cell).toFixed(3)}" y="${(pad + r * cell).toFixed(3)}" width="${cell.toFixed(3)}" height="${cell.toFixed(3)}" fill="${fg}"/>`);
+            }
+          }
+        }
+        inner = rects.join("");
+      } else {
+        inner = `<image href="${rawUrl}" x="${pad}" y="${pad}" width="${px}" height="${px}"/>`;
+      }
+
+      const txt = includeLabelChk.getValue()
+        ? `<text x="${tot / 2}" y="${tot + 17}" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="13" fill="${fg}">${escapeXml(item.label)}</text>`
+        : "";
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${tot}" height="${tot + lblH}" viewBox="0 0 ${tot} ${tot + lblH}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="${bg}"/>${inner}${txt}</svg>`;
+    }
+
+    function safeName(value) {
+      return value.trim().replace(/[^a-z0-9_-]+/gi, "_").slice(0, 48) || "qrcode";
+    }
+
+    function saveDataUrl(url, filename) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.append(a);
+      a.click();
+      a.remove();
+    }
+
+    function exportItem(item, fmt, customName) {
+      const base = safeName(customName || item.label);
+      if (fmt === "png") {
+        buildComposedDataUrl(item, url => saveDataUrl(url, base + ".png"));
+      } else {
+        const svg = buildSvgString(item);
+        const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+        const u = URL.createObjectURL(blob);
+        saveDataUrl(u, base + ".svg");
+        setTimeout(() => URL.revokeObjectURL(u), 800);
+      }
+    }
+
+    function downloadPng(item) {
+      UILib.promptDownload({
+        title: "Download PNG QR Code",
+        message: "Enter file name for this QR code:",
+        defaultName: safeName(item.label),
+        confirmText: "Download",
+        onConfirm: (customName) => {
+          try {
+            exportItem(item, "png", (customName || "").replace(/\.png$/i, ""));
+          } catch (error) {
+            setStatus(error.message, "error");
+          }
+        }
+      });
+    }
+
+    function downloadSvg(item) {
+      UILib.promptDownload({
+        title: "Download SVG QR Code",
+        message: "Enter file name for this QR code:",
+        defaultName: safeName(item.label),
+        confirmText: "Download",
+        onConfirm: (customName) => {
+          try {
+            exportItem(item, "svg", (customName || "").replace(/\.svg$/i, ""));
+          } catch (error) {
+            setStatus(error.message, "error");
+          }
+        }
+      });
+    }
+
+    function refreshButtons() {
+      if (!pngBtnUi) return;
+      const hasSelected = selected >= 0 && Boolean(items[selected]);
+      pngBtnUi.disabled = !hasSelected;
+      svgBtnUi.disabled = !hasSelected;
+      allPngUi.disabled = !items.length;
+      allSvgUi.disabled = !items.length;
+      printAllUi.disabled = !items.length;
+    }
+
+    function syncActiveBatchRow() {
+      if (!batchContainer) return;
+      batchContainer.querySelectorAll('.batchitem').forEach((row, idx) => {
+        row.classList.toggle('active', idx === selected);
+      });
+    }
+
+    function renderList() {
+      if (!batchContainer) return;
+      batchContainer.innerHTML = "";
+      if (!items.length) {
+        batchContainer.innerHTML = '<div class="placeholder" style="padding:16px 0;">No QR codes generated yet. Enter values above to generate.</div>';
+        return;
+      }
+      items.forEach((item, index) => {
+        const row = document.createElement("div");
+        row.className = "batchitem" + (index === selected ? " active" : "");
+
+        const selectButton = document.createElement("button");
+        selectButton.type = "button";
+        selectButton.className = "batchselect";
+        selectButton.innerHTML = `<strong>QR code ${index + 1}</strong><small>${escapeXml(item.label)}</small>`;
+        selectButton.addEventListener("click", () => selectItem(index, false));
+
+        const actions = document.createElement("div");
+        actions.className = "batchactions";
+
+        UILib.createButton(actions, { label: 'PNG', variant: 'outline', onClick: () => downloadPng(item) });
+        UILib.createButton(actions, { label: 'SVG', variant: 'outline', onClick: () => downloadSvg(item) });
+
+        row.append(selectButton, actions);
+        batchContainer.append(row);
+      });
+    }
+
+    function selectItem(index, rebuildList = false) {
+      if (index < 0 || !items[index] || !preview) return;
+      selected = index;
+      const seq = ++previewRenderSeq;
+      const item = items[index];
+      const available = Math.max(100, preview.clientWidth - 32);
+      const displaySize = Math.min(Number(sizeSlider.getValue()), available);
+
+      buildComposedDataUrl(item, url => {
+        if (seq !== previewRenderSeq) return;
+        let wrap = preview.querySelector('.preview-inner');
+        if (!wrap) {
+          preview.innerHTML = "";
+          wrap = document.createElement("div");
+          wrap.className = "preview-inner";
+          preview.append(wrap);
+        }
+        let img = wrap.querySelector('img');
+        if (!img) {
+          img = document.createElement("img");
+          wrap.innerHTML = "";
+          wrap.append(img);
+        }
+        img.src = url;
+        img.alt = item.label;
+        img.style.maxWidth = displaySize + "px";
+      });
+
+      previewLabel.textContent = item.label;
+      if (rebuildList || batchContainer.children.length !== items.length) {
+        renderList();
+      } else {
+        syncActiveBatchRow();
+      }
+      refreshButtons();
+    }
+
+    function generate(silent = false) {
+      let values = (formState.value || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+      const kind = currentType;
+
+      if (kind === "wifi" && !values.length) {
+        values = [formState.ssid.trim()].filter(Boolean);
+      }
+      if (kind === "contact" && !values.length) {
+        values = [formState.firstName.trim() || formState.lastName.trim()].filter(Boolean);
+      }
+
+      if (!values.length) {
+        items = [];
+        selected = -1;
+        previewRenderSeq++;
+        if (preview) preview.innerHTML = '<div class="placeholder">Enter a value above to see live QR preview.</div>';
+        if (previewLabel) previewLabel.textContent = "No QR code selected";
+        if (count) count.textContent = "Ready";
+        renderList();
+        refreshButtons();
+        if (!silent) {
+          setStatus("Enter at least one value to generate a QR code.", "error");
+        } else {
+          setStatus("");
+        }
+        return;
+      }
+      if (values.length > 200) {
+        setStatus("Batch limit is 200 values.", "error");
+        return;
+      }
+
+      try {
+        const prevLabels = items.map(it => it.label);
+        items = values.map(value => ({ label: value, payload: buildPayload(kind, value) }));
+        const nextIdx = selected >= 0 && selected < items.length ? selected : 0;
+        const listChanged = prevLabels.length !== items.length || prevLabels.some((l, i) => l !== items[i].label);
+        selectItem(nextIdx, listChanged);
+        count.textContent = items.length === 1 ? "1 QR code" : items.length + " QR codes";
+        setStatus(items.length === 1 ? "Live QR ready." : "Live batch: " + items.length + " QR codes.", "ok");
+      } catch (error) {
+        items = [];
+        selected = -1;
+        previewRenderSeq++;
+        if (preview) preview.innerHTML = '<div class="placeholder">Check your details and try again.</div>';
+        if (previewLabel) previewLabel.textContent = "No QR code selected";
+        if (count) count.textContent = "Error";
+        renderList();
+        refreshButtons();
+        setStatus(error.message || "Could not generate QR codes.", "error");
+      }
+    }
+
+    function downloadAll(format) {
+      if (!items.length) return;
+      items.forEach((item, index) => {
+        setTimeout(() => {
+          try {
+            exportItem(item, format, safeName(item.label) + (index > 0 ? "_" + (index + 1) : ""));
+          } catch (e) { }
+        }, index * 260);
+      });
+      setStatus("Started " + items.length + " " + format.toUpperCase() + " downloads.", "ok");
+    }
+
+    function printAll() {
+      if (!items.length) return;
+      printSheet.innerHTML = "";
+      const sections = new Array(items.length);
+      let done = 0;
+
+      items.forEach((item, idx) => {
+        buildComposedDataUrl(item, url => {
+          const section = document.createElement("section");
+          section.className = "print-item";
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = item.label;
+          section.append(img);
+          sections[idx] = section;
+
+          if (++done === items.length) {
+            sections.forEach(sec => sec && printSheet.append(sec));
+            printSheet.style.display = "block";
+            requestAnimationFrame(() => {
+              window.print();
+            });
+          }
+        });
+      });
+    }
+
+    function clearAll() {
+      Object.assign(formState, {
+        value: '', ssid: '', password: '', security: 'WPA',
+        subject: '', body: '', firstName: '', lastName: '',
+        phone: '', email: '', organization: ''
+      });
+      renderFields();
+      items = [];
+      selected = -1;
+      previewRenderSeq++;
+      if (preview) preview.innerHTML = '<div class="placeholder">Generate a QR code to see it here.</div>';
+      if (previewLabel) previewLabel.textContent = "No QR code selected";
+      if (count) count.textContent = "Ready";
+      if (batchContainer) batchContainer.innerHTML = "";
+      setStatus("");
+      refreshButtons();
+    }
+
+    // QR Scanner Logic (jsQR Camera + Image)
+    function stopCamera() {
+      if (camRafId) {
+        cancelAnimationFrame(camRafId);
+        camRafId = null;
+      }
+      if (camStream) {
+        camStream.getTracks().forEach(track => track.stop());
+        camStream = null;
+      }
+    }
+
+    function handleDecodedScan(text) {
+      if (!text) return;
+      scanResultText = text;
+      if (!scanHistory.includes(text)) scanHistory.unshift(text);
+      if (scanOutputEl) scanOutputEl.textContent = scanResultText;
+      renderScanHistory();
+      UILib.toast({ title: 'QR Scanned', message: text.slice(0, 60), type: 'success', duration: 2000 });
+    }
+
+    function decodeFromImageFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const data = ctx.getImageData(0, 0, c.width, c.height);
+          const code = window.jsQR ? window.jsQR(data.data, data.width, data.height) : null;
+          if (code && code.data) {
+            handleDecodedScan(code.data);
+          } else {
+            UILib.toast({ title: 'No QR Found', message: 'Could not detect a QR code in this image.', type: 'error', duration: 2200 });
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function startCamera() {
+      stopCamera();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        UILib.toast({ title: 'Camera Unavailable', message: 'Camera access is not supported in this browser.', type: 'error', duration: 2400 });
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        .then(s => {
+          camStream = s;
+          scanVideo.srcObject = s;
+          if (scanVideoBox) {
+            scanVideoBox.innerHTML = '';
+            scanVideoBox.appendChild(scanVideo);
+          }
+          scanVideo.play();
+          const workCanvas = document.createElement('canvas');
+          const workCtx = workCanvas.getContext('2d');
+          const tick = () => {
+            if (!camStream) return;
+            if (scanVideo.readyState === scanVideo.HAVE_ENOUGH_DATA) {
+              workCanvas.width = scanVideo.videoWidth;
+              workCanvas.height = scanVideo.videoHeight;
+              workCtx.drawImage(scanVideo, 0, 0, workCanvas.width, workCanvas.height);
+              const imgData = workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height);
+              const code = window.jsQR ? window.jsQR(imgData.data, imgData.width, imgData.height) : null;
+              if (code && code.data) {
+                stopCamera();
+                handleDecodedScan(code.data);
+                return;
+              }
+            }
+            camRafId = requestAnimationFrame(tick);
+          };
+          camRafId = requestAnimationFrame(tick);
+        })
+        .catch(err => {
+          UILib.toast({ title: 'Camera Error', message: err.message || 'Permission denied.', type: 'error', duration: 2400 });
+        });
+    }
+
+    function renderScanHistory() {
+      if (!scanHistoryMount) return;
+      scanHistoryMount.innerHTML = '';
+      UILib.createTagInput(scanHistoryMount, {
+        label: 'Scanned history',
+        tags: scanHistory.slice(0, 12),
+        placeholder: 'Scanned QR items...',
+        onChange: (tags) => { scanHistory = Array.isArray(tags) ? tags : []; }
+      });
+    }
+
+    function buildGeneratorTab() {
+      stopCamera();
+      const genLayout = document.createElement('div');
+      genLayout.className = 'layout';
+
+      const leftCard = document.createElement('section');
+      leftCard.className = 'card';
+      leftCard.innerHTML = '<h2>QR code settings</h2>';
+
+      const typeMount = document.createElement('div'); typeMount.className = 'field';
+      fieldsMount = document.createElement('div'); fieldsMount.className = 'field';
+      const sizeMount = document.createElement('div'); sizeMount.className = 'field';
+      const marginMount = document.createElement('div'); marginMount.className = 'field';
+      const colorRow = document.createElement('div'); colorRow.className = 'color-row';
+      const qrColorMount = document.createElement('div'); qrColorMount.className = 'field';
+      const bgColorMount = document.createElement('div'); bgColorMount.className = 'field';
+      colorRow.append(qrColorMount, bgColorMount);
+      const includeLabelMount = document.createElement('div'); includeLabelMount.className = 'field';
+      includeLabelMount.style.marginTop = '8px';
+      const actionsMount = document.createElement('div'); actionsMount.className = 'actions';
+      status = document.createElement('div'); status.className = 'status'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+
+      leftCard.append(typeMount, fieldsMount, sizeMount, marginMount, colorRow, includeLabelMount, actionsMount, status);
+
+      UILib.createSelect(typeMount, {
+        label: 'QR code type',
+        value: currentType,
+        options: [
+          { label: 'Website', value: 'website' },
+          { label: 'Text', value: 'text' },
+          { label: 'Wi-Fi', value: 'wifi' },
+          { label: 'Email', value: 'email' },
+          { label: 'Phone', value: 'phone' },
+          { label: 'Contact', value: 'contact' }
+        ],
+        onChange: (val) => { currentType = val; renderFields(); }
+      });
+
+      sizeSlider = UILib.createSlider(sizeMount, {
+        label: 'QR code size', min: 120, max: 1200, step: 10, value: 300, suffix: ' px',
+        onChange: () => { if (items.length) selectItem(selected, false); }
+      });
+
+      marginSelect = UILib.createSelect(marginMount, {
+        label: 'Quiet zone / margin',
+        value: '4',
+        options: [{ label: 'Small', value: '2' }, { label: 'Standard', value: '4' }, { label: 'Large', value: '8' }],
+        onChange: () => { if (items.length) selectItem(selected, false); }
+      });
+
+      qrColorPicker = UILib.createColorPicker(qrColorMount, {
+        label: 'QR color', format: 'HEX', value: '#111111',
+        onChange: () => { if (items.length) selectItem(selected, false); }
+      });
+
+      bgColorPicker = UILib.createColorPicker(bgColorMount, {
+        label: 'Background color', format: 'HEX', value: '#FFFFFF',
+        onChange: () => { if (items.length) selectItem(selected, false); }
+      });
+
+      includeLabelChk = UILib.createCheckbox(includeLabelMount, {
+        label: 'Show label beneath QR code', checked: true,
+        onChange: () => { if (items.length) selectItem(selected, false); }
+      });
+
+      UILib.createButton(actionsMount, { label: 'Generate QR code(s)', variant: 'primary', onClick: () => generate(false) });
+      UILib.createButton(actionsMount, { label: 'Clear', variant: 'outline', onClick: clearAll });
+
+      const rightCard = document.createElement('section');
+      rightCard.className = 'card';
+      rightCard.innerHTML = '<h2>Preview</h2>';
+
+      preview = document.createElement('div');
+      preview.className = 'preview';
+      preview.innerHTML = '<div class="placeholder">Generate a QR code to see it here.</div>';
+
+      const previewMeta = document.createElement('div');
+      previewMeta.className = 'preview-meta';
+      previewLabel = document.createElement('span');
+      previewLabel.textContent = 'No QR code selected';
+      count = document.createElement('span');
+      count.className = 'badge';
+      count.textContent = 'Ready';
+      previewMeta.append(previewLabel, count);
+
+      batchContainer = document.createElement('div');
+      batchContainer.className = 'batch';
+
+      const downloadContainer = document.createElement('div');
+      downloadContainer.className = 'download-actions';
+
+      pngBtnUi = UILib.createButton(downloadContainer, { label: 'Download this PNG', variant: 'secondary', onClick: () => items[selected] && downloadPng(items[selected]) });
+      svgBtnUi = UILib.createButton(downloadContainer, { label: 'Download this SVG', variant: 'secondary', onClick: () => items[selected] && downloadSvg(items[selected]) });
+      allPngUi = UILib.createButton(downloadContainer, { label: 'Download all PNGs', variant: 'secondary', onClick: () => downloadAll('png') });
+      allSvgUi = UILib.createButton(downloadContainer, { label: 'Download all SVGs', variant: 'secondary', onClick: () => downloadAll('svg') });
+      printAllUi = UILib.createButton(downloadContainer, { label: 'Print all vertically', variant: 'secondary', onClick: printAll });
+
+      const batchAccMount = document.createElement('div');
+      batchAccMount.className = 'field';
+      batchAccMount.style.marginTop = '14px';
+      UILib.createAccordion(batchAccMount, [{ title: 'Batch results', content: batchContainer }]);
+
+      const downloadAccMount = document.createElement('div');
+      downloadAccMount.className = 'field';
+      downloadAccMount.style.marginTop = '14px';
+      UILib.createAccordion(downloadAccMount, [{ title: 'Download & print', content: downloadContainer }]);
+
+      rightCard.append(preview, previewMeta, batchAccMount, downloadAccMount);
+      genLayout.append(leftCard, rightCard);
+
+      renderFields();
+      renderList();
+      refreshButtons();
+      return genLayout;
+    }
+
+    function buildScannerTab() {
+      const scanLayout = document.createElement('div');
+      scanLayout.className = 'layout';
+
+      const leftCard = document.createElement('section');
+      leftCard.className = 'card';
+      leftCard.innerHTML = '<h2>Scan QR code</h2>';
+
+      const camActions = document.createElement('div');
+      camActions.className = 'actions';
+      camActions.style.marginTop = '0';
+      camActions.style.marginBottom = '14px';
+
+      scanVideoBox = document.createElement('div');
+      scanVideoBox.className = 'video-box';
+      scanVideoBox.style.marginBottom = '14px';
+      scanVideoBox.innerHTML = '<div class="placeholder">Camera is off. Start camera or upload an image.</div>';
+
+      const dropMount = document.createElement('div');
+      dropMount.className = 'field';
+
+      leftCard.append(camActions, scanVideoBox, dropMount);
+
+      UILib.createButton(camActions, { label: 'Start camera', variant: 'primary', onClick: startCamera });
+      UILib.createButton(camActions, {
+        label: 'Stop camera', variant: 'outline',
+        onClick: () => {
+          stopCamera();
+          scanVideoBox.innerHTML = '<div class="placeholder">Camera stopped.</div>';
+        }
+      });
+
+      UILib.createFileDropzone(dropMount, {
+        label: 'Scan from image', accept: 'image/*', placeholder: 'Drop QR image or click to browse',
+        onChange: (file) => decodeFromImageFile(file)
+      });
+
+      const rightCard = document.createElement('section');
+      rightCard.className = 'card';
+      rightCard.innerHTML = '<h2>Decoded output</h2>';
+
+      scanOutputEl = document.createElement('div');
+      scanOutputEl.className = 'scan-output';
+      scanOutputEl.textContent = scanResultText || 'No QR code scanned yet.';
+
+      const outActions = document.createElement('div');
+      outActions.className = 'actions';
+
+      scanHistoryMount = document.createElement('div');
+      scanHistoryMount.className = 'field';
+      scanHistoryMount.style.marginTop = '14px';
+
+      rightCard.append(scanOutputEl, outActions, scanHistoryMount);
+
+      UILib.createButton(outActions, {
+        label: 'Copy result', variant: 'primary',
+        onClick: () => {
+          if (!scanResultText) return;
+          navigator.clipboard?.writeText(scanResultText);
+          UILib.toast({ title: 'Copied', message: 'Decoded QR copied to clipboard.', type: 'success', duration: 1800 });
+        }
+      });
+      UILib.createButton(outActions, {
+        label: 'Clear result', variant: 'outline',
+        onClick: () => {
+          scanResultText = '';
+          scanOutputEl.textContent = 'No QR code scanned yet.';
+        }
+      });
+
+      renderScanHistory();
+      scanLayout.append(leftCard, rightCard);
+      scanLayout.dataset.mode = 'scanner'
+      return scanLayout;
+    }
+    const h1El = document.querySelector('.head h1');
+    const eyebrowEl = document.querySelector('.head .eyebrow');
+    const subEl = document.querySelector('.head p');
+    if (h1El && activeRoute?.title) h1El.textContent = activeRoute.title;
+    if (activeRoute?.title) document.title = activeRoute.title;
+    if (eyebrowEl && activeRoute?.eyebrow) eyebrowEl.textContent = activeRoute.eyebrow;
+    if (subEl && activeRoute?.subtitle) subEl.textContent = activeRoute.subtitle;
+
+    const mainTabsMount = document.getElementById('mainTabsMount');
+    const tabsData = [
+      { title: 'Generator', content: buildGeneratorTab() },
+      { title: 'Scanner', content: buildScannerTab() }
+    ];
+    UILib.createTabs(mainTabsMount, {
+      // index: initialTabIndex, tabs: tabsData,
+      index: !activeRoute?.removeTab ? initialTabIndex : 0,
+      tabs: !activeRoute?.removeTab ? tabsData : [tabsData[initialTabIndex]],
+    });
+    window.addEventListener("afterprint", () => {
+      printSheet.style.display = "none";
+      printSheet.innerHTML = "";
+    });
+    window.addEventListener("beforeunload", stopCamera);
+  </script>
+</body>
+
+</html>

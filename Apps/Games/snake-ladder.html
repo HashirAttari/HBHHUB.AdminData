@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Snake & Ladder</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:var(--font-body)}
+body{background:hsl(var(--background));color:hsl(var(--foreground))}
+button{font:inherit;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+:root{
+  --p-red:#e53935;
+  --p-green:#2e7d32;
+  --p-yellow:#f9a825;
+  --p-blue:#1e88e5;
+  --s-snake:#c62828;
+  --s-ladder:#1565c0;
+}
+.game{min-height:100svh;display:grid;place-items:center;padding:12px;background:hsl(var(--background));color:hsl(var(--foreground))}
+.wrap{width:min(100%,560px);display:flex;flex-direction:column;gap:10px}
+.title{text-align:center;font-size:clamp(1.4rem,5.5vw,2.1rem);line-height:1.1;margin:0;font-weight:800}
+.modes{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.mode{min-height:36px;padding:6px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));cursor:pointer;font-weight:700}
+.mode:hover:not(:disabled){background:hsl(var(--accent));color:hsl(var(--accent-foreground))}
+.mode.active{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:hsl(var(--primary))}
+.mode:disabled{opacity:.48;cursor:not-allowed}
+.info{display:flex;gap:8px;align-items:stretch}
+.reset{width:46px;min-width:46px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));cursor:pointer;font-size:1.1rem}
+.reset:hover{background:hsl(var(--accent));color:hsl(var(--accent-foreground))}
+.turnbar{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));font-weight:700;font-size:.95rem}
+.turn-dot{width:14px;height:14px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid hsl(var(--foreground)/.25)}
+.status{font-size:.82rem;color:hsl(var(--muted-foreground));font-weight:600;text-align:right}
+.board-wrap{position:relative;width:100%;aspect-ratio:1;padding:6px;border:1px solid hsl(var(--border));border-radius:calc(var(--radius)*1.4);background:hsl(var(--card));box-shadow:0 12px 35px hsl(var(--foreground)/.08)}
+.board{width:100%;height:100%;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);border:2px solid hsl(var(--border));border-radius:var(--radius);overflow:hidden;position:relative;background:hsl(var(--background))}
+.cell{position:relative;border:0.5px solid hsl(var(--border)/.5);padding:3px;display:flex;align-items:flex-start;justify-content:flex-start;font-size:clamp(.58rem,1.8vw,.78rem);font-weight:700;color:hsl(var(--foreground)/.72);user-select:none}
+.cell.alt{background:hsl(var(--secondary)/.55)}
+.cell.snake-head{background:color-mix(in srgb,var(--s-snake) 18%,hsl(var(--card)))}
+.cell.ladder-base{background:color-mix(in srgb,var(--s-ladder) 18%,hsl(var(--card)))}
+.cell.goal{background:color-mix(in srgb,hsl(var(--primary)) 22%,hsl(var(--card)));color:hsl(var(--primary-foreground))}
+.overlay-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.tokens-layer{position:absolute;inset:0;pointer-events:none;z-index:3}
+.token{position:absolute;width:5.4%;height:5.4%;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);transform:translate(-50%,-50%);transition:left .2s ease,top .2s ease,transform .15s;display:grid;place-items:center;color:#fff;font-size:clamp(.58rem,1.8vw,.8rem);font-weight:900;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.token.red{background:var(--p-red)}
+.token.green{background:var(--p-green)}
+.token.yellow{background:var(--p-yellow)}
+.token.blue{background:var(--p-blue)}
+.token.locked{opacity:.82;border-style:dashed}
+.token.active-turn{box-shadow:0 0 0 3px hsl(var(--ring)),0 3px 10px rgba(0,0,0,.5);z-index:6}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card))}
+.ctrl-actions{display:flex;align-items:center;gap:8px}
+.dice-btn,.pause-btn{min-height:48px;padding:8px 14px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font-size:.98rem}
+.pause-btn{background:hsl(var(--secondary));color:hsl(var(--secondary-foreground))}
+.pause-btn:hover:not(:disabled){background:hsl(var(--accent));color:hsl(var(--accent-foreground))}
+.dice-btn:disabled,.pause-btn:disabled{opacity:.55;cursor:not-allowed}
+.dice-btn:active:not(:disabled),.pause-btn:active:not(:disabled){transform:scale(.96)}
+.dice-face{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;width:34px;height:34px;padding:4px;border-radius:7px;background:#fff;color:#111;border:1px solid hsl(var(--border));box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.pip{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:0}
+.pip.on{opacity:1}
+.dice-num{font-size:.92rem;font-weight:900;opacity:.92}
+.scores{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;font-size:.82rem;font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;border:1px solid hsl(var(--border));background:hsl(var(--background))}
+.pill-dot{width:9px;height:9px;border-radius:50%}
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:hsl(var(--foreground)/.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.overlay.hide{display:none}
+.result{width:min(100%,420px);padding:28px 24px;text-align:center;border:1px solid hsl(var(--border));border-radius:calc(var(--radius)*2);background:hsl(var(--card));color:hsl(var(--card-foreground));box-shadow:0 25px 70px hsl(var(--foreground)/.25)}
+.result-icon{font-size:3.5rem;line-height:1}
+.result h2{margin:12px 0 8px;font-size:2rem;line-height:1.1}
+.result p{margin:0;color:hsl(var(--muted-foreground));line-height:1.5}
+.restart{margin-top:20px;min-height:44px;padding:9px 22px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));cursor:pointer;font-weight:800}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<main class="game">
+<div class="wrap">
+  <h1 class="title">🐍 Snake & Ladder</h1>
+  <div class="modes" id="modes"></div>
+  <div class="info">
+    <button class="reset" id="reset" type="button" title="Reset Match">🔄</button>
+    <div class="turnbar">
+      <span><span class="turn-dot" id="turnDot"></span><span id="turnName">Red</span></span>
+      <span class="status" id="status">Roll 6 to open!</span>
+    </div>
+  </div>
+  <div class="board-wrap">
+    <div class="board" id="board">
+      <svg class="overlay-svg" id="overlaySvg" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+      <div class="tokens-layer" id="tokens"></div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="ctrl-actions">
+      <button class="dice-btn" id="roll" type="button">
+        <span class="dice-face" id="diceFace" aria-hidden="true"></span>
+        <span id="rollText">Roll</span>
+        <span class="dice-num" id="diceNum">–</span>
+      </button>
+      <button class="pause-btn" id="pause" type="button">⏸ Pause</button>
+    </div>
+    <div class="scores" id="scores"></div>
+  </div>
+</div>
+
+<div class="overlay hide" id="overlay">
+  <div class="result">
+    <div class="result-icon">🏆</div>
+    <h2 id="winTitle"></h2>
+    <p id="winText"></p>
+    <button class="restart" id="restart" type="button">🔄 Play Again</button>
+  </div>
+</div>
+</main>
+
+<script>
+(()=>{"use strict";
+
+const $=id=>document.getElementById(id);
+
+const LADDERS={
+  4:25, 13:46, 33:49, 42:63, 50:69, 62:81, 74:92
+};
+const SNAKES={
+  27:5, 40:3, 43:18, 54:31, 66:45, 76:58, 89:53, 99:41
+};
+
+const COLORS={red:"var(--p-red)",green:"var(--p-green)",yellow:"var(--p-yellow)",blue:"var(--p-blue)"};
+const NAMES={red:"Red",green:"Green",yellow:"Yellow",blue:"Blue"};
+const MODES={
+  2:["red","yellow"],
+  3:["red","green","yellow"],
+  4:["red","green","yellow","blue"]
+};
+
+const PIP_MAP={
+  0:[],
+  1:[4],
+  2:[0,8],
+  3:[0,4,8],
+  4:[0,2,6,8],
+  5:[0,2,4,6,8],
+  6:[0,2,3,5,6,8]
+};
+
+const E={
+  modes:$("modes"),
+  board:$("board"),
+  overlaySvg:$("overlaySvg"),
+  tokens:$("tokens"),
+  turnDot:$("turnDot"),
+  turnName:$("turnName"),
+  status:$("status"),
+  roll:$("roll"),
+  pause:$("pause"),
+  diceFace:$("diceFace"),
+  diceNum:$("diceNum"),
+  scores:$("scores"),
+  reset:$("reset"),
+  overlay:$("overlay"),
+  winTitle:$("winTitle"),
+  winText:$("winText"),
+  restart:$("restart")
+};
+
+let playerCount=4;
+let activePlayers=[];
+let turnIdx=0;
+let dice=0;
+let sixStreak=0;
+let rolling=false;
+let paused=false;
+let hasStarted=false;
+let finished=false;
+let pos={};
+let turnSeq=0;
+
+const initDiceFace=()=>{
+  E.diceFace.innerHTML=Array.from({length:9},()=>'<span class="pip"></span>').join("");
+};
+
+const setDiceValue=val=>{
+  const active=new Set(PIP_MAP[val]||[]);
+  E.diceFace.querySelectorAll(".pip").forEach((el,i)=>{
+    el.classList.toggle("on",active.has(i));
+  });
+  E.diceNum.textContent=val?String(val):"–";
+};
+
+const cellRC=n=>{
+  const idx=n-1;
+  const rowFromBottom=Math.floor(idx/10);
+  const rem=idx%10;
+  const col=rowFromBottom%2===0?rem:9-rem;
+  const row=9-rowFromBottom;
+  return[row,col];
+};
+
+const cellCenterPct=n=>{
+  const [r,c]=cellRC(n);
+  return{left:(c+0.5)*10,top:(r+0.5)*10};
+};
+
+const cellCenterSvg=n=>{
+  const [r,c]=cellRC(n);
+  return{x:(c+0.5)*100,y:(r+0.5)*100};
+};
+
+const buildBoard=()=>{
+  const frag=document.createDocumentFragment();
+  for(let r=0;r<10;r++){
+    for(let c=0;c<10;c++){
+      const rowFromBottom=9-r;
+      const n=rowFromBottom*10+(rowFromBottom%2===0?c:9-c)+1;
+      const div=document.createElement("div");
+      div.className="cell";
+      if((r+c)%2===1)div.classList.add("alt");
+      if(n===100)div.classList.add("goal");
+      if(n in SNAKES)div.classList.add("snake-head");
+      if(n in LADDERS)div.classList.add("ladder-base");
+      div.textContent=String(n);
+      frag.appendChild(div);
+    }
+  }
+  E.board.insertBefore(frag,E.overlaySvg);
+  drawSnakesAndLadders();
+};
+
+const drawSnakesAndLadders=()=>{
+  const parts=[];
+  for(const [fromStr,to] of Object.entries(LADDERS)){
+    const from=Number(fromStr);
+    const a=cellCenterSvg(from);
+    const b=cellCenterSvg(to);
+    const dx=b.x-a.x, dy=b.y-a.y;
+    const len=Math.hypot(dx,dy)||1;
+    const nx=-dy/len*16, ny=dx/len*16;
+    parts.push(`<line x1="${a.x+nx}" y1="${a.y+ny}" x2="${b.x+nx}" y2="${b.y+ny}" stroke="var(--s-ladder)" stroke-width="8" stroke-linecap="round" opacity=".88"/>`);
+    parts.push(`<line x1="${a.x-nx}" y1="${a.y-ny}" x2="${b.x-nx}" y2="${b.y-ny}" stroke="var(--s-ladder)" stroke-width="8" stroke-linecap="round" opacity=".88"/>`);
+    const rungs=Math.max(3,Math.floor(len/46));
+    for(let i=1;i<rungs;i++){
+      const t=i/rungs;
+      const rx=a.x+dx*t, ry=a.y+dy*t;
+      parts.push(`<line x1="${rx+nx}" y1="${ry+ny}" x2="${rx-nx}" y2="${ry-ny}" stroke="var(--s-ladder)" stroke-width="6" stroke-linecap="round" opacity=".78"/>`);
+    }
+  }
+  for(const [headStr,tail] of Object.entries(SNAKES)){
+    const head=Number(headStr);
+    const a=cellCenterSvg(head);
+    const b=cellCenterSvg(tail);
+    const dx=b.x-a.x, dy=b.y-a.y;
+    const len=Math.hypot(dx,dy)||1;
+    const nx=-dy/len*34, ny=dx/len*34;
+    const c1x=a.x+dx*0.33+nx, c1y=a.y+dy*0.33+ny;
+    const c2x=a.x+dx*0.66-nx, c2y=a.y+dy*0.66-ny;
+    const d=`M ${a.x} ${a.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${b.x} ${b.y}`;
+    parts.push(`<path d="${d}" fill="none" stroke="var(--s-snake)" stroke-width="13" stroke-linecap="round" opacity=".86"/>`);
+    parts.push(`<circle cx="${a.x}" cy="${a.y}" r="14" fill="var(--s-snake)"/>`);
+  }
+  E.overlaySvg.innerHTML=parts.join("");
+};
+
+const currentPlayer=()=>activePlayers[turnIdx];
+const setStatus=msg=>{E.status.textContent=msg;};
+
+const resetGame=()=>{
+  turnSeq++;
+  activePlayers=MODES[playerCount];
+  turnIdx=0;
+  dice=0;
+  sixStreak=0;
+  rolling=false;
+  paused=false;
+  hasStarted=false;
+  finished=false;
+  pos={};
+  for(const p of activePlayers)pos[p]=0;
+  E.overlay.classList.add("hide");
+  setDiceValue(0);
+  setStatus("Roll 6 to open!");
+  render();
+};
+
+const togglePause=()=>{
+  if(finished||!hasStarted)return;
+  paused=!paused;
+  if(paused){
+    turnSeq++;
+    rolling=false;
+    setStatus("Game paused — switch players or resume.");
+  }else{
+    setStatus(pos[currentPlayer()]===0?"Roll 6 to open!":"Roll the dice!");
+  }
+  render();
+};
+
+const nextTurn=(extra=false,seq=turnSeq)=>{
+  if(seq!==turnSeq||finished||paused)return;
+  if(extra){
+    setStatus("Bonus turn! Roll again.");
+    render();
+    return;
+  }
+  sixStreak=0;
+  turnIdx=(turnIdx+1)%activePlayers.length;
+  setStatus(pos[currentPlayer()]===0?"Roll 6 to open!":"Roll the dice!");
+  render();
+};
+
+const rollDice=()=>{
+  if(rolling||paused||finished)return;
+  hasStarted=true;
+  const seq=turnSeq;
+  rolling=true;
+  render();
+  let ticks=0;
+  const anim=setInterval(()=>{
+    if(seq!==turnSeq||paused){
+      clearInterval(anim);
+      return;
+    }
+    const tmp=1+Math.floor(Math.random()*6);
+    setDiceValue(tmp);
+    ticks++;
+    if(ticks>=6){
+      clearInterval(anim);
+      rolling=false;
+      dice=1+Math.floor(Math.random()*6);
+      setDiceValue(dice);
+      handleRoll(dice,seq);
+    }
+  },65);
+};
+
+const handleRoll=(val,seq)=>{
+  if(seq!==turnSeq||finished||paused)return;
+  const p=currentPlayer();
+
+  if(val===6){
+    sixStreak++;
+    if(sixStreak===3){
+      setStatus("Three 6s! Turn skipped.");
+      sixStreak=0;
+      render();
+      setTimeout(()=>nextTurn(false,seq),650);
+      return;
+    }
+  }else{
+    sixStreak=0;
+  }
+
+  if(pos[p]===0){
+    if(val!==6){
+      setStatus(`Rolled ${val} — need 6 to open ${NAMES[p]}.`);
+      render();
+      setTimeout(()=>nextTurn(false,seq),650);
+      return;
+    }
+    pos[p]=1;
+    let msg=`${NAMES[p]} opened on 1! Bonus roll.`;
+    if(1 in LADDERS){
+      pos[p]=LADDERS[1];
+      msg=`🪜 Ladder! ${NAMES[p]} climbed 1 → ${pos[p]}.`;
+    }
+    setStatus(msg);
+    render();
+    setTimeout(()=>nextTurn(true,seq),380);
+    return;
+  }
+
+  const target=pos[p]+val;
+  if(target>100){
+    setStatus(`Rolled ${val} — need exact roll to reach 100.`);
+    render();
+    setTimeout(()=>nextTurn(val===6,seq),650);
+    return;
+  }
+
+  pos[p]=target;
+  let msg=`${NAMES[p]} moved to ${target}.`;
+
+  if(target===100){
+    finished=true;
+    turnSeq++;
+    E.winTitle.textContent=`${NAMES[p]} Wins!`;
+    E.winText.textContent=`${NAMES[p]} reached 100 first.`;
+    E.overlay.classList.remove("hide");
+    render();
+    return;
+  }
+
+  if(target in LADDERS){
+    const dest=LADDERS[target];
+    pos[p]=dest;
+    msg=`🪜 Ladder! ${NAMES[p]} climbed ${target} → ${dest}.`;
+  }else if(target in SNAKES){
+    const dest=SNAKES[target];
+    pos[p]=dest;
+    msg=`🐍 Snake! ${NAMES[p]} slid ${target} → ${dest}.`;
+  }
+
+  if(pos[p]>1){
+    for(const opp of activePlayers){
+      if(opp!==p&&pos[opp]===pos[p]){
+        pos[opp]=0;
+        msg+=` 💥 Knocked ${NAMES[opp]} back to lock!`;
+      }
+    }
+  }
+
+  setStatus(msg);
+  render();
+  setTimeout(()=>nextTurn(val===6,seq),360);
+};
+
+const render=()=>{
+  const lockModes=hasStarted&&!paused&&!finished;
+  E.modes.innerHTML=[2,3,4].map(n=>`
+    <button type="button" class="mode ${n===playerCount?"active":""}" data-players="${n}" ${lockModes?"disabled":""}>${n} Players</button>
+  `).join("");
+
+  const p=currentPlayer();
+  E.turnDot.style.background=COLORS[p];
+  E.turnName.textContent=NAMES[p];
+  E.roll.disabled=rolling||paused||finished;
+  E.pause.disabled=!hasStarted||finished;
+  E.pause.textContent=paused?"▶️ Resume":"⏸ Pause";
+
+  E.scores.innerHTML=activePlayers.map(pl=>`
+    <span class="pill"><span class="pill-dot" style="background:${COLORS[pl]}"></span>${pos[pl]===0?"🔒":pos[pl]}</span>
+  `).join("");
+
+  const groups={};
+  activePlayers.forEach((pl,i)=>{
+    const n=pos[pl]??0;
+    const key=n===0?"lock-1":`cell-${n}`;
+    if(!groups[key])groups[key]=[];
+    groups[key].push({pl,idx:i+1,n});
+  });
+
+  E.tokens.innerHTML="";
+  for(const list of Object.values(groups)){
+    const count=list.length;
+    list.forEach(({pl,idx,n},i)=>{
+      const base=cellCenterPct(n===0?1:n);
+      let ox=0,oy=0;
+      if(count>1){
+        const angle=(i/count)*Math.PI*2;
+        ox=Math.cos(angle)*2.1;
+        oy=Math.sin(angle)*2.1;
+      }
+      const el=document.createElement("div");
+      el.className=`token ${pl}${n===0?" locked":""}${pl===p&&!finished?" active-turn":""}`;
+      el.textContent=String(idx);
+      el.style.left=`${base.left+ox}%`;
+      el.style.top=`${base.top+oy}%`;
+      E.tokens.appendChild(el);
+    });
+  }
+};
+
+E.modes.onclick=e=>{
+  const btn=e.target.closest("[data-players]");
+  const n=Number(btn?.dataset.players);
+  if(n&&n!==playerCount&&!(hasStarted&&!paused&&!finished)){
+    playerCount=n;
+    resetGame();
+  }
+};
+E.roll.onclick=rollDice;
+E.pause.onclick=togglePause;
+E.reset.onclick=resetGame;
+E.restart.onclick=resetGame;
+
+initDiceFace();
+buildBoard();
+resetGame();
+})();
+</script>
+</body>
+</html>

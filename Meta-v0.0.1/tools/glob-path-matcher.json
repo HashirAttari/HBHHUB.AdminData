@@ -1,0 +1,12 @@
+{
+  "title": "Regex & Path/Glob Matcher Lab",
+  "description": "Test glob wildcards, brace patterns, and ignore rules against file paths before committing build configs.",
+  "keywords": [
+    "glob path matcher",
+    "glob path matcher online",
+    "glob utility",
+    "bundle: glob-path-matcher",
+    "csv/tsv conversion"
+  ],
+  "emoji_icon": "🧪"
+}

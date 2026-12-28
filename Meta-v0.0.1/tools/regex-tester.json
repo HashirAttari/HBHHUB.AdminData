@@ -1,0 +1,12 @@
+{
+  "title": "Regex Tester",
+  "description": "Test regular expressions with live match highlighting, capture groups, replacements, and flag toggles.",
+  "keywords": [
+    "regex tester",
+    "regex tester online",
+    "regex utility",
+    "bundle: regex-tester",
+    "jwt decoding"
+  ],
+  "emoji_icon": "🛠️"
+}

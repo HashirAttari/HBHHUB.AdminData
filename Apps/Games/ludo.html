@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ludo Game</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:var(--font-body)}
+body{background:hsl(var(--background));color:hsl(var(--foreground))}
+button{font:inherit;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+:root{
+  --p-red:#e53935;
+  --p-green:#2e7d32;
+  --p-yellow:#f9a825;
+  --p-blue:#1e88e5;
+}
+.game{min-height:100svh;display:grid;place-items:center;padding:12px;background:hsl(var(--background));color:hsl(var(--foreground))}
+.wrap{width:min(100%,560px);display:flex;flex-direction:column;gap:10px}
+.title{text-align:center;font-size:clamp(1.4rem,5.5vw,2.1rem);line-height:1.1;margin:0;font-weight:800}
+.modes{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.mode{min-height:36px;padding:6px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));cursor:pointer;font-weight:700}
+.mode:hover:not(:disabled){background:hsl(var(--accent));color:hsl(var(--accent-foreground))}
+.mode.active{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:hsl(var(--primary))}
+.mode:disabled{opacity:.48;cursor:not-allowed}
+.info{display:flex;gap:8px;align-items:stretch}
+.reset{width:46px;min-width:46px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));cursor:pointer;font-size:1.1rem}
+.reset:hover{background:hsl(var(--accent));color:hsl(var(--accent-foreground))}
+.turnbar{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground));font-weight:700;font-size:.95rem}
+.turn-dot{width:14px;height:14px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid hsl(var(--foreground)/.25)}
+.status{font-size:.82rem;color:hsl(var(--muted-foreground));font-weight:600;text-align:right}
+.board-wrap{position:relative;width:100%;aspect-ratio:1;padding:6px;border:1px solid hsl(var(--border));border-radius:calc(var(--radius)*1.4);background:hsl(var(--card));box-shadow:0 12px 35px hsl(var(--foreground)/.08)}
+.board{width:100%;height:100%;display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);border:2px solid hsl(var(--border));border-radius:var(--radius);overflow:hidden;position:relative;background:hsl(var(--background))}
+.cell{position:relative;border:0.5px solid hsl(var(--border)/.45);display:grid;place-items:center}
+.cell.safe::after{content:"★";font-size:clamp(.55rem,2vw,.85rem);color:hsl(var(--foreground)/.55);line-height:1;pointer-events:none}
+.cell.home-r{background:color-mix(in srgb,var(--p-red) 28%,hsl(var(--card)))}
+.cell.home-g{background:color-mix(in srgb,var(--p-green) 28%,hsl(var(--card)))}
+.cell.home-y{background:color-mix(in srgb,var(--p-yellow) 32%,hsl(var(--card)))}
+.cell.home-b{background:color-mix(in srgb,var(--p-blue) 28%,hsl(var(--card)))}
+.cell.start-r{background:var(--p-red);border-color:hsl(var(--foreground)/.2)}
+.cell.start-g{background:var(--p-green);border-color:hsl(var(--foreground)/.2)}
+.cell.start-y{background:var(--p-yellow);border-color:hsl(var(--foreground)/.2)}
+.cell.start-b{background:var(--p-blue);border-color:hsl(var(--foreground)/.2)}
+.cell.start-r::after,.cell.start-g::after,.cell.start-y::after,.cell.start-b::after{content:"★";color:#fff;font-size:clamp(.55rem,2vw,.85rem);pointer-events:none}
+.base{position:absolute;width:40%;height:40%;display:grid;place-items:center;padding:8%}
+.base.red{top:0;left:0;background:var(--p-red)}
+.base.green{top:0;right:0;background:var(--p-green)}
+.base.yellow{bottom:0;right:0;background:var(--p-yellow)}
+.base.blue{bottom:0;left:0;background:var(--p-blue)}
+.base-inner{width:100%;height:100%;border-radius:14%;background:hsl(var(--card));display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;place-items:center;gap:10%;padding:12%}
+.slot{width:100%;height:100%;border-radius:50%;border:2px solid hsl(var(--border));display:grid;place-items:center;background:hsl(var(--background)/.6)}
+.center-home{position:absolute;top:40%;left:40%;width:20%;height:20%;overflow:hidden;border:1px solid hsl(var(--border))}
+.center-home svg{width:100%;height:100%;display:block}
+.tokens-layer{position:absolute;inset:0;pointer-events:none}
+.token{position:absolute;width:5.1%;height:5.1%;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.4);transform:translate(-50%,-50%);transition:left .18s ease,top .18s ease,transform .15s;pointer-events:none;cursor:default;z-index:2;display:grid;place-items:center;padding:0;color:#fff;font-size:clamp(.52rem,1.7vw,.75rem);font-weight:900;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.55)}
+.token.red{background:var(--p-red)}
+.token.green{background:var(--p-green)}
+.token.yellow{background:var(--p-yellow)}
+.token.blue{background:var(--p-blue)}
+.token.inactive{opacity:.22}
+.token.done{box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.45);z-index:3;width:4.4%;height:4.4%}
+.token.movable{pointer-events:auto;cursor:pointer;z-index:6;animation:bob .7s ease-in-out infinite alternate;box-shadow:0 0 0 3px hsl(var(--ring)),0 3px 10px rgba(0,0,0,.5)}
+@keyframes bob{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-50%) scale(1.22)}}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card))}
+.ctrl-actions{display:flex;align-items:center;gap:8px}
+.dice-btn,.pause-btn{min-height:48px;padding:8px 14px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font-size:.98rem}
+.pause-btn{background:hsl(var(--secondary));color:hsl(var(--secondary-foreground))}
+.pause-btn:hover:not(:disabled){background:hsl(var(--accent));color:hsl(var(--accent-foreground))}
+.dice-btn:disabled,.pause-btn:disabled{opacity:.55;cursor:not-allowed}
+.dice-btn:active:not(:disabled),.pause-btn:active:not(:disabled){transform:scale(.96)}
+.dice-face{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;width:34px;height:34px;padding:4px;border-radius:7px;background:#fff;color:#111;border:1px solid hsl(var(--border));box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.pip{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:0}
+.pip.on{opacity:1}
+.dice-num{font-size:.92rem;font-weight:900;opacity:.92}
+.scores{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;font-size:.82rem;font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;border:1px solid hsl(var(--border));background:hsl(var(--background))}
+.pill-dot{width:9px;height:9px;border-radius:50%}
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:hsl(var(--foreground)/.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.overlay.hide{display:none}
+.result{width:min(100%,420px);padding:28px 24px;text-align:center;border:1px solid hsl(var(--border));border-radius:calc(var(--radius)*2);background:hsl(var(--card));color:hsl(var(--card-foreground));box-shadow:0 25px 70px hsl(var(--foreground)/.25)}
+.result-icon{font-size:3.5rem;line-height:1}
+.result h2{margin:12px 0 8px;font-size:2rem;line-height:1.1}
+.result p{margin:0;color:hsl(var(--muted-foreground));line-height:1.5}
+.restart{margin-top:20px;min-height:44px;padding:9px 22px;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--primary));color:hsl(var(--primary-foreground));cursor:pointer;font-weight:800}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<main class="game">
+<div class="wrap">
+  <h1 class="title">🎲 Ludo Game</h1>
+  <div class="modes" id="modes"></div>
+  <div class="info">
+    <button class="reset" id="reset" type="button" title="Reset Match">🔄</button>
+    <div class="turnbar">
+      <span><span class="turn-dot" id="turnDot"></span><span id="turnName">Red</span></span>
+      <span class="status" id="status">Roll the dice!</span>
+    </div>
+  </div>
+  <div class="board-wrap">
+    <div class="board" id="board">
+      <div class="tokens-layer" id="tokens"></div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="ctrl-actions">
+      <button class="dice-btn" id="roll" type="button">
+        <span class="dice-face" id="diceFace" aria-hidden="true"></span>
+        <span id="rollText">Roll</span>
+        <span class="dice-num" id="diceNum">–</span>
+      </button>
+      <button class="pause-btn" id="pause" type="button">⏸ Pause</button>
+    </div>
+    <div class="scores" id="scores"></div>
+  </div>
+</div>
+
+<div class="overlay hide" id="overlay">
+  <div class="result">
+    <div class="result-icon">🏆</div>
+    <h2 id="winTitle"></h2>
+    <p id="winText"></p>
+    <button class="restart" id="restart" type="button">🔄 Play Again</button>
+  </div>
+</div>
+</main>
+
+<script>
+(()=>{"use strict";
+
+const $=id=>document.getElementById(id);
+
+const TRACK=[
+  [6,1],[6,2],[6,3],[6,4],[6,5],
+  [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+  [0,7],[0,8],
+  [1,8],[2,8],[3,8],[4,8],[5,8],
+  [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+  [7,14],[8,14],
+  [8,13],[8,12],[8,11],[8,10],[8,9],
+  [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],
+  [14,7],[14,6],
+  [13,6],[12,6],[11,6],[10,6],[9,6],
+  [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],
+  [7,0],[6,0]
+];
+
+const HOME_PATHS={
+  red:   [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+  green: [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+  yellow:[[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+  blue:  [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]]
+};
+
+const FINISH_SLOTS={
+  red:   [[6.45,6.15],[7.0,6.15],[7.55,6.15],[7.0,6.55]],
+  green: [[6.15,6.45],[6.15,7.0],[6.15,7.55],[6.55,7.0]],
+  yellow:[[6.45,8.85],[7.0,8.85],[7.55,8.85],[7.0,8.45]],
+  blue:  [[8.85,6.45],[8.85,7.0],[8.85,7.55],[8.45,7.0]]
+};
+
+const START_INDEX={red:0,green:13,yellow:26,blue:39};
+const SAFE_INDICES=new Set([0,8,13,21,26,34,39,47]);
+const COLORS={red:"var(--p-red)",green:"var(--p-green)",yellow:"var(--p-yellow)",blue:"var(--p-blue)"};
+const NAMES={red:"Red",green:"Green",yellow:"Yellow",blue:"Blue"};
+const MODES={
+  2:["red","yellow"],
+  3:["red","green","yellow"],
+  4:["red","green","yellow","blue"]
+};
+
+const PIP_MAP={
+  0:[],
+  1:[4],
+  2:[0,8],
+  3:[0,4,8],
+  4:[0,2,6,8],
+  5:[0,2,4,6,8],
+  6:[0,2,3,5,6,8]
+};
+
+const E={
+  modes:$("modes"),
+  board:$("board"),
+  tokens:$("tokens"),
+  turnDot:$("turnDot"),
+  turnName:$("turnName"),
+  status:$("status"),
+  roll:$("roll"),
+  pause:$("pause"),
+  diceFace:$("diceFace"),
+  diceNum:$("diceNum"),
+  scores:$("scores"),
+  reset:$("reset"),
+  overlay:$("overlay"),
+  winTitle:$("winTitle"),
+  winText:$("winText"),
+  restart:$("restart")
+};
+
+let playerCount=4;
+let activePlayers=[];
+let turnIdx=0;
+let dice=0;
+let sixStreak=0;
+let awaitingMove=false;
+let movableIds=new Set();
+let rolling=false;
+let paused=false;
+let hasStarted=false;
+let finished=false;
+let state={};
+let captured={};
+let slotEls={};
+let turnSeq=0;
+
+const initDiceFace=()=>{
+  E.diceFace.innerHTML=Array.from({length:9},()=>'<span class="pip"></span>').join("");
+};
+
+const setDiceValue=val=>{
+  const active=new Set(PIP_MAP[val]||[]);
+  E.diceFace.querySelectorAll(".pip").forEach((el,i)=>{
+    el.classList.toggle("on",active.has(i));
+  });
+  E.diceNum.textContent=val?String(val):"–";
+};
+
+const buildBoard=()=>{
+  const cells=[];
+  const homeLookup={};
+  for(const [p,path] of Object.entries(HOME_PATHS)){
+    path.slice(0,5).forEach(([r,c])=>{homeLookup[`${r},${c}`]=p;});
+  }
+  const trackLookup={};
+  TRACK.forEach(([r,c],i)=>{trackLookup[`${r},${c}`]=i;});
+
+  for(let r=0;r<15;r++){
+    for(let c=0;c<15;c++){
+      const div=document.createElement("div");
+      div.className="cell";
+      const key=`${r},${c}`;
+      if(homeLookup[key])div.classList.add(`home-${homeLookup[key][0]}`);
+      if(key in trackLookup){
+        const i=trackLookup[key];
+        if(i===START_INDEX.red)div.classList.add("start-r");
+        else if(i===START_INDEX.green)div.classList.add("start-g");
+        else if(i===START_INDEX.yellow)div.classList.add("start-y");
+        else if(i===START_INDEX.blue)div.classList.add("start-b");
+        else if(SAFE_INDICES.has(i))div.classList.add("safe");
+      }
+      cells.push(div);
+    }
+  }
+  cells.forEach(el=>E.board.insertBefore(el,E.tokens));
+
+  slotEls={};
+  for(const p of ["red","green","yellow","blue"]){
+    const base=document.createElement("div");
+    base.className=`base ${p}`;
+    base.innerHTML=`<div class="base-inner">${'<div class="slot"></div>'.repeat(4)}</div>`;
+    E.board.insertBefore(base,E.tokens);
+    slotEls[p]=Array.from(base.querySelectorAll(".slot"));
+  }
+
+  const center=document.createElement("div");
+  center.className="center-home";
+  center.innerHTML=`
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+      <polygon points="0,0 50,50 0,100" fill="var(--p-red)"/>
+      <polygon points="0,0 100,0 50,50" fill="var(--p-green)"/>
+      <polygon points="100,0 100,100 50,50" fill="var(--p-yellow)"/>
+      <polygon points="0,100 50,50 100,100" fill="var(--p-blue)"/>
+    </svg>`;
+  E.board.insertBefore(center,E.tokens);
+};
+
+const getSlotPercent=(p,idx)=>{
+  const slot=slotEls[p]?.[idx];
+  const layerRect=E.tokens.getBoundingClientRect();
+  if(!slot||!layerRect.width||!layerRect.height)return null;
+  const r=slot.getBoundingClientRect();
+  return{
+    left:((r.left+r.width/2-layerRect.left)/layerRect.width)*100,
+    top:((r.top+r.height/2-layerRect.top)/layerRect.height)*100
+  };
+};
+
+const getGridCoord=(p,tok)=>{
+  if(tok.pos>=0&&tok.pos<=50){
+    return TRACK[(START_INDEX[p]+tok.pos)%52];
+  }
+  if(tok.pos>=51&&tok.pos<=55){
+    return HOME_PATHS[p][tok.pos-51];
+  }
+  return FINISH_SLOTS[p][tok.i];
+};
+
+const canMove=(p,tok,val)=>{
+  if(tok.pos===56)return false;
+  if(tok.pos===-1)return val===6;
+  const next=tok.pos+val;
+  if(next>50&&!captured[p])return false;
+  if(next>56)return false;
+  return true;
+};
+
+const currentPlayer=()=>activePlayers[turnIdx];
+
+const clearSelection=()=>{
+  awaitingMove=false;
+  movableIds=new Set();
+};
+
+const resetGame=()=>{
+  turnSeq++;
+  activePlayers=MODES[playerCount];
+  turnIdx=0;
+  dice=0;
+  sixStreak=0;
+  rolling=false;
+  paused=false;
+  hasStarted=false;
+  finished=false;
+  clearSelection();
+  state={};
+  captured={};
+  for(const p of ["red","green","yellow","blue"]){
+    state[p]=[0,1,2,3].map(i=>({id:`${p}-${i}`,i,pos:-1}));
+    captured[p]=false;
+  }
+  E.overlay.classList.add("hide");
+  setDiceValue(0);
+  setStatus("Roll the dice!");
+  render();
+};
+
+const togglePause=()=>{
+  if(finished||!hasStarted)return;
+  paused=!paused;
+  if(paused){
+    turnSeq++;
+    rolling=false;
+    setStatus("Game paused — switch players or resume.");
+  }else{
+    setStatus(awaitingMove?`Rolled ${dice} — pick a token.`:"Roll the dice!");
+  }
+  render();
+};
+
+const setStatus=msg=>{E.status.textContent=msg;};
+
+const nextTurn=(extra=false,seq=turnSeq)=>{
+  if(seq!==turnSeq||finished||paused)return;
+  clearSelection();
+  if(extra){
+    setStatus("Bonus turn! Roll again.");
+    render();
+    return;
+  }
+  sixStreak=0;
+  turnIdx=(turnIdx+1)%activePlayers.length;
+  setStatus("Roll the dice!");
+  render();
+};
+
+const rollDice=()=>{
+  if(rolling||paused||awaitingMove||finished)return;
+  hasStarted=true;
+  const seq=turnSeq;
+  rolling=true;
+  clearSelection();
+  render();
+  let ticks=0;
+  const anim=setInterval(()=>{
+    if(seq!==turnSeq||paused){
+      clearInterval(anim);
+      return;
+    }
+    const tmp=1+Math.floor(Math.random()*6);
+    setDiceValue(tmp);
+    ticks++;
+    if(ticks>=6){
+      clearInterval(anim);
+      rolling=false;
+      dice=1+Math.floor(Math.random()*6);
+      setDiceValue(dice);
+      handleRoll(dice,seq);
+    }
+  },65);
+};
+
+const handleRoll=(val,seq)=>{
+  if(seq!==turnSeq||finished||paused)return;
+  const p=currentPlayer();
+  if(val===6){
+    sixStreak++;
+    if(sixStreak===3){
+      setStatus("Three 6s! Turn skipped.");
+      sixStreak=0;
+      render();
+      setTimeout(()=>nextTurn(false,seq),650);
+      return;
+    }
+  }else{
+    sixStreak=0;
+  }
+
+  const moves=state[p].filter(t=>canMove(p,t,val));
+  if(moves.length===0){
+    const needsCapture=state[p].some(t=>t.pos!==-1&&t.pos<=50&&t.pos+val>50&&!captured[p]);
+    setStatus(needsCapture
+      ?`Rolled ${val} — capture an opponent token first to enter home line!`
+      :`Rolled ${val} — no valid moves.`);
+    render();
+    setTimeout(()=>nextTurn(false,seq),750);
+    return;
+  }
+
+  movableIds=new Set(moves.map(t=>t.id));
+  awaitingMove=true;
+
+  if(moves.length===1){
+    setStatus(`Rolled ${val} — auto moving...`);
+    render();
+    setTimeout(()=>moveToken(p,moves[0].id,seq),350);
+    return;
+  }
+
+  setStatus(`Rolled ${val} — pick a token.`);
+  render();
+};
+
+const moveToken=(p,id,seq=turnSeq)=>{
+  if(seq!==turnSeq||paused||!awaitingMove||!movableIds.has(id)||finished)return;
+  if(p!==currentPlayer()||!activePlayers.includes(p))return;
+
+  const tok=state[p].find(t=>t.id===id);
+  if(!tok||!canMove(p,tok,dice))return;
+
+  clearSelection();
+
+  if(tok.pos===-1)tok.pos=0;
+  else tok.pos+=dice;
+
+  let bonus=dice===6;
+  let statusMsg="";
+
+  if(tok.pos>=0&&tok.pos<=50){
+    const abs=(START_INDEX[p]+tok.pos)%52;
+    if(!SAFE_INDICES.has(abs)){
+      for(const opp of activePlayers){
+        if(opp===p)continue;
+        for(const ot of state[opp]){
+          if(ot.pos>=0&&ot.pos<=50&&(START_INDEX[opp]+ot.pos)%52===abs){
+            ot.pos=-1;
+            captured[p]=true;
+            bonus=true;
+            statusMsg=`${NAMES[p]} captured ${NAMES[opp]}! Home line unlocked!`;
+          }
+        }
+      }
+    }
+  }
+
+  if(tok.pos===56){
+    bonus=true;
+    statusMsg=`${NAMES[p]} token reached home!`;
+  }
+
+  if(statusMsg)setStatus(statusMsg);
+
+  if(state[p].every(t=>t.pos===56)){
+    finished=true;
+    turnSeq++;
+    E.winTitle.textContent=`${NAMES[p]} Wins!`;
+    E.winText.textContent=`All 4 ${NAMES[p]} tokens reached home.`;
+    E.overlay.classList.remove("hide");
+    render();
+    return;
+  }
+
+  render();
+  setTimeout(()=>nextTurn(bonus,seq),280);
+};
+
+const render=()=>{
+  const lockModes=hasStarted&&!paused&&!finished;
+  E.modes.innerHTML=[2,3,4].map(n=>`
+    <button type="button" class="mode ${n===playerCount?"active":""}" data-players="${n}" ${lockModes?"disabled":""}>${n} Players</button>
+  `).join("");
+
+  const p=currentPlayer();
+  const activeMovable=(!rolling&&!paused&&awaitingMove&&!finished)?movableIds:new Set();
+
+  E.turnDot.style.background=COLORS[p];
+  E.turnName.textContent=NAMES[p];
+  E.roll.disabled=rolling||paused||awaitingMove||finished;
+  E.pause.disabled=!hasStarted||finished;
+  E.pause.textContent=paused?"▶️ Resume":"⏸ Pause";
+
+  E.scores.innerHTML=activePlayers.map(pl=>{
+    const done=state[pl].filter(t=>t.pos===56).length;
+    const tag=captured[pl]?"⚔️":"";
+    return `<span class="pill"><span class="pill-dot" style="background:${COLORS[pl]}"></span>${done}/4${tag}</span>`;
+  }).join("");
+
+  const groups={};
+  for(const pl of ["red","green","yellow","blue"]){
+    const active=activePlayers.includes(pl);
+    for(const t of state[pl]){
+      const isBase=t.pos===-1;
+      const isDone=t.pos===56;
+      const [r,c]=isBase?[0,0]:getGridCoord(pl,t);
+      const key=isBase?`base-${pl}-${t.i}`:isDone?`done-${pl}-${t.i}`:`${r},${c}`;
+      if(!groups[key])groups[key]=[];
+      groups[key].push({pl,t,r,c,active,isBase,isDone});
+    }
+  }
+
+  E.tokens.innerHTML="";
+  for(const list of Object.values(groups)){
+    const n=list.length;
+    list.forEach(({pl,t,r,c,active,isBase,isDone},idx)=>{
+      const isMovable=active&&pl===p&&!isDone&&activeMovable.has(t.id);
+      const el=document.createElement(isMovable?"button":"div");
+      if(isMovable)el.type="button";
+      el.className=`token ${pl}${!active?" inactive":""}${isDone?" done":""}${isMovable?" movable":""}`;
+      el.textContent=String(t.i+1);
+      el.setAttribute("aria-label",`${NAMES[pl]} token ${t.i+1}`);
+
+      if(isBase){
+        const coord=getSlotPercent(pl,t.i);
+        if(coord){
+          el.style.left=`${coord.left}%`;
+          el.style.top=`${coord.top}%`;
+        }
+      }else if(isDone){
+        el.style.left=`${(c/15)*100}%`;
+        el.style.top=`${(r/15)*100}%`;
+      }else{
+        let ox=0,oy=0;
+        if(n>1){
+          const angle=(idx/n)*Math.PI*2;
+          ox=Math.cos(angle)*1.4;
+          oy=Math.sin(angle)*1.4;
+        }
+        el.style.left=`${((c+0.5)/15)*100+ox}%`;
+        el.style.top=`${((r+0.5)/15)*100+oy}%`;
+      }
+
+      if(isMovable){
+        const seq=turnSeq;
+        el.onclick=()=>moveToken(pl,t.id,seq);
+      }
+      E.tokens.appendChild(el);
+    });
+  }
+};
+
+E.modes.onclick=e=>{
+  const btn=e.target.closest("[data-players]");
+  const n=Number(btn?.dataset.players);
+  if(n&&n!==playerCount&&!(hasStarted&&!paused&&!finished)){
+    playerCount=n;
+    resetGame();
+  }
+};
+E.roll.onclick=rollDice;
+E.pause.onclick=togglePause;
+E.reset.onclick=resetGame;
+E.restart.onclick=resetGame;
+
+if(typeof ResizeObserver!=="undefined"){
+  new ResizeObserver(()=>render()).observe(E.board);
+}else{
+  window.addEventListener("resize",render);
+}
+
+initDiceFace();
+buildBoard();
+resetGame();
+})();
+</script>
+</body>
+</html>
