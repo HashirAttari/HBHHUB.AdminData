@@ -43,11 +43,12 @@
       gap: 0.5rem;
     }
     .header-actions > * { flex-shrink: 0; white-space: nowrap; }
-    .container {
+    .app-container {
       width: 100%;
       max-width: 1440px;
       margin: 0 auto;
-      padding: 1.25rem 1.5rem;
+      /* padding: 1.25rem 1.5rem; */
+      padding: .2rem;
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -94,7 +95,7 @@
       flex-shrink: 0;
     }
     .pane-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.9rem; }
-    .pane-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.4rem; }
+    .pane-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; justify-content: center; }
     .editor-surface {
       flex: 1;
       padding: 1rem;
@@ -132,11 +133,7 @@
       padding: 0.75rem 1rem;
       border-bottom: 1px solid hsl(var(--border));
       background: hsl(var(--muted) / 0.2);
-      display: flex;
-      flex-wrap: wrap;
       gap: 0.5rem;
-      align-items: center;
-      flex-shrink: 0;
     }
     #alertBox:empty { display: none; }
   </style>
@@ -152,7 +149,7 @@
     </div>
   </header>
 
-  <main class="container">
+  <main class="app-container">
     <div id="alertBox"></div>
     <section class="toolbar-card" id="settingsControls1"></section>
     <section class="toolbar-card" id="settingsControls2"></section>
@@ -184,7 +181,7 @@
           </div>
           <div class="pane-actions" id="outputActions"></div>
         </div>
-        <div class="quick-transforms" id="quickTransformToolbar"></div>
+        <div class="quick-transforms pane-actions" id="quickTransformToolbar"></div>
         <div id="outputEditor" class="editor-surface" contenteditable="false"
              data-placeholder="Cleaned text will appear here instantly..."></div>
         <div class="pane-footer">

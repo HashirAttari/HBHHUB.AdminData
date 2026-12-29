@@ -47,6 +47,9 @@ header p{margin:0;color:hsl(var(--muted-foreground));max-width:600px}
   .actions{flex-wrap:wrap}
   .actions .ui-btn{flex:100%}
 }
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px 14px;min-width:0}
+.field,.field>*{min-width:0;max-width:100%}
+
 </style>
 </head>
 <body>
@@ -324,7 +327,8 @@ function update() {
   const sample = document.getElementById("sample");
   sample.style.borderRadius = rad;
   sample.style.width = `min(100%, ${state.w}px)`;
-  sample.style.height = `min(260px, ${state.h}px)`;
+  sample.style.aspectRatio = `${state.w} / ${state.h}`;
+  // sample.style.height = `min(260px, ${state.h}px)`;
   sample.textContent = `${state.w} × ${state.h}px`;
 }
 

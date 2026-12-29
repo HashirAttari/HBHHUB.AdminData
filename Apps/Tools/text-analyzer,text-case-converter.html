@@ -55,11 +55,12 @@
       letter-spacing: -0.02em;
     }
 
-    .container {
+    .app-container {
       width: 100%;
       max-width: 1440px;
       margin: 0 auto;
-      padding: 1.25rem 1.5rem;
+      /* padding: 1.25rem 1.5rem; */
+      padding: .3rem;
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -94,7 +95,7 @@
     }
 
     .pane-header {
-      padding: 0.85rem 1rem;
+      padding: .2rem;
       border-bottom: 1px solid hsl(var(--border));
       background: hsl(var(--muted) / 0.35);
       display: flex;
@@ -305,7 +306,7 @@
     </div>
   </header>
 
-  <main class="container">
+  <main class="app-container">
     <div id="alertBox"></div>
 
     <section class="toolbar-card" id="toolbarControls1"></section>
@@ -611,6 +612,51 @@
         bar?.remove?.();
       };
     }
+        function applyTransform(text, mode) {
+      if (!text) return '';
+      switch (mode) {
+        case 'upper':
+          return text.toUpperCase();
+        case 'lower':
+          return text.toLowerCase();
+        case 'title':
+          return text.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.substr(1).toLowerCase());
+        case 'sentence':
+          return text.toLowerCase().replace(/(^\s*[\w])|([.!?]\s*[\w])/g, c => c.toUpperCase());
+        case 'camel':
+          return text
+            .replace(/[^a-zA-Z0-9]+(.)/g, (m, chr) => chr.toUpperCase())
+            .replace(/^[A-Z]/, c => c.toLowerCase());
+        case 'pascal':
+          return text
+            .replace(/[^a-zA-Z0-9]+(.)/g, (m, chr) => chr.toUpperCase())
+            .replace(/^[a-z]/, c => c.toUpperCase());
+        case 'snake':
+          return text
+            .trim()
+            .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+            .replace(/[\s\-_]+/g, '_')
+            .toLowerCase();
+        case 'kebab':
+          return text
+            .trim()
+            .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+            .replace(/[\s\-_]+/g, '-')
+            .toLowerCase();
+        case 'constant':
+          return text
+            .trim()
+            .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+            .replace(/[\s\-_]+/g, '_')
+            .toUpperCase();
+        case 'alt':
+          return text.split('').map((c, i) => i % 2 === 0 ? c.toLowerCase() : c.toUpperCase()).join('');
+        case 'inverse':
+          return text.split('').map(c => c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase()).join('');
+        default:
+          return text;
+      }
+    }
     function buildToolbar() {
       const t1 = $('toolbarControls1');
       const t2 = $('toolbarControls2');
@@ -626,7 +672,13 @@
             { label: 'lowercase', value: 'lower' },
             { label: 'Title Case', value: 'title' },
             { label: 'Sentence case', value: 'sentence' },
-            { label: 'aLtErNaTiNg cAsE', value: 'alt' }
+            { label: 'camelCase', value: 'camel' },
+            { label: 'PascalCase', value: 'pascal' },
+            { label: 'snake_case', value: 'snake' },
+            { label: 'kebab-case', value: 'kebab' },
+            { label: 'CONSTANT_CASE', value: 'constant' },
+            { label: 'aLtErNaTiNg cAsE', value: 'alt' },
+            { label: 'Inverse Case', value: 'inverse' }
           ],
           value: state.caseMode,
           searchable: false,
@@ -634,16 +686,17 @@
           onChange: (val) => {
             state.caseMode = val || 'none';
             let res = state.text;
-            if (val === 'upper') res = res.toUpperCase();
-            else if (val === 'lower') res = res.toLowerCase();
-            else if (val === 'title') {
-              res = res.replace(/\w\S*/g, txt => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
-            } else if (val === 'sentence') {
-              res = res.toLowerCase().replace(/(^\s*[\w])|([.!?]\s*[\w])/g, c => c.toUpperCase());
-            } else if (val === 'alt') {
-              res = res.split('').map((c, i) => i % 2 === 0 ? c.toLowerCase() : c.toUpperCase()).join('');
-            }
-            state.text = res;
+            // if (val === 'upper') res = res.toUpperCase();
+            // else if (val === 'lower') res = res.toLowerCase();
+            // else if (val === 'title') {
+            //   res = res.replace(/\w\S*/g, txt => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
+            // } else if (val === 'sentence') {
+            //   res = res.toLowerCase().replace(/(^\s*[\w])|([.!?]\s*[\w])/g, c => c.toUpperCase());
+            // } else if (val === 'alt') {
+            //   res = res.split('').map((c, i) => i % 2 === 0 ? c.toLowerCase() : c.toUpperCase()).join('');
+            // }
+            // state.text = res;
+            state.text = applyTransform(res, val);
             $('textInput').value = res;
             analyzeText();
           }

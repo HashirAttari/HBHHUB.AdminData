@@ -4,78 +4,78 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Carrom 2P</title>
+<link rel="stylesheet" href="./theme.css">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;font-family:var(--font-body,system-ui,-apple-system,sans-serif)}
-body{background:hsl(var(--background,220 18% 10%));color:hsl(var(--foreground,210 20% 96%))}
+body{background:hsl(var(--background));color:hsl(var(--foreground))}
 button{font:inherit;-webkit-tap-highlight-color:transparent}
-button:focus-visible{outline:2px solid hsl(var(--ring,210 90% 60%));outline-offset:2px}
-.game{min-height:100svh;display:grid;place-items:center;padding:12px;background:radial-gradient(circle at top,hsl(var(--secondary,220 14% 18%)/.6),hsl(var(--background,220 18% 10%)) 72%)}
-.wrap{width:min(100%,620px);display:flex;flex-direction:column;gap:10px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.title{margin:0;font-size:clamp(1.35rem,5vw,2rem);line-height:1.1;font-weight:900}
-.modes{display:flex;gap:6px;flex-wrap:wrap}
-.mode{min-height:34px;padding:5px 11px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:var(--radius,10px);background:hsl(var(--secondary,220 14% 18%));color:hsl(var(--secondary-foreground,210 20% 92%));cursor:pointer;font-weight:800;font-size:.85rem}
-.mode.active{background:hsl(var(--primary,18 78% 46%));color:#fff;border-color:transparent}
-.mode:disabled{opacity:.45;cursor:not-allowed}
-.info{display:flex;gap:8px;align-items:stretch}
-.reset{width:44px;min-width:44px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:var(--radius,10px);background:hsl(var(--card,220 16% 14%));color:inherit;cursor:pointer;font-size:1.1rem}
-.turnbar{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:var(--radius,10px);background:hsl(var(--card,220 16% 14%));font-weight:800;font-size:.92rem}
-.turn-dot{width:13px;height:13px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:7px;border:2px solid #fff}
-.status{font-size:.8rem;opacity:.85;font-weight:700;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%}
-.board-frame{position:relative;width:100%;aspect-ratio:1;padding:12px;border-radius:18px;background:linear-gradient(145deg,#6d4227,#3f2312);border:2px solid hsl(var(--border,220 14% 28%));box-shadow:0 22px 52px rgba(0,0,0,.38)}
+button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.game{display:grid;place-items:center;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:hsl(var(--background))}
+.lobby{width:min(100%,420px);padding:24px 20px;border-radius:18px;background:hsl(var(--card));border:1px solid hsl(var(--border));display:flex;flex-direction:column;gap:16px;text-align:center}
+.lobby h1{margin:0;font-size:1.8rem;font-weight:900}
+.play-btn{min-height:46px;border:0;border-radius:12px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));font-weight:900;font-size:1rem;cursor:pointer}
+.stage{width:min(100%,640px);display:flex;flex-direction:column;gap:8px;position:relative}
+.hud-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-height:40px}
+.stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--foreground));font-size:.78rem;font-weight:800;white-space:nowrap}
+.turn-dot{width:10px;height:10px;border-radius:50%;display:inline-block;border:1.5px solid hsl(var(--primary-foreground))}
+.menu-wrap{position:relative;flex-shrink:0;z-index:25}
+.dots{width:40px;height:40px;border-radius:999px;border:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--foreground));font-size:1.25rem;line-height:1;cursor:pointer;display:grid;place-items:center}
+.menu{position:absolute;top:46px;right:0;min-width:140px;padding:6px;border-radius:12px;border:1px solid hsl(var(--border));background:hsl(var(--card));display:flex;flex-direction:column;gap:4px;box-shadow:0 14px 32px rgba(0,0,0,.35)}
+.menu button{width:100%;min-height:38px;padding:6px 12px;border:0;border-radius:8px;background:transparent;color:hsl(var(--foreground));text-align:left;font-weight:800;cursor:pointer}
+.menu button:hover{background:hsl(var(--secondary));color:hsl(var(--secondary-foreground))}
+.board-frame{position:relative;width:100%;aspect-ratio:1/1;padding:clamp(8px,2vw,12px);border-radius:18px;background:linear-gradient(145deg,#6d4227,#3f2312);border:2px solid hsl(var(--border));box-shadow:0 18px 40px rgba(0,0,0,.4)}
 .carrom-canvas{width:100%;height:100%;display:block;border-radius:12px;background:#f3dfb6;touch-action:none;cursor:grab}
 .carrom-canvas:active{cursor:grabbing}
-.dock{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:12px;background:hsl(var(--card,220 16% 14%))}
-.btn-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
-.btn{min-height:40px;padding:6px 12px;border:1px solid hsl(var(--border,220 14% 28%));border-radius:10px;background:hsl(var(--secondary,220 14% 18%));color:inherit;font-weight:800;font-size:.85rem;cursor:pointer}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.scores{display:flex;gap:8px;flex-wrap:wrap;font-size:.82rem;font-weight:900}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:1px solid hsl(var(--border,220 14% 28%));background:hsl(var(--background,220 18% 10%))}
-.overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(6px)}
-.overlay.hide{display:none}
-.result{width:min(100%,420px);padding:28px 24px;text-align:center;border-radius:18px;background:hsl(var(--card,220 16% 14%));border:1px solid hsl(var(--border,220 14% 28%))}
-.result h2{margin:10px 0 6px;font-size:1.9rem}
-.restart{margin-top:18px;min-height:44px;padding:9px 22px;border:0;border-radius:10px;background:hsl(var(--primary,18 78% 46%));color:#fff;cursor:pointer;font-weight:800}
+.overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.65);backdrop-filter:blur(6px)}
+.result{width:min(100%,380px);padding:24px 20px;text-align:center;border-radius:18px;background:hsl(var(--card));border:1px solid hsl(var(--border))}
+.result h2{margin:8px 0 6px}
+.result-stats{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.result-actions{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.btn{min-height:40px;padding:6px 14px;border:1px solid hsl(var(--border));border-radius:10px;background:hsl(var(--secondary));color:hsl(var(--secondary-foreground));font-weight:800;cursor:pointer}
+.btn.pri{background:hsl(var(--primary));color:hsl(var(--primary-foreground));border-color:transparent}
+.hide{display:none!important}
 </style>
 </head>
 <body>
 <main class="game">
-<div class="wrap">
-  <div class="top">
-    <h1 class="title">🎯 Carrom 2P</h1>
-    <div class="modes" id="modes"></div>
-  </div>
+  <section class="lobby" id="lobby">
+    <div style="font-size:2.8rem">🎯</div>
+    <h1>Carrom 2P</h1>
+    <button class="play-btn" id="playBtn" type="button">Play</button>
+  </section>
 
-  <div class="info">
-    <button class="reset" id="reset" type="button" title="Reset Match">🔄</button>
-    <div class="turnbar">
-      <span><span class="turn-dot" id="turnDot"></span><span id="turnName">White</span></span>
-      <span class="status" id="status">Drag rail to slide, drag striker to aim.</span>
+  <div class="stage hide" id="stage">
+    <div class="hud-bar">
+      <div class="stats" id="stats"></div>
+      <div class="menu-wrap" id="menuWrap">
+        <button class="dots" id="dotsBtn" type="button" aria-label="Menu">⋮</button>
+        <div class="menu hide" id="menu">
+          <button id="pauseBtn" type="button">Pause</button>
+          <button id="centerBtn" type="button">Center</button>
+          <button id="replayBtn" type="button">Replay</button>
+          <button id="homeBtn" type="button">Home</button>
+        </div>
+      </div>
+    </div>
+    <div class="board-frame">
+      <canvas class="carrom-canvas" id="board" width="700" height="700"></canvas>
     </div>
   </div>
 
-  <div class="board-frame">
-    <canvas class="carrom-canvas" id="board" width="700" height="700"></canvas>
-  </div>
-
-  <div class="dock">
-    <div class="btn-row">
-      <button class="btn" id="pause" type="button">⏸ Pause</button>
-      <button class="btn" id="centerStriker" type="button">↔ Center</button>
+  <div class="overlay hide" id="overlay">
+    <div class="result">
+      <div style="font-size:2.8rem">🏆</div>
+      <h2 id="winTitle"></h2>
+      <p id="winText"></p>
+      <div class="result-stats" id="resultStats"></div>
+      <div class="result-actions">
+        <button class="btn pri" id="restart" type="button">Replay</button>
+        <button class="btn" id="overlayHome" type="button">Home</button>
+      </div>
     </div>
-    <div class="scores" id="scores"></div>
   </div>
-</div>
-
-<div class="overlay hide" id="overlay">
-  <div class="result">
-    <div style="font-size:3.2rem">🏆</div>
-    <h2 id="winTitle"></h2>
-    <p id="winText"></p>
-    <button class="restart" id="restart" type="button">🔄 Play Again</button>
-  </div>
-</div>
 </main>
 
 <script>
@@ -93,22 +93,45 @@ const PLAYERS=[
 ];
 
 const E={
-  modes:$("modes"),board:$("board"),turnDot:$("turnDot"),turnName:$("turnName"),
-  status:$("status"),pause:$("pause"),centerStriker:$("centerStriker"),scores:$("scores"),
-  reset:$("reset"),overlay:$("overlay"),winTitle:$("winTitle"),winText:$("winText"),restart:$("restart")
+  lobby:$("lobby"),stage:$("stage"),playBtn:$("playBtn"),
+  stats:$("stats"),resultStats:$("resultStats"),
+  dotsBtn:$("dotsBtn"),menu:$("menu"),pauseBtn:$("pauseBtn"),centerBtn:$("centerBtn"),
+  replayBtn:$("replayBtn"),homeBtn:$("homeBtn"),
+  board:$("board"),overlay:$("overlay"),winTitle:$("winTitle"),winText:$("winText"),
+  restart:$("restart"),overlayHome:$("overlayHome")
 };
 const ctx=E.board.getContext("2d");
 
-let turn=0,coins=[],striker=null,trail=[],sparks=[];
-let queenOwner=null,pendingCover=null,paused=false,hasStarted=false,finished=false;
-let shotActive=false,shotFrames=0,aimMode=null,dragStart=null,dragNow=null;
-let shotPotted=[],scratch=false;
+const syncDpr=()=>{
+  const dpr=Math.min(window.devicePixelRatio||1,2.5);
+  const ts=Math.round(S*dpr);
+  if(E.board.width!==ts||E.board.height!==ts){E.board.width=ts;E.board.height=ts;}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+};
+syncDpr();
+window.addEventListener("resize",syncDpr,{passive:true});
 
-const setStatus=m=>{E.status.textContent=m;};
+let inGame=false,turn=0,coins=[],striker=null,trail=[],sparks=[];
+let potsByPlayer=[0,0],queenOwner=null,pendingCover=null,paused=false,finished=false;
+let shotActive=false,shotFrames=0,aimMode=null,dragStart=null,dragNow=null,shotPotted=[],scratch=false;
+
 const cur=()=>PLAYERS[turn];
-
 const railY=()=>turn===0?S-RAIL_OFFSET:RAIL_OFFSET;
 const clampRailX=x=>Math.max(RAIL_MIN_X,Math.min(RAIL_MAX_X,x));
+
+const renderStats=()=>{
+  const p=cur();
+  const wLeft=coins.filter(c=>!c.potted&&c.type==="white").length;
+  const bLeft=coins.filter(c=>!c.potted&&c.type==="black").length;
+  const pChips=`<span class="pill">White: ${potsByPlayer[0]} (${wLeft} left)</span><span class="pill">Black: ${potsByPlayer[1]} (${bLeft} left)</span>`;
+  E.stats.innerHTML=`
+    <span class="pill"><span class="turn-dot" style="background:${p.dot}"></span>${p.name}</span>
+    ${pChips}
+    <span class="pill">Queen: ${queenOwner!==null?PLAYERS[queenOwner].name:"Free"}</span>
+    ${paused?`<span class="pill">Paused</span>`:""}
+  `;
+  E.resultStats.innerHTML=pChips;
+};
 
 const resetStriker=()=>{
   striker={id:"striker",type:"striker",x:S/2,y:railY(),vx:0,vy:0,r:STRIKER_R,m:1.9,potted:false};
@@ -132,15 +155,31 @@ const makeCoins=()=>{
 };
 
 const resetMatch=()=>{
-  turn=0;queenOwner=null;pendingCover=null;
-  paused=false;hasStarted=false;finished=false;
-  shotActive=false;shotFrames=0;shotPotted=[];scratch=false;
+  turn=0;potsByPlayer=[0,0];queenOwner=null;pendingCover=null;
+  paused=false;finished=false;shotActive=false;shotFrames=0;shotPotted=[];scratch=false;
   trail=[];sparks=[];
   coins=makeCoins();
   resetStriker();
   E.overlay.classList.add("hide");
-  setStatus("White starts. Drag rail to slide, drag striker to aim.");
-  renderUI();
+  E.menu.classList.add("hide");
+  E.pauseBtn.textContent="Pause";
+  renderStats();
+};
+
+const enterGame=()=>{
+  inGame=true;
+  E.lobby.classList.add("hide");
+  E.stage.classList.remove("hide");
+  resetMatch();
+  syncDpr();
+};
+
+const goHome=()=>{
+  inGame=false;paused=false;shotActive=false;aimMode=null;dragStart=null;dragNow=null;
+  E.overlay.classList.add("hide");
+  E.menu.classList.add("hide");
+  E.stage.classList.add("hide");
+  E.lobby.classList.remove("hide");
 };
 
 const addSparks=(x,y,n=7)=>{
@@ -153,11 +192,9 @@ const addSparks=(x,y,n=7)=>{
 const resolveCollide=(a,b)=>{
   const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy),minD=a.r+b.r;
   if(!dist||dist>=minD)return;
-  const nx=dx/dist,ny=dy/dist;
-  const vn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+  const nx=dx/dist,ny=dy/dist,vn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
   if(vn>=0)return;
-  const overlap=minD-dist;
-  const invA=1/a.m,invB=1/b.m,invSum=invA+invB;
+  const overlap=minD-dist,invA=1/a.m,invB=1/b.m,invSum=invA+invB;
   a.x-=nx*overlap*(invA/invSum);a.y-=ny*overlap*(invA/invSum);
   b.x+=nx*overlap*(invB/invSum);b.y+=ny*overlap*(invB/invSum);
   const j=-(1+.93)*vn/invSum;
@@ -178,39 +215,36 @@ const checkWin=()=>{
     const winner=wLeft===0?PLAYERS[0]:PLAYERS[1];
     E.winTitle.textContent=`${winner.name} Wins!`;
     E.winText.textContent=`Cleared all coins${queenOwner!==null?` (Queen: ${PLAYERS[queenOwner].name})`:""}.`;
+    renderStats();
     E.overlay.classList.remove("hide");
-    renderUI();
   }
 };
 
 const endShot=()=>{
   const p=cur(),own=p.coin;
-  const gotOwn=shotPotted.includes(own);
+  const ownCount=shotPotted.filter(t=>t===own).length;
+  potsByPlayer[turn]+=ownCount;
+  const gotOwn=ownCount>0;
   const gotQueen=shotPotted.includes("queen");
 
   if(scratch){
     returnCoin(own);
     if(pendingCover===turn){returnCoin("queen");pendingCover=null;queenOwner=null;}
     turn=(turn+1)%2;
-    setStatus(`Foul! ${cur().name}'s turn.`);
   }else if(gotQueen){
     pendingCover=turn;
-    setStatus(`Queen pocketed! Cover with ${own} coin.`);
   }else if(pendingCover===turn){
-    if(gotOwn){queenOwner=turn;pendingCover=null;setStatus(`Queen covered! ${p.name} shoots again.`);}
-    else{returnCoin("queen");pendingCover=null;queenOwner=null;turn=(turn+1)%2;setStatus(`Queen returned — ${cur().name}'s turn.`);}
-  }else if(gotOwn){
-    setStatus(`Pocketed! ${p.name} shoots again.`);
-  }else{
+    if(gotOwn){queenOwner=turn;pendingCover=null;}
+    else{returnCoin("queen");pendingCover=null;queenOwner=null;turn=(turn+1)%2;}
+  }else if(!gotOwn){
     turn=(turn+1)%2;
-    setStatus(`${cur().name}'s turn.`);
   }
 
   for(const c of coins){c.vx=0;c.vy=0;}
   shotActive=false;shotFrames=0;shotPotted=[];
   resetStriker();
   checkWin();
-  renderUI();
+  renderStats();
 };
 
 const stepPhysics=()=>{
@@ -218,10 +252,9 @@ const stepPhysics=()=>{
     const sp=sparks[i];sp.x+=sp.vx;sp.y+=sp.vy;sp.vx*=.9;sp.vy*=.9;sp.life--;
     if(sp.life<=0)sparks.splice(i,1);
   }
-  if(paused||finished||!shotActive)return;
+  if(!inGame||paused||finished||!shotActive)return;
   shotFrames++;
   if(!striker.potted){trail.push({x:striker.x,y:striker.y});if(trail.length>18)trail.shift();}
-
   const steps=6;
   for(let s=0;s<steps;s++){
     const active=[...coins.filter(c=>!c.potted),...(striker.potted?[]:[striker])];
@@ -233,10 +266,8 @@ const stepPhysics=()=>{
       if(b.y+b.r>S-PAD){b.y=S-PAD-b.r;b.vy=-Math.abs(b.vy)*.85;}
     }
     for(let i=0;i<active.length;i++)for(let j=i+1;j<active.length;j++)resolveCollide(active[i],active[j]);
-
     for(const c of coins){
-      if(c.potted)continue;
-      if(POCKETS.some(pk=>Math.hypot(c.x-pk.x,c.y-pk.y)<POCKET_R)){
+      if(!c.potted&&POCKETS.some(pk=>Math.hypot(c.x-pk.x,c.y-pk.y)<POCKET_R)){
         c.potted=true;c.vx=0;c.vy=0;shotPotted.push(c.type);addSparks(c.x,c.y,10);
       }
     }
@@ -244,38 +275,30 @@ const stepPhysics=()=>{
       striker.potted=true;striker.vx=0;striker.vy=0;scratch=true;
     }
   }
-
   const active=[...coins.filter(c=>!c.potted),...(striker.potted?[]:[striker])];
-  for(const b of active){
-    b.vx*=.984;b.vy*=.984;
-    if(Math.hypot(b.vx,b.vy)<.25){b.vx=0;b.vy=0;}
-  }
+  for(const b of active){b.vx*=.984;b.vy*=.984;if(Math.hypot(b.vx,b.vy)<.25){b.vx=0;b.vy=0;}}
   if(!active.some(b=>b.vx||b.vy)||shotFrames>240)endShot();
 };
 
 const drawBoard=()=>{
+  if(!inGame)return;
   ctx.clearRect(0,0,S,S);
   ctx.fillStyle="#f3dfb6";ctx.fillRect(0,0,S,S);
   ctx.strokeStyle="#4b2b16";ctx.lineWidth=6;ctx.strokeRect(PAD,PAD,S-PAD*2,S-PAD*2);
-
   const ry=railY();
   ctx.strokeStyle=aimMode==="slide"?"#b91c1c":"#6d3719";
   ctx.lineWidth=aimMode==="slide"?3.5:2.5;
   ctx.beginPath();ctx.moveTo(RAIL_MIN_X,ry-8);ctx.lineTo(RAIL_MAX_X,ry-8);ctx.moveTo(RAIL_MIN_X,ry+8);ctx.lineTo(RAIL_MAX_X,ry+8);ctx.stroke();
-
   ctx.strokeStyle="#4b2b16";ctx.lineWidth=3;
   ctx.beginPath();ctx.arc(S/2,S/2,64,0,Math.PI*2);ctx.stroke();
-
   for(const pk of POCKETS){
     ctx.fillStyle="#1a120d";ctx.beginPath();ctx.arc(pk.x,pk.y,POCKET_R,0,Math.PI*2);ctx.fill();
     ctx.strokeStyle="#8b5a2b";ctx.lineWidth=3;ctx.stroke();
   }
-
   trail.forEach((pt,i)=>{
     ctx.fillStyle=`rgba(180,83,9,${(i/trail.length)*.25})`;
     ctx.beginPath();ctx.arc(pt.x,pt.y,STRIKER_R*(i/trail.length)*.68,0,Math.PI*2);ctx.fill();
   });
-
   for(const c of coins){
     if(c.potted)continue;
     ctx.fillStyle=c.color;ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();
@@ -283,7 +306,6 @@ const drawBoard=()=>{
     ctx.strokeStyle=c.type==="black"?"rgba(255,255,255,.35)":"rgba(0,0,0,.22)";
     ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(c.x,c.y,c.r*.55,0,Math.PI*2);ctx.stroke();
   }
-
   if(!striker.potted){
     if(aimMode==="aim"&&dragStart&&dragNow){
       const dx=dragStart.x-dragNow.x,dy=dragStart.y-dragNow.y,pwr=Math.min(Math.hypot(dx,dy),180);
@@ -299,7 +321,6 @@ const drawBoard=()=>{
     ctx.strokeStyle=aimMode==="slide"?"#b91c1c":p.ring;ctx.lineWidth=5;ctx.beginPath();ctx.arc(striker.x,striker.y,striker.r-2,0,Math.PI*2);ctx.stroke();
     ctx.fillStyle=p.dot;ctx.beginPath();ctx.arc(striker.x,striker.y,6,0,Math.PI*2);ctx.fill();
   }
-
   for(const sp of sparks){
     ctx.fillStyle=`rgba(255,235,150,${sp.life/14})`;
     ctx.beginPath();ctx.arc(sp.x,sp.y,3.5,0,Math.PI*2);ctx.fill();
@@ -312,22 +333,18 @@ const posOf=e=>{
 };
 
 E.board.addEventListener("pointerdown",e=>{
-  if(paused||finished||shotActive||striker.potted)return;
-  e.preventDefault();
-  E.board.setPointerCapture?.(e.pointerId);
+  if(!inGame||paused||finished||shotActive||striker.potted)return;
+  E.menu.classList.add("hide");
+  e.preventDefault();E.board.setPointerCapture?.(e.pointerId);
   const pt=posOf(e),ry=railY();
   const nearStriker=Math.hypot(pt.x-striker.x,pt.y-striker.y)<=STRIKER_R+12;
   const onRailBand=Math.abs(pt.y-ry)<=58&&pt.x>=RAIL_MIN_X-24&&pt.x<=RAIL_MAX_X+24;
-  if(onRailBand&&!nearStriker){
-    aimMode="slide";striker.x=clampRailX(pt.x);
-  }else if(nearStriker){
-    aimMode="aim";dragStart={x:striker.x,y:striker.y};dragNow=pt;
-  }else if(onRailBand){
-    aimMode="slide";striker.x=clampRailX(pt.x);
-  }
+  if(onRailBand&&!nearStriker){aimMode="slide";striker.x=clampRailX(pt.x);}
+  else if(nearStriker){aimMode="aim";dragStart={x:striker.x,y:striker.y};dragNow=pt;}
+  else if(onRailBand){aimMode="slide";striker.x=clampRailX(pt.x);}
 });
 E.board.addEventListener("pointermove",e=>{
-  if(!aimMode||paused||finished||shotActive)return;
+  if(!aimMode||!inGame||paused||finished||shotActive)return;
   e.preventDefault();
   const pt=posOf(e);
   if(aimMode==="slide")striker.x=clampRailX(pt.x);
@@ -338,9 +355,8 @@ const release=e=>{
     const dx=dragStart.x-dragNow.x,dy=dragStart.y-dragNow.y,mag=Math.hypot(dx,dy);
     if(mag>10){
       const spd=Math.max(10,Math.min(mag/125,1)*MAX_SPD);
-      hasStarted=true;shotActive=true;shotFrames=0;shotPotted=[];scratch=false;
+      shotActive=true;shotFrames=0;shotPotted=[];scratch=false;
       striker.vx=(dx/mag)*spd;striker.vy=(dy/mag)*spd;
-      setStatus(`${cur().name} shot fired...`);renderUI();
     }
   }
   aimMode=null;dragStart=null;dragNow=null;
@@ -349,27 +365,16 @@ const release=e=>{
 E.board.addEventListener("pointerup",release);
 E.board.addEventListener("pointercancel",release);
 
-const renderUI=()=>{
-  const lock=hasStarted&&!paused&&!finished;
-  E.modes.innerHTML=`<button type="button" class="mode active" ${lock?"disabled":""}>2P</button>`;
-  const p=cur();
-  E.turnDot.style.background=p.dot;E.turnName.textContent=p.name;
-  E.pause.disabled=!hasStarted||finished;
-  E.pause.textContent=paused?"▶️ Resume":"⏸ Pause";
-  const wLeft=coins.filter(c=>!c.potted&&c.type==="white").length;
-  const bLeft=coins.filter(c=>!c.potted&&c.type==="black").length;
-  E.scores.innerHTML=`
-    <span class="pill"><span class="turn-dot" style="background:#f8fafc;width:9px;height:9px;margin:0"></span>White: ${wLeft}</span>
-    <span class="pill"><span class="turn-dot" style="background:#18181b;width:9px;height:9px;margin:0"></span>Black: ${bLeft}</span>
-    <span class="pill">Queen: ${queenOwner!==null?PLAYERS[queenOwner].name:"Free"}</span>
-  `;
-};
+E.playBtn.onclick=enterGame;
+E.dotsBtn.onclick=e=>{e.stopPropagation();E.menu.classList.toggle("hide");};
+document.addEventListener("click",e=>{if(!$("menuWrap").contains(e.target))E.menu.classList.add("hide");});
+E.pauseBtn.onclick=()=>{if(finished)return;paused=!paused;E.pauseBtn.textContent=paused?"Resume":"Pause";E.menu.classList.add("hide");renderStats();};
+E.centerBtn.onclick=()=>{if(!paused&&!finished&&!shotActive)resetStriker();E.menu.classList.add("hide");};
+E.replayBtn.onclick=resetMatch;
+E.restart.onclick=resetMatch;
+E.homeBtn.onclick=goHome;
+E.overlayHome.onclick=goHome;
 
-E.pause.onclick=()=>{if(finished||!hasStarted)return;paused=!paused;setStatus(paused?"Paused — unlock or resume.":"Resumed.");renderUI();};
-E.centerStriker.onclick=()=>{if(!paused&&!finished&&!shotActive)resetStriker();};
-E.reset.onclick=resetMatch;E.restart.onclick=resetMatch;
-
-resetMatch();
 (function loop(){stepPhysics();drawBoard();requestAnimationFrame(loop);})();
 })();
 </script>

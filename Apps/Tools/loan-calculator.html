@@ -15,7 +15,7 @@
     .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
     .header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
     .header-actions > * { flex-shrink: 0; white-space: nowrap; }
-    .container { width: 100%; max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem; flex: 1; display: flex; flex-direction: column; gap: 1.25rem; }
+    .lc-container { width: 100%; max-width: 1440px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; gap: 1.25rem; padding-top: .2rem; }
     .toolbar-card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 1rem 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; align-items: end; }
     .workspace { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; flex: 1; align-items: stretch; }
     @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
@@ -116,7 +116,7 @@
     @media print {
       @page { size: auto; margin: 10mm; }
       body { background: #fff !important; color: #000 !important; }
-      header, .app-header, .container > *:not(.workspace), .pane:first-child, .pane-header, .pane-footer, #alertBox { display: none !important; }
+      header, .app-header, .lc-container > *:not(.workspace), .pane:first-child, .pane-header, .pane-footer, #alertBox { display: none !important; }
       .workspace { display: block !important; }
       .workspace > .pane:last-child { border: none !important; background: #fff !important; height: auto !important; max-height: none !important; box-shadow: none !important; }
       .workspace > .pane:last-child .pane-body > .summary-grid { display: none !important; }
@@ -136,6 +136,27 @@
       #printableReceipt .receipt-divider { border-top: 1px dashed #999 !important; }
       #printableReceipt .receipt-row.receipt-total .receipt-num { color: #000 !important; font-weight: 800 !important; }
     }
+    .receipt-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+}
+.receipt-lbl {
+  color: hsl(var(--muted-foreground));
+  font-weight: 500;
+}
+.receipt-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  text-align: right;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
   </style>
 </head>
 <body>
@@ -149,7 +170,7 @@
     </div>
   </header>
 
-  <main class="container">
+  <main class="lc-container">
     <div id="alertBox"></div>
     <section class="toolbar-card" id="toolbarControls"></section>
 

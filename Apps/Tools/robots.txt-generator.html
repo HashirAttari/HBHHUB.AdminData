@@ -19,7 +19,8 @@
     .app-shell {
       max-width: 1280px;
       margin: 0 auto;
-      padding: 1.5rem 1rem 2.5rem;
+      /* padding: 1.5rem 1rem 2.5rem; */
+      padding: .3rem;
       display: flex;
       flex-direction: column;
       gap: 1.25rem;
@@ -506,7 +507,7 @@
       };
 
       UILib.createSwitch(delaySwitchSlot, {
-        label: 'Enable Crawl-delay directive', checked: state.crawlDelayEnabled,
+        label: 'Crawl-delay directive', checked: state.crawlDelayEnabled,
         onChange: checked => { state.crawlDelayEnabled = checked; renderDelaySlot(); updatePreview(); }
       });
       renderDelaySlot();

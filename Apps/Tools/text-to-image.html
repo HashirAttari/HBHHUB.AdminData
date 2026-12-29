@@ -478,7 +478,7 @@ function renderColorsControls(pane){
   const topSw=document.createElement('div');topSw.className='row-same';pane.append(topSw);
   const swTr=document.createElement('div');topSw.append(swTr);
   UILib.createSwitch(swTr,{
-    label:'🫧 Transparent Background (No Fill)',
+    label:'🫧 Transparent Background',
     checked:S.transparentBg,
     onChange:v=>{
       S.transparentBg=v;

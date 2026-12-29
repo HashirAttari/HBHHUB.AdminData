@@ -28,7 +28,7 @@
     .app-header {
       border-bottom: 1px solid hsl(var(--border));
       background: hsl(var(--card));
-      padding: 0.9rem 1.5rem;
+      padding: .5rem;
       display: flex;
       justify-content: center;
     }
@@ -69,22 +69,25 @@
       white-space: nowrap;
     }
 
-    .container {
+    .code-container {
       width: 100%;
       max-width: 1440px;
       margin: 0 auto;
-      padding: 1.25rem 1.5rem;
+      padding: .3rem;
       flex: 1;
       display: flex;
       flex-direction: column;
       gap: 1.25rem;
+    }
+    .code-container button {
+      padding: .2rem .4rem;
     }
 
     .toolbar-card {
       background: hsl(var(--card));
       border: 1px solid hsl(var(--border));
       border-radius: var(--radius);
-      padding: 1rem 1.25rem;
+      padding: .3rem;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 1rem;
@@ -121,7 +124,7 @@
     }
 
     .pane-header {
-      padding: 0.75rem 1rem;
+      padding: 0.3rem;
       border-bottom: 1px solid hsl(var(--border));
       background: hsl(var(--muted) / 0.35);
       display: flex;
@@ -242,7 +245,7 @@
     </div>
   </header>
 
-  <main class="container">
+  <main class="code-container">
     <div id="alertBox"></div>
     <section class="toolbar-card" id="settingsControls"></section>
     <section class="toolbar-card" id="settingsControls1"></section>

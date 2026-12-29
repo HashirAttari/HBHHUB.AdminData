@@ -57,6 +57,9 @@ header p{margin:0;color:hsl(var(--muted-foreground));max-width:600px}
   .panel{padding:14px}
   .controls{gap:13px 9px}
 }
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px 14px;min-width:0}
+.field,.field>*{min-width:0;max-width:100%}
+
 </style>
 </head>
 <body>

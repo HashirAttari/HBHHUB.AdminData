@@ -20,9 +20,9 @@
       border: 1px solid hsl(var(--border)); border-radius: var(--radius);
     }
     .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem; padding: 0.55rem 0.75rem; }
-    .brand { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; min-width: 0; flex-wrap:wrap; }
     .title { margin: 0; font-size: 1rem; font-weight: 700; white-space: nowrap; }
-    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; flex: 0 1 auto; }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; flex: 0 1 auto; justify-content: center; }
     .top-actions > * { flex-shrink: 0; }
     .main-grid { display: grid; grid-template-columns: minmax(19rem, 25rem) minmax(0, 1fr); gap: 0.7rem; align-items: start; }
     @media (max-width: 860px) { .main-grid { grid-template-columns: 1fr; } }
