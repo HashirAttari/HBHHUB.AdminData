@@ -1,4 +1,5 @@
 {
+  "Author": "HashirAttari",
   "CDN_Base": "https://cdn.jsdelivr.net/gh/HashirAttari/HBHHUB.AdminData@hbh-v01/",
   "StaticPaths": {
     "Docs/*": "$$Docs$$/$",
